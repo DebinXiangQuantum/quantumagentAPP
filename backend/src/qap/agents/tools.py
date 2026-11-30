@@ -13,11 +13,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
+import os
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Protocol
 
+from qap.agents.chemflow_runtime import CHEMFLOW_AGENT_ID
+from qap.agents.chemflow_runtime import ChemFlowRuntime
+from qap.agents.chemflow_skills import ChemFlowSkills
+from qap.agents.chemflow_native import ChemFlowNative, is_coordinate_spec, resolve_preset
+from qap.agents.qcl_runtime import QclRunner
 from qap.agents.plugins import ORCHESTRATOR_ID
 from qap.core.clock import utcnow_iso
 from qap.core.errors import QapError, ValidationFailed
@@ -104,6 +111,7 @@ _SUBMIT_TASK_SPEC = {
                                     "description": (
                                         "v1.4 quantum 步线路（§6 载荷：qubits + "
                                         "operations[gate/targets/controls/theta]）；"
+                                        "真机线路必须包含末端 MEASURE；"
                                         "logicalcloud 模式将真实提交真机执行"
                                     ),
                                 },
@@ -117,7 +125,7 @@ _SUBMIT_TASK_SPEC = {
                                         "v1.7 classical 步 Python 源码——代码在"
                                         "计算节点机器上真实执行（后端只分发）；"
                                         "stdout/stderr/exit/实测时长经 "
-                                        "query_task_results 的 result 字段读回"
+                                        "query_task_results 的 execution 字段读回"
                                     ),
                                 },
                                 "packages": {
@@ -127,8 +135,9 @@ _SUBMIT_TASK_SPEC = {
                                 "node_id": {
                                     "type": "string",
                                     "description": (
-                                        "指定执行节点（lq-<name> 或裸后端名；"
-                                        "缺省自动选首个 online QPU）"
+                                        "指定执行节点，必须使用 query_hardware "
+                                        "返回的 lq-<name>；禁止使用 qpu-quanta-* "
+                                        "旧模拟节点名；缺省自动选首个 online QPU"
                                     ),
                                 },
                             },
@@ -150,7 +159,9 @@ _QUERY_TASK_RESULTS_SPEC = {
     "name": "query_task_results",
     "description": (
         "查询已提交任务的真实执行结果：状态/每步的执行节点、云端任务 id、"
-        "实测时长与真实测量计数 counts（真机 cloud-observed）。"
+        "实测时长、classical 节点执行详情 execution（含 stdout/stderr/"
+        "exit_code/duration_ms/peak_rss_mb/timed_out）与真实测量计数 counts"
+        "（真机 cloud-observed）。classical 计算应按 execution.stdout 读取真实输出。"
         "提交任务后轮询本工具获取真实计数，再基于真实数据完成最终分析——"
         "禁止在计数未返回前编造任何结果数值"
     ),
@@ -162,6 +173,194 @@ _QUERY_TASK_RESULTS_SPEC = {
         "required": ["task_id"],
     },
 }
+
+_CHEMFLOW_CATALOG_SPEC = {
+    "name": "chemflow_catalog",
+    "description": "列出 Qchemflow 支持的量子化学应用（只读，无计算）",
+    "parameters": {"type": "object", "properties": {}},
+}
+
+_CHEMFLOW_DRAFT_SPEC = {
+    "name": "chemflow_draft",
+    "description": (
+        "根据 Qchemflow 应用生成未签名 TaskSpec 草稿。草稿必须由人类带外审查、"
+        "签名后才能执行；本工具不会读取私钥或代替人工批准"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "app_id": {"type": "string", "description": "chemflow_catalog 返回的应用 id"},
+            "inputs": {
+                "type": "object",
+                "description": "Qchemflow 应用输入，例如 {molecule:{atoms:'H 0 0 0; H 0 0 0.74'}}",
+            },
+            "parameters": {"type": "object", "description": "应用参数覆盖（basis/error/wall_s 等）"},
+            "example": {"type": "boolean", "description": "使用该应用的示例输入"},
+        },
+        "required": ["app_id"],
+    },
+}
+
+_CHEMFLOW_RUN_SPEC = {
+    "name": "chemflow_run",
+    "description": (
+        "执行人类已签名的 Qchemflow 任务：校验公钥、运行真实计算并读回 "
+        "summary.json 与 report.md。仅接受本机 task/public-key 文件路径"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "task_file": {"type": "string", "description": "人类签名的 Qchemflow task JSON 路径"},
+            "public_key_file": {"type": "string", "description": "与任务对应的公钥 PEM 路径"},
+        },
+        "required": ["task_file", "public_key_file"],
+    },
+}
+
+_CHEMFLOW_SKILL_LIST_SPEC = {
+    "name": "chemflow_skill_list",
+    "description": "列出 bundled ChemFlow 插件声明的量子化学技能（只读，无计算）",
+    "parameters": {"type": "object", "properties": {}},
+}
+
+_CHEMFLOW_SKILL_RUN_SPEC = {
+    "name": "chemflow_skill_run",
+    "description": (
+        "用指定技能在 logicalcloud 真机上真实跑一次分子模拟：PySCF 经典基准 "
+        "(HF/MP2/CCSD/CCSD(T)/FCI) → 生成 HF 参考态线路 → 真机采样 → 校验真机 "
+        "counts 并判读能量。每次运行逐步写入运行轨迹（trajectory）。未返回真实 "
+        "job_id 与 counts 前不得声称已取得真机结果"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "skill": {"type": "string", "description": "chemflow_skill_list 返回的技能 id"},
+            "molecule": {"type": "string",
+                         "description": "pyscf 原子坐标，如 'H 0 0 0; H 0 0 0.74' 或 'O 0 0 0; H 0 0 0.96; H 0 0.96 0'"},
+            "basis": {"type": "string", "description": "基组（缺省 sto-3g）"},
+            "charge": {"type": "integer", "description": "总电荷（缺省 0）"},
+            "spin": {"type": "integer", "description": "2S = n_alpha - n_beta（缺省 0）"},
+            "active_n_orb": {"type": "integer", "description": "活性空间轨道数（可选）"},
+            "active_n_elec": {"type": "integer", "description": "活性空间电子数（配 active_n_orb）"},
+            "points": {"type": "integer", "description": "势能面扫描点数（缺省 15，3-41）"},
+            "shots": {"type": "integer", "description": "真机采样数（缺省 1024）"},
+            "backend": {"type": "string", "description": "logicalcloud QPU 名（缺省自动选在线真机）"},
+            "sampler": {"type": "string", "enum": ["gpu", "lqcloud", "aer"],
+                        "description": "gpu=GPU 计算节点态矢量采样（缺省）；lqcloud=逻辑比特云真机；aer=本机离线仿真"},
+        },
+        "required": ["skill", "molecule"],
+    },
+}
+
+_CHEMFLOW_RUN_MOLECULE_SPEC = {
+    "name": "chemflow_run_molecule",
+    "description": (
+        "按分子名（h2o/h2/lih/ch4/co2/nh3…，也支持中文如『水』『氨』）用 ChemFlow "
+        "原生五-skill 流水线（planner→modeling→design→candidates→critic→report→rules）"
+        "**真实完整跑一次轨迹**：PySCF 经典基准(HF/MP2/CCSD/CCSD(T)/FCI) + UCCSD-VQE "
+        "真量子线路变分优化 + 势能面(PES)能量曲线 + 成本标度曲线 + 决策报告，并写入"
+        "当前租户，供「分子轨迹」页按分子查看。也接受显式 pyscf 坐标。"
+        "返回后会给出结果页面位置；必须在回复里告诉用户去『分子轨迹』页看哪一条。"
+        "分子单次运行约 1 分钟；n_orb 越大线路越深、耗时越长。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "molecule": {
+                "type": "string",
+                "description": (
+                    "分子名（任意常见分子，中英文均可：h2o/水/乙醇/苯/co2…），"
+                    "或 pyscf 坐标如 'H 0 0 0; H 0 0 0.74'。未知名字会自动用 RDKit 由 SMILES 生成几何"
+                ),
+            },
+            "smiles": {
+                "type": "string",
+                "description": (
+                    "可选：直接给 SMILES（如乙醇 'CCO'、苯 'c1ccccc1'）。"
+                    "当分子名无法识别时，用你已知的 SMILES 传进来即可运行任意分子"
+                ),
+            },
+            "n_orb": {
+                "type": "integer",
+                "description": (
+                    "活性空间轨道数；缺省按**两电子口径**自动选（CAS(2,n)：只取最低 2 个价电子，"
+                    "其余电子冻结为闭壳芯，n 受基组容量与轨道上限约束）。"
+                    "显式传入则以此为准（仍受可行性夹取）"
+                ),
+            },
+            "force": {
+                "type": "boolean",
+                "description": (
+                    "缺省 false：该用户已有同一分子/参数的轨迹则直接复用（不重跑）。"
+                    "true：强制重新计算并覆盖该用户记录"
+                ),
+            },
+            "charge": {"type": "integer", "description": "总电荷（缺省用该分子预置电荷）"},
+            "basis": {"type": "string", "description": "基组（缺省 sto-3g）"},
+            "active_elec": {
+                "type": "integer",
+                "description": (
+                    "活性电子数；缺省按分子真实价电子数自动取（闭壳单重态）。"
+                    "显式传入则以此为准"
+                ),
+            },
+            "resource_profile": {
+                "type": "string",
+                "enum": ["low", "balanced", "max"],
+                "description": (
+                    "资源档位：low=压缩到 8 比特/≤400 行列式（最快）；"
+                    "balanced=默认，价层取满到 12 比特；max=最多 16 比特（更慢）"
+                ),
+            },
+        },
+        "required": ["molecule"],
+    },
+}
+
+_QCL_RUN_SPEC = {
+    "name": "run_qcl",
+    "description": (
+        "在平台的 QCL 量子化学语言运行时里**真实执行一段 QCL 源码**并返回 stdout/stderr。"
+        "QCL 是 Python 内嵌的量子化学 DSL：用 `@qcl.workflow` 装饰器把一个「分子→SCF→"
+        "活性空间→FCI/VQE/采样→估计值」的函数写成工作流，`compile(inputs..., device)` 生成 "
+        "Plan，`plan.run()` 返回带 provenance 的 Estimate。你必须写**完整可独立运行**的脚本"
+        "（含 import qcl、@qcl.workflow 函数、`if __name__=='__main__'` 里的编译与 print），"
+        "平台会在独立 Python 3.11 里执行并把 print 的内容原样回传。只引用运行输出里的真实"
+        "数值，绝不臆造能量。示例：\n"
+        "```python\n"
+        "import qcl\n"
+        "@qcl.workflow\n"
+        "def ground(molecule, active, cpu):\n"
+        "    mf = qcl.scf.hf(molecule).to(cpu)\n"
+        "    space = qcl.active_space(mf, active).to(cpu)\n"
+        "    return qcl.fci.solve(space.hamiltonian, sector=space.sector).to(cpu).energy\n"
+        "if __name__ == '__main__':\n"
+        "    dev = qcl.Cluster.local().cpus[0]\n"
+        "    plan = ground.compile(qcl.Molecule('H 0 0 0; H 0 0 0.74', basis='sto-3g'),\n"
+        "                          qcl.Active(electrons=2, orbitals=2), dev)\n"
+        "    print('ENERGY_HARTREE=', plan.run().value)\n"
+        "```\n"
+        "常用原语：qcl.Molecule / qcl.Active / qcl.Cluster.local() / qcl.scf.hf|rhf|uhf /"
+        " qcl.dft.rks|uks / qcl.active_space / qcl.fci.solve / qcl.mp2 / qcl.sample(LUCJ) /"
+        " qcl.sqd.diagonalize；每个算子都要 `.to(device)`。运行前先给出你对这段程序的意图说明，"
+        "运行后按真实输出解读能量/估计值及其 provenance。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "完整可独立运行的 QCL/Python 源码（含 import qcl 与编译执行逻辑）",
+            },
+            "timeout_s": {
+                "type": "integer",
+                "description": "墙钟超时秒数（缺省用平台配置，默认 120s）",
+            },
+        },
+        "required": ["code"],
+    },
+}
+
 
 _DISPATCH_AGENT_SPEC = {
     "name": "dispatch_agent",
@@ -193,6 +392,10 @@ class PlatformTools:
         *,
         dispatcher: DispatcherFn | None = None,
         events: EventBus | None = None,
+        chemflow: ChemFlowRuntime | None = None,
+        skills: ChemFlowSkills | None = None,
+        native: ChemFlowNative | None = None,
+        qcl: QclRunner | None = None,
     ) -> None:
         """``events``（v1.4 §7）：注入总线后 ``emit_artifact`` 产生即推
         ``artifact.created``（前端流式插卡）；None = 本部署不外显（测试
@@ -204,6 +407,10 @@ class PlatformTools:
         self._hardware_snapshot = hardware_snapshot
         self._dispatcher = dispatcher
         self._events = events
+        self._chemflow = chemflow
+        self._skills = skills
+        self._native = native
+        self._qcl = qcl
 
     def bind_dispatcher(self, dispatcher: DispatcherFn) -> None:
         """绑定 dispatch_agent 执行器（AgentRuntime.run_subagent，组装期）。"""
@@ -219,6 +426,24 @@ class PlatformTools:
             _QUERY_TASK_RESULTS_SPEC,
             _DISPATCH_AGENT_SPEC,
         ]
+
+    @staticmethod
+    def chemflow_specs() -> list[dict]:
+        """ChemFlow 子 Agent 专属工具声明（不暴露给其他专家）。"""
+        return [
+            _CHEMFLOW_CATALOG_SPEC,
+            _CHEMFLOW_DRAFT_SPEC,
+            _CHEMFLOW_RUN_SPEC,
+            _CHEMFLOW_SKILL_LIST_SPEC,
+            _CHEMFLOW_SKILL_RUN_SPEC,
+            _CHEMFLOW_RUN_MOLECULE_SPEC,
+            _QCL_RUN_SPEC,
+        ]
+
+    @property
+    def chemflow_available(self) -> bool:
+        """Qchemflow CLI 是否在当前部署中被发现。"""
+        return self._chemflow is not None
 
     async def execute(self, context: ToolContext, name: str, arguments: str) -> str:
         """执行工具；结果/错误都以 JSON 字符串返回（模型可读、可自纠错）。
@@ -237,6 +462,13 @@ class PlatformTools:
             "query_hardware": self._query_hardware,
             "query_task_results": self._query_task_results,
             "dispatch_agent": self._dispatch_agent,
+            "chemflow_catalog": self._chemflow_catalog,
+            "chemflow_draft": self._chemflow_draft,
+            "chemflow_run": self._chemflow_run,
+            "chemflow_skill_list": self._chemflow_skill_list,
+            "chemflow_skill_run": self._chemflow_skill_run,
+            "chemflow_run_molecule": self._chemflow_run_molecule,
+            "run_qcl": self._qcl_run,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -291,7 +523,7 @@ class PlatformTools:
         specs = [StepSpec.model_validate(item) for item in specs_raw]
         validate_step_specs(specs)
         task = Task(
-            id=self._idgen.next("t"),
+            id=self._tasks.next_id(context.tenant_id),
             conversation_id=context.conversation_id,
             tenant_id=context.tenant_id,
             name=str(args.get("name") or "未命名任务"),
@@ -324,30 +556,39 @@ class PlatformTools:
 
         返回 task 快照 + 每步执行细节；quantum 步的真实计数缓存在
         step.workload["counts"]（cloud runner 完成时写入，运行时态不序列化，
-        但本工具读取的是同一 Task 对象）。跨租户任务 → NotFound（404 语义）。
+        但本工具读取的是同一 Task 对象）；classical 节点执行结果位于
+        step.workload["result"]，以 execution 原样返回。跨租户任务 →
+        NotFound（404 语义）。
         """
         task_id = args.get("task_id")
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValidationFailed("query_task_results requires a 'task_id' string")
         task = self._tasks.get(task_id.strip(), context.tenant_id)
+        steps = []
+        for step in task.steps:
+            workload = step.workload or {}
+            execution = workload.get("result")
+            steps.append({
+                "id": step.id,
+                "name": step.name,
+                "kind": step.kind,
+                "status": step.status,
+                "node_id": step.node_id,
+                "node_exec": workload.get("node_exec"),
+                "cloud_job_id": step.cloud_job_id,
+                "duration_ms": step.duration_ms,
+                "detail": step.detail,
+                # 失败原因（如 HTTP 402 余额不足）：此前遗漏导致"错误详情为空"，
+                # agent/前端只看到空 detail 看不到根因。显式回传服务端消息。
+                "error": step.error,
+                "execution": execution if isinstance(execution, dict) else None,
+                "counts": workload.get("counts"),
+            })
         return {
             "task_id": task.id,
             "name": task.name,
             "status": task.status,
-            "steps": [
-                {
-                    "id": step.id,
-                    "name": step.name,
-                    "kind": step.kind,
-                    "status": step.status,
-                    "node_id": step.node_id,
-                    "cloud_job_id": step.cloud_job_id,
-                    "duration_ms": step.duration_ms,
-                    "detail": step.detail,
-                    "counts": (step.workload or {}).get("counts"),
-                }
-                for step in task.steps
-            ],
+            "steps": steps,
         }
 
     async def _dispatch_agent(self, context: ToolContext, args: dict) -> dict:
@@ -373,3 +614,382 @@ class PlatformTools:
                 "message": "dispatch_agent is not wired in this deployment",
             }
         return await self._dispatcher(context, agent_id, instruction)
+
+    # ---------- ChemFlow 执行工具 ----------
+
+    def _require_chemflow(self, context: ToolContext) -> ChemFlowRuntime:
+        """只允许 chemflow 子 Agent 调用 Qchemflow 执行桥。"""
+        if context.agent_id != CHEMFLOW_AGENT_ID:
+            raise ValidationFailed("ChemFlow tools are only available to the chemflow agent")
+        if self._chemflow is None:
+            raise ValidationFailed(
+                "ChemFlow CLI is unavailable; run "
+                "bundled_plugins/chemflow/bootstrap-runtime.sh or configure "
+                "[chemflow].command"
+            )
+        return self._chemflow
+
+    async def _chemflow_catalog(self, context: ToolContext, _args: dict) -> dict:
+        """返回 Qchemflow 应用目录。"""
+        return await self._require_chemflow(context).catalog()
+
+    async def _chemflow_draft(self, context: ToolContext, args: dict) -> dict:
+        """生成未签名任务草稿（人类仍需带外签名）。"""
+        runner = self._require_chemflow(context)
+        return await runner.draft(
+            self._idgen.next("run"),
+            str(args.get("app_id") or ""),
+            inputs=args.get("inputs"),
+            parameters=args.get("parameters"),
+            example=args.get("example") is True,
+        )
+
+    async def _chemflow_run(self, context: ToolContext, args: dict) -> dict:
+        """运行人类已签名的任务并读回真实结果。"""
+        runner = self._require_chemflow(context)
+        task_file = str(args.get("task_file") or "").strip()
+        public_key_file = str(args.get("public_key_file") or "").strip()
+        if not task_file or not public_key_file:
+            raise ValidationFailed(
+                "chemflow_run requires 'task_file' and 'public_key_file'"
+            )
+        return await runner.run_signed(
+            self._idgen.next("run"), task_file, public_key_file
+        )
+
+    # ---------- ChemFlow 技能执行（真机 + 轨迹） ----------
+
+    def _require_skills(self, context: ToolContext) -> ChemFlowSkills:
+        """只允许 chemflow 子 Agent 调用技能执行器。"""
+        if context.agent_id != CHEMFLOW_AGENT_ID:
+            raise ValidationFailed(
+                "ChemFlow skill tools are only available to the chemflow agent"
+            )
+        if self._skills is None:
+            raise ValidationFailed(
+                "ChemFlow skills runtime is unavailable; run "
+                "bundled_plugins/chemflow/bootstrap-runtime.sh"
+            )
+        return self._skills
+
+    def _chemflow_skill_list(self, context: ToolContext, _args: dict) -> dict:
+        """列出可执行技能。"""
+        skills = self._require_skills(context)
+        return {
+            "skills": skills.skills(),
+            "qpu_available": skills.has_qpu,
+        }
+
+    async def _chemflow_skill_run(self, context: ToolContext, args: dict) -> dict:
+        """在 logicalcloud 真机上跑一次技能并写入轨迹。"""
+        skills = self._require_skills(context)
+        skill_id = str(args.get("skill") or "").strip()
+        molecule = str(args.get("molecule") or "").strip()
+        if not skill_id or not molecule:
+            raise ValidationFailed("chemflow_skill_run requires 'skill' and 'molecule'")
+        return await skills.run(
+            run_id=self._idgen.next("run"),
+            tenant_id=context.tenant_id,
+            skill_id=skill_id,
+            molecule=molecule,
+            basis=str(args.get("basis") or "sto-3g"),
+            charge=int(args.get("charge") or 0),
+            spin=int(args.get("spin") or 0),
+            active_n_orb=args.get("active_n_orb"),
+            active_n_elec=args.get("active_n_elec"),
+            points=int(args.get("points") or 15),
+            shots=int(args.get("shots") or 1024),
+            backend=(str(args["backend"]) if args.get("backend") else None),
+            sampler=str(args.get("sampler") or "gpu"),
+        )
+
+    # ---------- ChemFlow 原生五-skill 分子轨迹（公网一句话触发） ----------
+
+    def _require_native(self, context: ToolContext) -> ChemFlowNative:
+        """只允许 chemflow 子 Agent 调用原生按分子流水线。"""
+        if context.agent_id != CHEMFLOW_AGENT_ID:
+            raise ValidationFailed(
+                "chemflow_run_molecule is only available to the chemflow agent"
+            )
+        if self._native is None:
+            raise ValidationFailed(
+                "ChemFlow native runtime is unavailable; run "
+                "bundled_plugins/chemflow/bootstrap-runtime.sh"
+            )
+        return self._native
+
+    async def _qcl_run(self, context: ToolContext, args: dict) -> dict:
+        """在平台 QCL 运行时里执行 Agent 写的 QCL 源码（仅 chemflow 子 Agent 可用）。"""
+        qcl = self._require_qcl(context)
+        code = str(args.get("code") or "")
+        if not code.strip():
+            raise ValidationFailed("run_qcl requires non-empty 'code'")
+        timeout_raw = args.get("timeout_s")
+        timeout_s = float(timeout_raw) if timeout_raw not in (None, "") else None
+        result = await qcl.run(code, timeout_s=timeout_s)
+        # 附带「在哪看」提示：失败时帮助模型自纠（读 stderr 改代码重跑）
+        if not result.get("ok"):
+            result["hint"] = (
+                "QCL 执行未成功：请阅读 stderr（如缺 .to(device)、算子名错误、"
+                "活性空间/基组不匹配），修正 code 后再次调用 run_qcl；不要臆造结果。"
+            )
+        return result
+
+    def _require_qcl(self, context: ToolContext) -> QclRunner:
+        """只允许 chemflow 子 Agent 调用 QCL 语言执行。"""
+        if context.agent_id != CHEMFLOW_AGENT_ID:
+            raise ValidationFailed("run_qcl is only available to the chemflow agent")
+        if self._qcl is None:
+            raise ValidationFailed(
+                "QCL runtime is unavailable; build it with maturin for the Qchemflow "
+                "checkout (see README 'QCL 量子化学语言') and set [chemflow].qcl_python"
+            )
+        return self._qcl
+
+    @staticmethod
+    def _atom_count(coords: str) -> int:
+        parts = []
+        for chunk in coords.replace(";", "\n").splitlines():
+            if chunk.strip():
+                parts.append(chunk)
+        return len(parts)
+
+    @staticmethod
+    def _analysis_scope(n_atoms: int | None) -> tuple[int, bool, bool, bool, str]:
+        """按原子数决定 PES/成本扫描规模（含是否算全空间 FCI），避免大分子卡住。
+
+        返回 (scan_points, run_scan, run_cost_scan, compute_fci, scope_note)。
+        FCI 决定子数随轨道数指数增长，是 PES 扫描的主要耗时来源；大体系改为
+        只算 HF/CCSD(T) 得到真实曲线（fci 置空），或直接跳过以尽快返回。
+        """
+        n = n_atoms or 0
+        if n <= 4:
+            return 7, True, True, True, "full (7-point PES with FCI + cost scan)"
+        if n <= 6:
+            return 5, True, True, False, "PES (5-point, HF/CCSD(T)) + cost scan"
+        if n <= 10:
+            return 3, True, False, False, "PES (3-point, HF/CCSD(T))，成本扫描已跳过"
+        return 0, False, False, False, (
+            "VQE/sampling/decision only（体系较大，PES/成本扫描已跳过以保证可运行）"
+        )
+
+    @staticmethod
+    def _id_slug(text: str) -> str:
+        """把化学式/名字压成 run_id 用的 ASCII slug（下角标→数字，去非字母数字）。"""
+        table = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+        slug = text.translate(table).lower()
+        return "".join(ch for ch in slug if ch.isalnum() or ch in "-_")
+
+    @staticmethod
+    def _trajectory_view(run_id: str) -> dict:
+        """构造「在哪看」定位信息（前端 hash 深链 + 页面指引）。"""
+        base = os.environ.get("QAP_PUBLIC_BASE_URL", "").strip().rstrip("/")
+        hash_path = f"#/trajectories?run={run_id}"
+        return {
+            "page": "trajectories",
+            "run_id": run_id,
+            "hash": hash_path,
+            "url": f"{base}/{hash_path}" if base else None,
+            "instructions": (
+                "打开页面顶栏右侧『分子轨迹』按钮（或用上方链接），"
+                "左侧选择该分子分组，右侧切换变体；详情分 6 个标签页："
+                "流水线阶段 / 能量结果 / VQE 量子线路 / 成本标度 / 真机运行(QPU) / 决策报告。"
+            ),
+        }
+
+    async def _chemflow_run_molecule(self, context: ToolContext, args: dict) -> dict:
+        """按分子触发 ChemFlow 原生五-skill 流水线（按用户缓存，未命中才真跑）。"""
+        import hashlib
+
+        native = self._require_native(context)
+        spec_raw = str(args.get("molecule") or "").strip()
+        smiles_arg = str(args.get("smiles") or "").strip()
+        if not spec_raw and not smiles_arg:
+            raise ValidationFailed("chemflow_run_molecule requires 'molecule' or 'smiles'")
+        force = args.get("force") is True
+        charge_arg = args.get("charge")
+        basis = str(args.get("basis") or "sto-3g")
+        req_elec = args.get("active_elec")
+        req_elec = int(req_elec) if req_elec not in (None, "") else None
+        profile = str(args.get("resource_profile") or "").strip().lower() or None
+        req_orb = args.get("n_orb")
+        req_orb = int(req_orb) if req_orb not in (None, "") else None
+
+        # 1) 解析结构（坐标 / 后端预置 / RDKit 由名字或 SMILES 生成）
+        coords: str
+        canonical: str
+        charge: int
+        max_orb: int
+        geom_source: str
+        n_atoms: int | None = None
+
+        def _run_id(identity: str, orb: int, ch: int, elec: int | None = None) -> str:
+            tag = "" if ch == 0 else (f"_q{'p' if ch > 0 else 'm'}{abs(ch)}")
+            slug = basis.lower().replace("-", "").replace("_", "")
+            suffix = "" if basis == "sto-3g" else f"_{slug}"
+            # 电子数也进 run_id：活性空间口径变化后不会命中旧的 2e 缓存记录
+            ecore = f"e{elec}" if elec is not None else ""
+            return f"{identity}{tag}_n{orb}{ecore}{suffix}"
+
+        if spec_raw and is_coordinate_spec(spec_raw):
+            from qap.agents.chemflow_skills import molecule_formula
+
+            coords = spec_raw
+            charge = int(charge_arg or 0)
+            formula = molecule_formula(spec_raw, charge)
+            canonical = self._id_slug(formula or "custom")
+            max_orb = 6
+            geom_source = "user-provided coordinates"
+        else:
+            preset = resolve_preset(spec_raw) if spec_raw else None
+            if preset is not None:
+                canonical, coords, preset_charge, max_orb = preset
+                charge = int(charge_arg) if charge_arg is not None else preset_charge
+                geom_source = "curated equilibrium geometry"
+            else:
+                geo = await native.geometry(
+                    name=spec_raw or None,
+                    smiles=smiles_arg or None,
+                    charge=int(charge_arg or 0),
+                )
+                if not geo.get("ok"):
+                    raise ValidationFailed(
+                        str(geo.get("error") or "无法解析分子结构；请提供 smiles 或 pyscf 坐标")
+                    )
+                coords = str(geo.get("atoms") or "").strip()
+                if not coords:
+                    raise ValidationFailed("几何解析未返回坐标")
+                canonical = self._id_slug(str(geo.get("formula") or ""))
+                if not canonical:
+                    # 无化学式时退回坐标解析出的化学式，再退回坐标哈希
+                    try:
+                        from qap.agents.chemflow_skills import molecule_formula
+
+                        canonical = self._id_slug(
+                            molecule_formula(coords, int(charge_arg or 0)) or "")
+                    except Exception:
+                        canonical = ""
+                if not canonical:
+                    canonical = str(geo.get("name") or "")
+                    canonical = self._id_slug(canonical) or (
+                        "mol_" + hashlib.sha1(coords.encode()).hexdigest()[:8])
+                charge = int(geo.get("charge") if charge_arg is None else charge_arg or 0)
+                n_atoms = geo.get("n_atoms")
+                derived = 4 if (n_atoms is None or n_atoms <= 8) else (3 if n_atoms <= 14 else 2)
+                max_orb = derived
+                geom_source = str(geo.get("source") or "generated geometry")
+
+        # 活性空间：缺省**两电子口径**（CAS(2,n)，其余电子冻结为芯），
+        # QAP_CHEMFLOW_ACTIVE_MODE=valence 可切回按真实价电子数；
+        # 受比特预算/基组容量与行列式上限约束；用户显式传参优先。
+        from qap.agents.chemflow_active import choose_active_space
+
+        try:
+            active = choose_active_space(
+                coords, charge, basis=basis,
+                request_elec=req_elec, request_orb=req_orb,
+                profile=profile,
+            )
+        except Exception as exc:  # noqa: BLE001 - 元素表不支持等
+            raise ValidationFailed(f"无法为该分子确定活性空间：{exc}") from exc
+        active_elec = int(active["n_elec"])
+        n_orb = int(active["n_orb"])
+        run_id = _run_id(canonical, n_orb, charge, active_elec)
+        n_atoms_count = n_atoms if n_atoms is not None else self._atom_count(coords)
+        (scan_points, run_scan, run_cost_scan,
+         scan_compute_fci, scope_note) = self._analysis_scope(n_atoms_count)
+
+        # 2) 按用户缓存：已有同一记录则直接复用（不同用户目录天然隔离）
+        if not force:
+            existing = native.find_run(context.tenant_id, run_id)
+            if existing is not None:
+                return self._molecule_result(existing, run_id, geom_source,
+                                             status="cached",
+                                             n_orb_note=self._orb_note(req_orb, n_orb, active))
+
+        # 3) 未命中 → 真实运行
+        try:
+            rec = await asyncio.wait_for(
+                native.run_molecule(
+                    tenant_id=context.tenant_id,
+                    run_id=run_id,
+                    molecule=coords,
+                    charge=charge,
+                    basis=basis,
+                    active_elec=active_elec,
+                    active_orb=n_orb,
+                    active_provenance=str(active.get("provenance") or ""),
+                    scan_points=scan_points,
+                    run_scan=run_scan,
+                    run_cost_scan=run_cost_scan,
+                    scan_compute_fci=scan_compute_fci,
+                ),
+                timeout=300.0,  # 单分子硬超时：5 分钟
+            )
+        except asyncio.TimeoutError:
+            return {
+                "status": "timeout",
+                "run_id": run_id,
+                "message": (
+                    "该分子本次运行超时（>300s，五分钟硬上限），未写入半成品轨迹。"
+                    "可改用 resource_profile=low（压缩活性空间到 8 比特）或更小分子后重试。"
+                ),
+                "view": self._trajectory_view(run_id),
+            }
+        out = self._molecule_result(rec, run_id, geom_source, status="ok",
+                                    n_orb_note=self._orb_note(req_orb, n_orb, active))
+        out["analysis_scope"] = scope_note
+        return out
+
+    @staticmethod
+    def _orb_note(req_orb, n_orb: int, active: dict | None = None) -> str | None:
+        notes: list[str] = []
+        if req_orb is not None and int(req_orb) != n_orb:
+            notes.append(f"请求 n_orb={req_orb}，按可行上限调整为 {n_orb}")
+        if active:
+            provenance = str(active.get("provenance") or "")
+            if provenance:
+                notes.append(provenance)
+        return "；".join(notes) if notes else None
+
+    def _molecule_result(self, rec: dict, run_id: str, geom_source: str, *,
+                         status: str, n_orb_note: str | None) -> dict:
+        """把一次（新跑或缓存的）记录压成工具结果 + 「去哪看」。"""
+        vqe = rec.get("vqe") or {}
+        sampling = vqe.get("sampling") or {}
+        scan = rec.get("scan") or {}
+        series = scan.get("series") if isinstance(scan, dict) else None
+        cost_curve = rec.get("cost_curve") or {}
+        return {
+            "status": status,
+            "run_id": run_id,
+            "formula": rec.get("formula"),
+            "charge": rec.get("charge"),
+            "basis": rec.get("basis"),
+            "active": rec.get("active"),
+            "n_orb_note": n_orb_note,
+            "geometry_source": geom_source,
+            "decision": rec.get("decision"),
+            "reason": rec.get("reason"),
+            "duration_s": rec.get("duration_s"),
+            "created": rec.get("created"),
+            "vqe": {
+                "ok": vqe.get("ok"),
+                "n_qubits": vqe.get("n_qubits"),
+                "n_gates": vqe.get("n_gates"),
+                "vqe_energy": vqe.get("vqe_energy"),
+                "fci_energy": vqe.get("fci_energy"),
+                "correlation_recovered": vqe.get("correlation_recovered"),
+                "converged": vqe.get("converged"),
+                "circuit_exported": bool(vqe.get("circuit")),
+                "sampling_ok": sampling.get("ok"),
+                "sampled_energy_hartree": sampling.get("measured_energy_hartree"),
+            },
+            "pes_points": len(series) if isinstance(series, list) else 0,
+            "cost_curve_ok": bool(cost_curve.get("ok")),
+            "note": (
+                "该用户已有此分子/参数的轨迹，已直接复用（未重跑）；"
+                "如需强制重算请传 force=true。" if status == "cached" else None
+            ),
+            "view": self._trajectory_view(run_id),
+        }

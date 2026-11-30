@@ -1,0 +1,243 @@
+"""在计算节点（GPU/CPU）上做**有限 shots 全能量测量**（Pauli 分解，含非对角项）。
+
+与 ``gpu_statevector_sim.py.tmpl`` 的区别：后者只按计算基计数得到「对角能量」；
+本脚本把哈密顿量 H = Σ c_P·P 的每个 Pauli 项各自做基变换后采样，用实测比特串
+估计 <P>，再线性组合 Σ c_P·<P> 得到**完整期望能量**（含关联/非对角贡献），并给出
+统计标准误。全部为真实态矢量演化 + 真实有限次采样，不伪造。
+
+占位符 ``__CIRCUIT_JSON__`` / ``__PAULI_TERMS__`` / ``__SHOTS__`` / ``__SEED__``
+由后端在提交前替换。有 cupy 时用 GPU 态矢量，否则 numpy。结果以 ``RESULT {json}``
+单行输出，供后端解析真实能量与执行设备。
+"""
+import cmath
+import json
+import math
+import sys
+
+CIRCUIT = json.loads(r"""__CIRCUIT_JSON__""")
+PAULI_TERMS = json.loads(r"""__PAULI_TERMS__""")
+STATE_VECTOR = json.loads(r"""__STATE_VECTOR__""")
+SHOTS = __SHOTS__
+SEED = __SEED__
+
+use_gpu = False
+try:
+    import cupy as xp  # type: ignore
+    use_gpu = True
+except Exception:
+    import numpy as xp  # type: ignore
+
+import numpy as _np
+
+qubits = int(CIRCUIT["qubits"])
+BASE = [op for op in CIRCUIT["operations"]
+        if str(op.get("gate", "")).upper() != "MEASURE"]
+
+XG = xp.array([[0, 1], [1, 0]], dtype=xp.complex128)
+HG = xp.array([[1, 1], [1, -1]], dtype=xp.complex128) / math.sqrt(2)
+
+
+def _apply1(vec, q, matrix):
+    step = 2 ** q
+    block = 2 ** (q + 1)
+    sh = vec.reshape(-1, block)
+    left = sh[:, :step].copy()
+    right = sh[:, step:block].copy()
+    sh[:, :step] = matrix[0, 0] * left + matrix[0, 1] * right
+    sh[:, step:block] = matrix[1, 0] * left + matrix[1, 1] * right
+    return sh.reshape(-1)
+
+
+def _apply_cx(vec, control, target):
+    idx = xp.arange(2 ** qubits)
+    cb = (idx >> control) & 1
+    new = xp.array(vec)
+    src = idx[cb == 1]
+    dst = src ^ (1 << target)
+    new[dst] = vec[src]
+    return new
+
+
+def _evolve(extra, state=None):
+    if state is None:
+        state = xp.zeros(2 ** qubits, dtype=xp.complex128)
+        state[0] = 1.0
+    for op in list(extra):
+        gate = str(op.get("gate", "")).upper()
+        targets = op.get("targets") or []
+        theta = op.get("theta")
+        if theta is None and op.get("params"):
+            theta = op["params"][0]
+        if gate == "X":
+            state = _apply1(state, targets[0], XG)
+        elif gate == "H":
+            state = _apply1(state, targets[0], HG)
+        elif gate == "RZ":
+            t = float(theta or 0.0)
+            state = _apply1(state, targets[0], xp.array(
+                [[cmath.exp(-1j * t / 2), 0], [0, cmath.exp(1j * t / 2)]],
+                dtype=xp.complex128))
+        elif gate == "RX":
+            t = float(theta or 0.0)
+            c, s = math.cos(t / 2), math.sin(t / 2)
+            state = _apply1(state, targets[0], xp.array(
+                [[c, -1j * s], [-1j * s, c]], dtype=xp.complex128))
+        elif gate == "RY":
+            t = float(theta or 0.0)
+            c, s = math.cos(t / 2), math.sin(t / 2)
+            state = _apply1(state, targets[0], xp.array(
+                [[c, -s], [s, c]], dtype=xp.complex128))
+        elif gate in ("CX", "CNOT"):
+            state = _apply_cx(state, (op.get("controls") or [0])[0], targets[0])
+        elif gate == "MEASURE":
+            pass
+        else:
+            print("RESULT " + json.dumps({"ok": False, "error": f"unsupported gate {gate}"}))
+            sys.exit(0)
+    return state
+
+
+def _probs_host(state):
+    p = xp.asarray(xp.abs(state) ** 2)
+    p = p / p.sum()
+    return xp.asnumpy(p) if use_gpu else _np.asarray(p)
+
+
+def _parity(idxs, mask):
+    x = (idxs & mask).astype(_np.uint64)
+    c = _np.zeros(x.shape, dtype=_np.uint64)
+    while _np.any(x):
+        c = c + (x & 1)
+        x = x >> 1
+    return 1.0 - 2.0 * (c % 2).astype(_np.float64)
+
+
+rng = _np.random.default_rng(int(SEED))
+
+# 计算一次基态（完整 UCCSD 线路），之后每个 Pauli 项只在其副本上追加基变换门，
+# 避免对每个 Pauli 项都重放整条线路（否则 O(项数×门数×2^q)，大活性空间极慢）。
+if STATE_VECTOR is not None:
+    # 线路无法导出时，直接使用真实归一化优化态矢量（复振幅 [re, im] 列表）作为基态。
+    BASE_STATE = xp.array([complex(re, im) for re, im in STATE_VECTOR], dtype=xp.complex128)
+else:
+    BASE_STATE = _evolve([])
+
+# 1) 计算基采样：真实比特串 counts（供 top 行列式 / HF 态占比 / 对角能量对照）
+probs = _probs_host(BASE_STATE)
+idx_cb = rng.choice(2 ** qubits, size=int(SHOTS), p=probs)
+counts = {}
+for i in idx_cb:
+    b = format(int(i), f"0{qubits}b")
+    counts[b] = counts.get(b, 0) + 1
+
+# 2) Pauli 项全能量测量（含非对角）：**qubit-wise 分组**，一次采样覆盖一组。
+#    互相对易（qubit-wise commuting, QWC）的 Pauli 项，在每个比特上的非恒等算符
+#    一致（或其一为 I），因此可共用同一套基变换与同一批测量比特串：分组后
+#    采样/旋转次数从 O(项数) 降到 O(组数)，组内每项只需从同一批比特串算奇偶。
+#    全部在设备端完成，逐组不回传主机（最后只同步一次）。
+Y_THETA = -math.pi / 2
+n_terms = len(PAULI_TERMS)
+_VAL = {"I": 0, "X": 1, "Y": 2, "Z": 3}
+
+# --- 贪心 QWC 分组（签名：每比特 2 bit，0=I/1=X/2=Y/3=Z）---
+groups = []  # [merged_sig, [term_index, ...]]
+for ti, (coeff, paulis) in enumerate(PAULI_TERMS):
+    sg = 0
+    for q, ch in enumerate(paulis):
+        sg |= _VAL[ch] << (2 * q)
+    placed = False
+    for grp in groups:
+        g = grp[0]
+        ok = True
+        for q in range(qubits):
+            a = (sg >> (2 * q)) & 3
+            b = (g >> (2 * q)) & 3
+            if a and b and a != b:
+                ok = False
+                break
+        if ok:
+            grp[0] = g | sg
+            grp[1].append(ti)
+            placed = True
+            break
+    if not placed:
+        groups.append([sg, [ti]])
+
+n_groups = len(groups)
+TOTAL_SHOT_BUDGET = 3_000_000
+per_shots = int(SHOTS)
+if n_groups > 0:
+    per_shots = int(max(128, min(int(SHOTS), TOTAL_SHOT_BUDGET // n_groups)))
+dim = 2 ** qubits
+grng = xp.random.RandomState(int(SEED))
+qindex = xp.arange(qubits, dtype=xp.int64)
+ms = xp.zeros(max(1, n_terms), dtype=xp.float64)
+coeff_host = [float(c) for c, _p in PAULI_TERMS]
+# 按「组」统计的方差：同组各项共享同一批 shots，组内相关必须一起算，
+# 否则把每项当独立会低估标准误。每组把组内各项乘系数后逐 shot 求和得
+# x_g，Var(E) = Σ_g Var(x_g)/per_shots（组间独立）。
+total_var = 0.0
+
+for sig, tidx in groups:
+    # 该组统一的基变换：X->H，Y->RZ(-pi/2)+H，Z/I->无
+    extra = []
+    for q in range(qubits):
+        val = (sig >> (2 * q)) & 3
+        if val == 1:      # X
+            extra.append({"gate": "H", "targets": [q]})
+        elif val == 2:    # Y
+            extra.append({"gate": "RZ", "targets": [q], "theta": Y_THETA})
+            extra.append({"gate": "H", "targets": [q]})
+    st = _evolve(extra, state=xp.array(BASE_STATE))
+    p = xp.abs(st) ** 2
+    p = p / p.sum()
+    cdf = xp.cumsum(p)
+    u = grng.random_sample(per_shots).astype(cdf.dtype)
+    idxs = xp.searchsorted(cdf, u)
+    idxs = xp.clip(idxs, 0, dim - 1) if use_gpu else _np.clip(idxs, 0, dim - 1)
+    bits = ((idxs[:, None] >> qindex[None, :]) & 1).astype(xp.float32)  # [shots, qubits]
+    G = len(tidx)
+    Mq = _np.zeros((qubits, G), dtype=_np.float32)
+    for gi, ti in enumerate(tidx):
+        paulis = PAULI_TERMS[ti][1]
+        for q in range(qubits):
+            if paulis[q] != "I":
+                Mq[q, gi] = 1.0
+    Mq_d = xp.asarray(Mq) if use_gpu else Mq
+    prod = bits @ Mq_d                  # [shots, G] 每个比特串在该项支持比特上的置 1 数
+    par = xp.fmod(prod, 2.0)            # 奇偶
+    sign = 1.0 - 2.0 * par
+    mvals = sign.mean(axis=0)           # [G] 组内每一项的 <P>
+    # 组内合并方差（保留组内相关）：每个 shot 的组贡献 x_g = Σ_P c_P·sign_{P}
+    cg_host = _np.asarray([coeff_host[ti] for ti in tidx], dtype=_np.float64)
+    cg = xp.asarray(cg_host) if use_gpu else cg_host
+    xg = sign @ cg                      # [shots] 每个 shot 对该组 Σ c_P <P> 的贡献
+    vg = xg.var() / max(1, per_shots)   # 组贡献均值的方差
+    total_var += float(xp.asnumpy(vg)) if use_gpu else float(vg)
+    idx_d = xp.asarray(_np.asarray(tidx, dtype=_np.int64)) if use_gpu else _np.asarray(tidx, dtype=_np.int64)
+    ms[idx_d] = mvals
+
+# 单次同步：把每项 <P> 取回主机，做线性组合与统计标准误。
+ms_host = xp.asnumpy(ms) if use_gpu else _np.asarray(ms)
+energy = 0.0
+contribs = []
+for coeff, m in zip(coeff_host, ms_host):
+    m = float(m)
+    energy += coeff * m
+    contribs.append([coeff, m])
+
+contribs.sort(key=lambda item: -abs(item[0]))
+print("RESULT " + json.dumps({
+    "ok": True,
+    "counts": counts,
+    "shots": int(per_shots),
+    "n_terms": n_terms,
+    "n_groups": n_groups,
+    "shots_total": int(per_shots) * max(1, n_groups),
+    "energy": float(energy),
+    "energy_stderr": float(math.sqrt(max(total_var, 0.0))),
+    "top_contributions": contribs[:10],
+    "backend": "gpu" if use_gpu else "cpu",
+    "device": "cupy" if use_gpu else "numpy",
+    "state_norm": float(probs.sum()),
+}))

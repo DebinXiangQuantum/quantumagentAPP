@@ -108,3 +108,15 @@ class AttachmentStore:
                 f"attachment {attachment_id!r} does not belong to this conversation"
             )
         return record
+
+    def delete_for_conversation(self, conversation_id: str, tenant_id: str) -> int:
+        """删除租户内某会话的全部附件并返回条数（会话级联删除）。"""
+        ids = [
+            attachment_id
+            for attachment_id, record in self._items.items()
+            if record.tenant_id == tenant_id
+            and record.conversation_id == conversation_id
+        ]
+        for attachment_id in ids:
+            del self._items[attachment_id]
+        return len(ids)

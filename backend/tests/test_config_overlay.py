@@ -21,6 +21,13 @@ from qap.core.local_store import LocalConfigStore
 
 from tests.test_config import VALID_CONFIG, write_config
 
+
+@pytest.fixture(autouse=True)
+def _fake_tenant_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """仓库根配置只含环境变量名；测试提供非真实占位值。"""
+    monkeypatch.setenv("QAP_DEMO_API_KEY", "test-tenant-demo-key")
+    monkeypatch.setenv("QAP_ADMIN_API_KEY", "test-tenant-admin-key")
+
 #: 本地覆盖样例：覆盖 default 渠道字段 + 新增渠道 + 标量 + list 整体替换
 LOCAL_OVERLAY = """
 [server]

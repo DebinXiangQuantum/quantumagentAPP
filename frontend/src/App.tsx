@@ -6,11 +6,31 @@
  */
 import { useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell';
+import { LoginPage } from './components/auth/LoginPage';
 import { useAppStore } from './store/appStore';
+import { useAuthStore } from './store/authStore';
+import { useTranslate } from './i18n';
 
 export function App(): JSX.Element {
+  const t = useTranslate();
+  const authStatus = useAuthStore((s) => s.status);
+  const restore = useAuthStore((s) => s.restore);
+
   useEffect(() => {
-    void useAppStore.getState().bootstrap();
-  }, []);
+    void restore();
+  }, [restore]);
+
+  useEffect(() => {
+    if (authStatus === 'authenticated') void useAppStore.getState().bootstrap();
+  }, [authStatus]);
+
+  if (authStatus === 'checking') {
+    return (
+      <main className="auth-page">
+        <div className="auth-loading mono" role="status">{t('auth.checking')}</div>
+      </main>
+    );
+  }
+  if (authStatus === 'anonymous') return <LoginPage />;
   return <AppShell />;
 }

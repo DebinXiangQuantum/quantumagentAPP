@@ -94,6 +94,8 @@ class TestExpertPromptsRealInference:
         assert "dispatch_agent" in prompt
         assert "真实" in prompt
         assert "编造" in prompt or "虚构" in prompt
+        assert "query_task_results" in prompt
+        assert "任务历史被删除" in prompt
 
     def test_echo_prompt_unchanged_semantics(self) -> None:
         """echo 保持最小演示语义（回声）。"""

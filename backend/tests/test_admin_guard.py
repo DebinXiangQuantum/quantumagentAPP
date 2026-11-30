@@ -31,6 +31,8 @@ ALL_ADMIN_ENDPOINTS: list[tuple[str, str, dict | None]] = [
      {"provider": "openai", "model": "x", "base_url": "http://test.invalid/v1",
       "api_key_env": "QAP_TEST_KEY"}),
     ("DELETE", "/api/v1/admin/models/guard-chan", None),
+    ("GET", "/api/v1/admin/credits", None),
+    ("PUT", "/api/v1/admin/credits/multiplier", {"multiplier": -1}),
     ("GET", "/api/v1/admin/plugins", None),
     ("POST", "/api/v1/admin/plugins/install", {"source_path": "/nonexistent-xyz"}),
     ("PUT", "/api/v1/admin/plugins/echo", {"enabled": False}),

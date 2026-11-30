@@ -7,11 +7,15 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
+from qap.core.ids import IdGenerator
 from qap.core.errors import NotFoundError
-from qap.domain.db import build_sqlite_stores
-from qap.domain.models import Conversation, Message, Task
+from qap.domain.attachments import AttachmentRecord
+from qap.domain.db import build_sqlite_stores, seed_persistent_ids
+from qap.domain.models import Artifact, Conversation, Message, Step, Task
 
 
 def make_stores(tmp_path):
@@ -40,6 +44,34 @@ def make_task(tid, cid, tenant="demo"):
 
 
 class TestPersistence:
+    def test_id_generator_resumes_from_persisted_ids(self, tmp_path):
+        """重启后各类 id 从 SQLite 历史最大值续号，含嵌套 artifact/step。"""
+        stores = make_stores(tmp_path)
+        stores["conversations"].add(make_conversation())
+        message = make_message("m-9", "c-1")
+        message.artifacts = [Artifact(id="a-6", type="custom", payload={})]
+        stores["messages"].add(message)
+        task = make_task("t-4", "c-1")
+        task.steps = [Step(id="s-8", name="步骤", kind="classical")]
+        stores["tasks"].add(task)
+        stores["attachments"].add(
+            AttachmentRecord(
+                id="att-3", conversation_id="c-1", tenant_id="demo",
+                name="a.txt", mime="text/plain", size=1, kind="text", data=b"x",
+            )
+        )
+
+        stores2 = build_sqlite_stores(tmp_path / "test.db")
+        idgen = IdGenerator()
+        seed_persistent_ids(stores2, idgen)
+
+        assert idgen.next("c") == "c-2"
+        assert idgen.next("m") == "m-10"
+        assert idgen.next("t") == "t-5"
+        assert idgen.next("s") == "s-9"
+        assert idgen.next("a") == "a-7"
+        assert idgen.next("att") == "att-4"
+
     def test_conversation_survives_restart(self, tmp_path):
         stores = make_stores(tmp_path)
         conv = make_conversation()
@@ -79,6 +111,48 @@ class TestPersistence:
         stores2 = build_sqlite_stores(tmp_path / "test.db")
         assert stores2["tasks"].get("t-1", "demo").status == "succeeded"
 
+    def test_task_ids_are_scoped_and_start_at_one_per_tenant(self, tmp_path):
+        """不同租户可以各有 t-1；下一编号按各自最大 id 推进。"""
+        stores = make_stores(tmp_path)
+        demo_first = make_task("t-1", "c-1", "demo")
+        other_first = make_task("t-1", "c-2", "other")
+        demo_first.name = "demo-first"
+        other_first.name = "other-first"
+        stores["tasks"].add(demo_first)
+        stores["tasks"].add(other_first)
+        stores["tasks"].add(make_task("t-2", "c-1", "demo"))
+
+        assert stores["tasks"].get("t-1", "demo").name == "demo-first"
+        assert stores["tasks"].get("t-1", "other").name == "other-first"
+        assert stores["tasks"].next_id("demo") == "t-3"
+        assert stores["tasks"].next_id("other") == "t-2"
+
+        restarted = build_sqlite_stores(tmp_path / "test.db")
+        assert restarted["tasks"].next_id("demo") == "t-3"
+        assert restarted["tasks"].next_id("other") == "t-2"
+
+    def test_legacy_task_table_migrates_to_composite_key(self, tmp_path):
+        """旧 id 主键表自动迁移，迁移后不同租户可复用同一 t id。"""
+        db = tmp_path / "legacy.db"
+        conn = sqlite3.connect(db)
+        conn.execute(
+            "CREATE TABLE tasks (id TEXT PRIMARY KEY, tenant_id TEXT, data TEXT)"
+        )
+        legacy = make_task("t-1", "c-1", "demo")
+        conn.execute(
+            "INSERT INTO tasks VALUES (?,?,?)",
+            (legacy.id, legacy.tenant_id, legacy.model_dump_json()),
+        )
+        conn.commit()
+        conn.close()
+
+        stores = build_sqlite_stores(db)
+        assert stores["tasks"].get("t-1", "demo").name == "test"
+        other = make_task("t-1", "c-2", "other")
+        other.name = "other"
+        stores["tasks"].add(other)
+        assert stores["tasks"].get("t-1", "other").name == "other"
+
     def test_attachment_bytes_roundtrip(self, tmp_path):
         from qap.domain.attachments import AttachmentMeta, AttachmentRecord
 
@@ -109,6 +183,53 @@ class TestTenantIsolation:
         stores["conversations"].add(make_conversation("c-1", "demo"))
         stores["conversations"].add(make_conversation("c-2", "other"))
         assert len(stores["conversations"].list_for_tenant("demo")) == 1
+
+    def test_conversation_delete_cascades_only_owned_conversation(self, tmp_path):
+        """删除会话级联消息/任务/附件，但保留同租户其它会话与其它租户数据。"""
+        stores = make_stores(tmp_path)
+        stores["conversations"].add(make_conversation("c-1", "demo"))
+        stores["conversations"].add(make_conversation("c-2", "demo"))
+        stores["conversations"].add(make_conversation("c-3", "other"))
+        stores["messages"].add(make_message("m-1", "c-1"))
+        stores["messages"].add(make_message("m-2", "c-2"))
+        stores["tasks"].add(make_task("t-1", "c-1", "demo"))
+        stores["tasks"].add(make_task("t-2", "c-2", "demo"))
+        stores["tasks"].add(make_task("t-3", "c-3", "other"))
+        for att_id, cid, tenant in (
+            ("att-1", "c-1", "demo"),
+            ("att-2", "c-2", "demo"),
+            ("att-3", "c-3", "other"),
+        ):
+            stores["attachments"].add(
+                AttachmentRecord(
+                    id=att_id, conversation_id=cid, tenant_id=tenant,
+                    name="a.txt", mime="text/plain", size=1, kind="text", data=b"x",
+                )
+            )
+
+        stores["tasks"].delete_for_conversation("c-1", "demo")
+        stores["messages"].delete_for_conversation("c-1")
+        stores["attachments"].delete_for_conversation("c-1", "demo")
+        stores["conversations"].delete("c-1", "demo")
+
+        with pytest.raises(NotFoundError):
+            stores["conversations"].get("c-1", "demo")
+        assert stores["messages"].list("c-1") == []
+        assert stores["tasks"].list_for_tenant("demo", "c-1") == []
+        with pytest.raises(NotFoundError):
+            stores["attachments"].get("att-1", "demo")
+        assert stores["conversations"].get("c-2", "demo").id == "c-2"
+        assert stores["messages"].list("c-2")
+        assert stores["tasks"].get("t-2", "demo").id == "t-2"
+        assert stores["attachments"].get("att-2", "demo").id == "att-2"
+        assert stores["conversations"].get("c-3", "other").id == "c-3"
+
+    def test_conversation_delete_cross_tenant_not_found(self, tmp_path):
+        stores = make_stores(tmp_path)
+        stores["conversations"].add(make_conversation("c-1", "demo"))
+        with pytest.raises(NotFoundError):
+            stores["conversations"].delete("c-1", "other")
+        assert stores["conversations"].get("c-1", "demo").id == "c-1"
 
 
 class TestDuplicateRejection:

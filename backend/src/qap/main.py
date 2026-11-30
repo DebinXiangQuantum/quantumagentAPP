@@ -11,7 +11,9 @@ CORS 白名单来自 config（前端 Vite dev server 5173 已在默认配置中�
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -24,6 +26,41 @@ from qap.api.routers import api_router
 from qap.api.state import AppState, build_app_state
 from qap.core.config import AppConfig, LoadedConfig, load_config_with_sources
 from qap.core.errors import QapError
+from qap.core.secrets import load_secrets_environment
+
+
+_ACCESS_SECRET_RE = re.compile(r"(?i)([?&](?:api_key|token)=)[^&\s\"]+")
+
+
+def redact_access_log_message(message: str) -> str:
+    """访问日志脱敏：SSE/附件 URL 的 ``api_key``/``token`` 查询参数打码。"""
+    return _ACCESS_SECRET_RE.sub(r"\1[REDACTED]", message)
+
+
+class _AccessLogRedactionFilter(logging.Filter):
+    """在 uvicorn access 日志落盘前替换查询参数中的会话令牌。"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # uvicorn AccessFormatter 期望 args=(client, method, path, version, status)；
+        # 只替换 path，保留其余元组结构，避免破坏其自定义格式化器。
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            args = list(record.args)
+            args[2] = redact_access_log_message(str(args[2]))
+            record.args = tuple(args)
+        else:
+            record.msg = redact_access_log_message(record.getMessage())
+            record.args = ()
+        return True
+
+
+def _install_access_log_redaction() -> None:
+    """幂等安装访问日志脱敏过滤器（uvicorn 启动后再导入 app 同样生效）。"""
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _AccessLogRedactionFilter) for f in access_logger.filters):
+        access_logger.addFilter(_AccessLogRedactionFilter())
+
+
+_install_access_log_redaction()
 
 
 @asynccontextmanager
@@ -49,7 +86,13 @@ def create_app(
     FakeCloudProvider 包装；None = 生产真实 ``LQCloudProvider``，
     密钥缺失/云端不可达 → 启动 fail-fast）。
     """
-    resolved = config if config is not None else load_config_with_sources()
+    if config is None:
+        # 生产入口：仅由 secrets 目录供给外部凭据。显式进程环境仍优先，
+        # 便于 systemd/容器做临时覆盖；任何凭据值都不进入配置或日志。
+        load_secrets_environment()
+        resolved = load_config_with_sources()
+    else:
+        resolved = config
     resolved_config = resolved.config if isinstance(resolved, LoadedConfig) else resolved
     app = FastAPI(
         title="QuantumAgentApp API",

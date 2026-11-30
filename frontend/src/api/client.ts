@@ -15,6 +15,20 @@
 import type {
   AgentInfo,
   AttachmentMeta,
+  AuthSession,
+  AuthUser,
+  ChemflowSkillList,
+  ChemflowTrajectoryDetail,
+  ChemflowTrajectorySummary,
+  ChemflowMoleculeSummary,
+  ChemflowMoleculeDetail,
+  ChemflowQpuBackendList,
+  ChemflowQpuJob,
+  ChemflowQpuPlan,
+  AdminCredits,
+  CreditEntry,
+  CreditsPricing,
+  MyCredits,
   Conversation,
   ConversationDetail,
   HardwareResponse,
@@ -22,6 +36,12 @@ import type {
   ModelChannel,
   ModelChannelInput,
   ModelChannelList,
+  HardwareNodeAdmin,
+  HardwareNodeAdminInput,
+  MyChannel,
+  MyChannelInput,
+  MyNode,
+  MyNodeInput,
   ModelSummary,
   PluginInfo,
   PluginList,
@@ -91,10 +111,29 @@ export function buildGlobalStreamUrl(base: string, apiKey?: string): string {
 
 /** 平台统一 API 面（真实后端与 Mock 实现同一契约）。 */
 export interface ApiClient {
+  /** 注册并登录（邮箱或历史用户名 + 密码，无需验证码）。 */
+  authRegister(req: {
+    email?: string;
+    username?: string;
+    password: string;
+    display_name?: string;
+  }): Promise<AuthSession>;
+  /** 邮箱（或历史用户名）+ 密码登录。 */
+  authLogin(req: {
+    email?: string;
+    username?: string;
+    password: string;
+  }): Promise<AuthSession>;
+  /** 当前登录用户（无效/过期令牌 → ApiError 401）。 */
+  authMe(): Promise<{ user: AuthUser; expires_at: string }>;
+  /** 撤销当前令牌。 */
+  authLogout(): Promise<void>;
   listAgents(): Promise<AgentInfo[]>;
   getTenant(): Promise<TenantInfo>;
   listConversations(limit?: number): Promise<Conversation[]>;
   createConversation(req: { agent_id?: string; title?: string }): Promise<Conversation>;
+  /** 删除会话及其消息/任务/附件上下文；运行中任务 → 409。 */
+  deleteConversation(cid: string): Promise<void>;
   getConversation(cid: string): Promise<ConversationDetail>;
   /** v1.1：可选 model_ref/thinking_level 覆盖（ARCHITECTURE §5）；v1.3 增 attachment_ids。 */
   sendMessage(cid: string, content: string, req?: Omit<SendMessageRequest, 'content'>): Promise<SendMessageAck>;
@@ -105,7 +144,53 @@ export interface ApiClient {
   listTasks(conversationId?: string | null): Promise<Task[]>;
   /** §4 v1.3：取单个任务（嵌套 DAG 下钻用；不存在 → 404）。 */
   getTask(tid: string): Promise<Task>;
+  /** 为等待中的 GPU 步临时提供密码/访问密钥（仅内存，不持久化）。 */
+  submitGpuCredential(
+    tid: string,
+    stepId: string,
+    username: string,
+    credential: string,
+  ): Promise<void>;
+  /** 删除当前用户的一条已结束任务；运行中任务 → 409。 */
+  deleteTask(tid: string): Promise<void>;
+  /** 停止运行中/等待中的任务及其节点进程；已结束任务幂等返回。 */
+  cancelTask(tid: string): Promise<Task>;
+  /** 清空当前用户的已结束任务历史；运行中任务保留。 */
+  clearTaskHistory(): Promise<{
+    deleted: number;
+    deleted_ids: string[];
+    skipped_active: number;
+  }>;
   listHardware(): Promise<HardwareResponse>;
+  /** ChemFlow 可执行技能目录（GET /chemflow/skills）。 */
+  listChemflowSkills(): Promise<ChemflowSkillList>;
+  /** 当前租户的 ChemFlow 运行摘要列表（GET /chemflow/trajectories）。 */
+  listChemflowTrajectories(): Promise<ChemflowTrajectorySummary[]>;
+  /** 单次运行的完整轨迹（GET /chemflow/trajectories/{run_id}）。 */
+  getChemflowTrajectory(runId: string): Promise<ChemflowTrajectoryDetail>;
+  listChemflowMolecules(): Promise<ChemflowMoleculeSummary[]>;
+  getChemflowMolecule(runId: string): Promise<ChemflowMoleculeDetail>;
+  /** 删除单条分子轨迹（DELETE /chemflow/molecules/{run_id}）。 */
+  deleteChemflowMolecule(runId: string): Promise<void>;
+  /** 清空当前租户的全部分子轨迹（DELETE /chemflow/molecules）。 */
+  clearChemflowMolecules(): Promise<{ deleted: number }>;
+  /** 在线 QPU 后端列表（GET /chemflow/qpu/backends，cloud-observed）。 */
+  listChemflowQpuBackends(): Promise<ChemflowQpuBackendList>;
+  /** 该分子的真机测量分组计划（GET /chemflow/qpu/plan/{run_id}）。 */
+  getChemflowQpuPlan(runId: string): Promise<ChemflowQpuPlan>;
+  /** 提交真机运行（POST /chemflow/qpu/jobs）；402 = 余额不足。 */
+  submitChemflowQpuJob(req: {
+    run_id: string;
+    shots: number;
+    backend?: string | null;
+    groups: number;
+    /** 上真机的线路：lean=高压缩抗噪（默认）/ min=最小等价 / ansatz=拟设本体。 */
+    circuit_source?: string;
+  }): Promise<ChemflowQpuJob>;
+  /** 当前租户的真机运行历史（GET /chemflow/qpu/jobs）。 */
+  listChemflowQpuJobs(): Promise<ChemflowQpuJob[]>;
+  /** 删除单条真机运行记录（DELETE /chemflow/qpu/jobs/{job_id}）。 */
+  deleteChemflowQpuJob(jobId: string): Promise<void>;
   /** v1.1 管理平台：渠道池（§5）。 */
   listAdminModels(): Promise<ModelChannelList>;
   /** v1.3：任意角色可读的模型选择器列表（输入区下拉数据源）。 */
@@ -113,6 +198,26 @@ export interface ApiClient {
   putAdminModel(input: ModelChannelInput): Promise<ModelChannel>;
   /** 删除本地覆盖渠道；基底渠道不可删 → ApiError(409)。 */
   deleteAdminModel(ref: string): Promise<void>;
+  /** v1.12 租户私有节点（普通用户自带服务器）：列表 / 新增编辑 / 删除。 */
+  listMyHardwareNodes(): Promise<{ nodes: MyNode[] }>;
+  putMyHardwareNode(ref: string, input: MyNodeInput): Promise<MyNode>;
+  deleteMyHardwareNode(ref: string): Promise<void>;
+  /** v1.11 租户私有渠道（普通用户自建 API Key）：列表 / 新增编辑 / 删除。 */
+  listMyModels(): Promise<{ models: MyChannel[] }>;
+  putMyModel(ref: string, input: MyChannelInput): Promise<MyChannel>;
+  deleteMyModel(ref: string): Promise<void>;
+  /** v1.13 积分：当前租户余额 + 定价 + 账本（GET /me/credits）。 */
+  getMyCredits(): Promise<MyCredits>;
+  /** v1.13 积分：全部租户余额总览（admin，GET /admin/credits）。 */
+  getAdminCredits(): Promise<AdminCredits>;
+  /** v1.13 积分：给指定租户充值（admin，POST /admin/credits/{id}/topup）。 */
+  topupCredits(tenantId: string, amount: number): Promise<{ tenant_id: string; balance: number; entry: CreditEntry }>;
+  /** v1.14 积分：随时调整全局使用倍率（admin，PUT /admin/credits/multiplier）。 */
+  updateCreditsMultiplier(multiplier: number): Promise<{ pricing: CreditsPricing }>;
+  /** v1.10 计算节点管理（admin）：列表 / 新增编辑 / 删除。 */
+  listAdminHardwareNodes(): Promise<{ nodes: HardwareNodeAdmin[] }>;
+  putAdminHardwareNode(id: string, input: HardwareNodeAdminInput): Promise<HardwareNodeAdmin>;
+  deleteAdminHardwareNode(id: string): Promise<void>;
   /** v1.1 插件管理（§8）：列表含 builtin/installed/broken。 */
   listAdminPlugins(): Promise<PluginList>;
   installPlugin(req: InstallPluginRequest): Promise<PluginInfo>;
@@ -125,7 +230,7 @@ export interface ApiClient {
     after: number | null,
     cb: StreamCallbacks<ConversationStreamEvent>,
   ): StreamHandle;
-  /** 订阅全局 SSE（task.updated / hardware.updated / error）。 */
+  /** 订阅全局 SSE（task/hardware 更新、GPU 凭据请求、error）。 */
   openGlobalStream(cb: StreamCallbacks<GlobalStreamEvent>): StreamHandle;
 }
 
@@ -136,32 +241,127 @@ export interface ApiClient {
  */
 const DEFAULT_BASE =
   (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
-const DEFAULT_KEY = 'demo-key';
+/** 注册用户会话令牌的持久化键（localStorage：刷新/重开页面都保持登录）。 */
+export const AUTH_TOKEN_STORAGE = 'qap.authToken';
+/** 缓存的登录用户资料键（离线/首次刷新即可渲染已登录态，随后再校验令牌）。 */
+export const AUTH_USER_STORAGE = 'qap.authUser';
+/** 旧演示 Key 键（只作为兼容回退，不再作为产品默认登录态）。 */
+const LEGACY_API_KEY_STORAGE = 'qap.apiKey';
 
-/** localStorage 键（允许演示时覆盖 Bearer，不写死在代码里）。 */
-const API_KEY_STORAGE = 'qap.apiKey';
+/**
+ * 读取当前登录令牌。
+ *
+ * 令牌持久化到 **localStorage**：刷新页面、关闭再打开都保持登录（用户要求
+ * “刷新不要被登出”）。旧版本写在 sessionStorage 的令牌会迁移到 localStorage。
+ * 退出登录 / 令牌被后端判为失效时清空。
+ */
+export function getStoredAuthToken(): string | null {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const persisted = localStorage.getItem(AUTH_TOKEN_STORAGE);
+      if (persisted) return persisted;
+    } catch {
+      /* 存储受限时回退 */
+    }
+  }
+  // 迁移：旧版只在 sessionStorage 的令牌提升为持久化。
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const legacy = sessionStorage.getItem(AUTH_TOKEN_STORAGE);
+      if (legacy) {
+        setStoredAuthToken(legacy);
+        return legacy;
+      }
+    } catch {
+      /* 同上 */
+    }
+  }
+  return null;
+}
+
+/** 写入登录令牌（持久化，刷新/重开仍保持登录）。 */
+export function setStoredAuthToken(token: string): void {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(AUTH_TOKEN_STORAGE, token);
+    } catch {
+      /* 隐私模式/测试环境禁用存储时保持内存态会话 */
+    }
+  }
+}
+
+/** 清除登录令牌（localStorage + 旧 sessionStorage 残留一并清理）。 */
+export function clearStoredAuthToken(): void {
+  for (const store of [typeof localStorage !== 'undefined' ? localStorage : null,
+                       typeof sessionStorage !== 'undefined' ? sessionStorage : null]) {
+    if (!store) continue;
+    try {
+      store.removeItem(AUTH_TOKEN_STORAGE);
+    } catch {
+      /* 同上 */
+    }
+  }
+}
+
+/** 缓存登录用户资料（让刷新瞬间即渲染已登录态，再异步校验令牌）。 */
+export function setStoredAuthUser(user: AuthUser | null): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (user) localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(user));
+    else localStorage.removeItem(AUTH_USER_STORAGE);
+  } catch {
+    /* 存储受限时忽略 */
+  }
+}
+
+/** 读取缓存的登录用户资料（无/损坏返回 null）。 */
+export function getStoredAuthUser(): AuthUser | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(AUTH_USER_STORAGE);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
 
 export class RestClient implements ApiClient {
   private readonly base: string;
-  private readonly apiKey: string;
+  private readonly explicitKey: string | null;
 
   constructor(base: string = DEFAULT_BASE, apiKey?: string) {
     this.base = base.replace(/\/+$/, '');
-    this.apiKey =
-      apiKey ??
-      (typeof localStorage !== 'undefined'
-        ? localStorage.getItem(API_KEY_STORAGE) ?? DEFAULT_KEY
-        : DEFAULT_KEY);
+    this.explicitKey = apiKey ?? null;
   }
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  /** 每次请求动态读取令牌：登录后无需重建单例即可生效。 */
+  private authToken(): string | null {
+    if (this.explicitKey !== null) return this.explicitKey;
+    const stored = getStoredAuthToken();
+    if (stored) return stored;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        return localStorage.getItem(LEGACY_API_KEY_STORAGE);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  private async request<T>(
+    path: string,
+    init?: RequestInit,
+    authenticate = true,
+  ): Promise<T> {
     // multipart（附件上传）由浏览器补 boundary，禁止手工 JSON Content-Type
     const isMultipart =
       typeof FormData !== 'undefined' && init?.body instanceof FormData;
+    const apiKey = this.authToken();
     const res = await fetch(`${this.base}${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${this.apiKey}`,
+        ...(authenticate && apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         Accept: 'application/json',
         ...(init?.body && !isMultipart ? { 'Content-Type': 'application/json' } : {}),
         ...(init?.headers ?? {}),
@@ -192,6 +392,39 @@ export class RestClient implements ApiClient {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  async authRegister(req: {
+    email?: string;
+    username?: string;
+    password: string;
+    display_name?: string;
+  }): Promise<AuthSession> {
+    return this.request<AuthSession>(
+      '/api/v1/auth/register',
+      { method: 'POST', body: JSON.stringify(req) },
+      false,
+    );
+  }
+
+  async authLogin(req: {
+    email?: string;
+    username?: string;
+    password: string;
+  }): Promise<AuthSession> {
+    return this.request<AuthSession>(
+      '/api/v1/auth/login',
+      { method: 'POST', body: JSON.stringify(req) },
+      false,
+    );
+  }
+
+  async authMe(): Promise<{ user: AuthUser; expires_at: string }> {
+    return this.request('/api/v1/auth/me');
+  }
+
+  async authLogout(): Promise<void> {
+    await this.request<void>('/api/v1/auth/logout', { method: 'POST' });
+  }
+
   listAgents(): Promise<AgentInfo[]> {
     return this.request<AgentInfo[]>('/api/v1/agents');
   }
@@ -209,6 +442,12 @@ export class RestClient implements ApiClient {
     return this.request<Conversation>('/api/v1/conversations', {
       method: 'POST',
       body: JSON.stringify(req),
+    });
+  }
+
+  deleteConversation(cid: string): Promise<void> {
+    return this.request<void>(`/api/v1/conversations/${encodeURIComponent(cid)}`, {
+      method: 'DELETE',
     });
   }
 
@@ -246,7 +485,8 @@ export class RestClient implements ApiClient {
    * 查询参数兜底（原型权衡，见 ARCHITECTURE §5/§13——生产应换一次性 ticket）。
    */
   attachmentRawUrl(id: string): string {
-    return `${this.base}/api/v1/attachments/${encodeURIComponent(id)}/raw?api_key=${encodeURIComponent(this.apiKey)}`;
+    const token = this.authToken() ?? '';
+    return `${this.base}/api/v1/attachments/${encodeURIComponent(id)}/raw?api_key=${encodeURIComponent(token)}`;
   }
 
   listTasks(conversationId?: string | null): Promise<Task[]> {
@@ -260,8 +500,112 @@ export class RestClient implements ApiClient {
     return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(tid)}`);
   }
 
+  submitGpuCredential(
+    tid: string,
+    stepId: string,
+    username: string,
+    credential: string,
+  ): Promise<void> {
+    return this.request<void>(
+      `/api/v1/tasks/${encodeURIComponent(tid)}/gpu-credential`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ step_id: stepId, username, credential }),
+      },
+    );
+  }
+
+  deleteTask(tid: string): Promise<void> {
+    return this.request<void>(`/api/v1/tasks/${encodeURIComponent(tid)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  cancelTask(tid: string): Promise<Task> {
+    return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(tid)}/cancel`, {
+      method: 'POST',
+    });
+  }
+
+  clearTaskHistory(): Promise<{
+    deleted: number;
+    deleted_ids: string[];
+    skipped_active: number;
+  }> {
+    return this.request('/api/v1/tasks', { method: 'DELETE' });
+  }
+
   listHardware(): Promise<HardwareResponse> {
     return this.request<HardwareResponse>('/api/v1/hardware');
+  }
+
+  listChemflowSkills(): Promise<ChemflowSkillList> {
+    return this.request<ChemflowSkillList>('/api/v1/chemflow/skills');
+  }
+
+  listChemflowTrajectories(): Promise<ChemflowTrajectorySummary[]> {
+    return this.request<ChemflowTrajectorySummary[]>('/api/v1/chemflow/trajectories');
+  }
+
+  getChemflowTrajectory(runId: string): Promise<ChemflowTrajectoryDetail> {
+    return this.request<ChemflowTrajectoryDetail>(
+      `/api/v1/chemflow/trajectories/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  listChemflowMolecules(): Promise<ChemflowMoleculeSummary[]> {
+    return this.request<ChemflowMoleculeSummary[]>('/api/v1/chemflow/molecules');
+  }
+
+  getChemflowMolecule(runId: string): Promise<ChemflowMoleculeDetail> {
+    return this.request<ChemflowMoleculeDetail>(
+      `/api/v1/chemflow/molecules/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  deleteChemflowMolecule(runId: string): Promise<void> {
+    return this.request<void>(`/api/v1/chemflow/molecules/${encodeURIComponent(runId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  clearChemflowMolecules(): Promise<{ deleted: number }> {
+    return this.request<{ deleted: number }>('/api/v1/chemflow/molecules', {
+      method: 'DELETE',
+    });
+  }
+
+  listChemflowQpuBackends(): Promise<ChemflowQpuBackendList> {
+    return this.request<ChemflowQpuBackendList>('/api/v1/chemflow/qpu/backends');
+  }
+
+  getChemflowQpuPlan(runId: string): Promise<ChemflowQpuPlan> {
+    return this.request<ChemflowQpuPlan>(
+      `/api/v1/chemflow/qpu/plan/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  submitChemflowQpuJob(req: {
+    run_id: string;
+    shots: number;
+    backend?: string | null;
+    groups: number;
+    circuit_source?: string;
+  }): Promise<ChemflowQpuJob> {
+    return this.request<ChemflowQpuJob>('/api/v1/chemflow/qpu/jobs', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    });
+  }
+
+  listChemflowQpuJobs(): Promise<ChemflowQpuJob[]> {
+    return this.request<ChemflowQpuJob[]>('/api/v1/chemflow/qpu/jobs');
+  }
+
+  deleteChemflowQpuJob(jobId: string): Promise<void> {
+    return this.request<void>(`/api/v1/chemflow/qpu/jobs/${encodeURIComponent(jobId)}`, {
+      method: 'DELETE',
+    });
   }
 
   listAdminModels(): Promise<ModelChannelList> {
@@ -282,6 +626,83 @@ export class RestClient implements ApiClient {
   deleteAdminModel(ref: string): Promise<void> {
     return this.request<void>(
       `/api/v1/admin/models/${encodeURIComponent(ref)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  listMyHardwareNodes(): Promise<{ nodes: MyNode[] }> {
+    return this.request<{ nodes: MyNode[] }>('/api/v1/me/hardware/nodes');
+  }
+
+  putMyHardwareNode(ref: string, input: MyNodeInput): Promise<MyNode> {
+    return this.request<MyNode>(`/api/v1/me/hardware/nodes/${encodeURIComponent(ref)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteMyHardwareNode(ref: string): Promise<void> {
+    return this.request<void>(`/api/v1/me/hardware/nodes/${encodeURIComponent(ref)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  listMyModels(): Promise<{ models: MyChannel[] }> {
+    return this.request<{ models: MyChannel[] }>('/api/v1/me/models');
+  }
+
+  putMyModel(ref: string, input: MyChannelInput): Promise<MyChannel> {
+    return this.request<MyChannel>(`/api/v1/me/models/${encodeURIComponent(ref)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteMyModel(ref: string): Promise<void> {
+    return this.request<void>(`/api/v1/me/models/${encodeURIComponent(ref)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  getMyCredits(): Promise<MyCredits> {
+    return this.request<MyCredits>('/api/v1/me/credits');
+  }
+
+  getAdminCredits(): Promise<AdminCredits> {
+    return this.request<AdminCredits>('/api/v1/admin/credits');
+  }
+
+  topupCredits(
+    tenantId: string,
+    amount: number,
+  ): Promise<{ tenant_id: string; balance: number; entry: CreditEntry }> {
+    return this.request(`/api/v1/admin/credits/${encodeURIComponent(tenantId)}/topup`, {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    });
+  }
+
+  updateCreditsMultiplier(multiplier: number): Promise<{ pricing: CreditsPricing }> {
+    return this.request<{ pricing: CreditsPricing }>('/api/v1/admin/credits/multiplier', {
+      method: 'PUT',
+      body: JSON.stringify({ multiplier }),
+    });
+  }
+
+  listAdminHardwareNodes(): Promise<{ nodes: HardwareNodeAdmin[] }> {
+    return this.request<{ nodes: HardwareNodeAdmin[] }>('/api/v1/admin/hardware/nodes');
+  }
+
+  putAdminHardwareNode(id: string, input: HardwareNodeAdminInput): Promise<HardwareNodeAdmin> {
+    return this.request<HardwareNodeAdmin>(
+      `/api/v1/admin/hardware/nodes/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    );
+  }
+
+  deleteAdminHardwareNode(id: string): Promise<void> {
+    return this.request<void>(
+      `/api/v1/admin/hardware/nodes/${encodeURIComponent(id)}`,
       { method: 'DELETE' },
     );
   }
@@ -316,13 +737,13 @@ export class RestClient implements ApiClient {
     after: number | null,
     cb: StreamCallbacks<ConversationStreamEvent>,
   ): StreamHandle {
-    return new ConversationStream(this.base, cid, after, cb, this.apiKey);
+    return new ConversationStream(this.base, cid, after, cb, this.authToken() ?? '');
   }
 
   openGlobalStream(cb: StreamCallbacks<GlobalStreamEvent>): StreamHandle {
     return new ReconnectingStream(
-      () => buildGlobalStreamUrl(this.base, this.apiKey),
-      ['task.updated', 'hardware.updated', 'error'],
+      () => buildGlobalStreamUrl(this.base, this.authToken() ?? ''),
+      ['task.updated', 'hardware.updated', 'gpu.credential_required', 'error'],
       cb as StreamCallbacks<never>,
     );
   }
@@ -362,8 +783,25 @@ class ReconnectingStream {
       this.attempt = 0;
       this.cb.onStatus?.('online');
     };
-    es.onerror = () => {
-      // 立即挂断，改由我们的退避策略重连（避免实现相关行为）
+    es.onerror = (event: Event) => {
+      // 服务端业务错误使用 `event: error`，浏览器会把它作为 MessageEvent
+      // 派发到 EventSource 的 error 处理器。它不是传输断线，不能关闭流。
+      const serverEvent = event as MessageEvent<string>;
+      if (typeof serverEvent.data === 'string') {
+        try {
+          this.cb.onEvent({
+            event: 'error',
+            data: JSON.parse(serverEvent.data),
+          } as never);
+        } catch {
+          this.cb.onEvent({
+            event: 'error',
+            data: { code: 'stream.parse', message: 'SSE data 非合法 JSON' },
+          } as never);
+        }
+        return;
+      }
+      // 真正的传输失败：立即挂断，改由我们的退避策略重连。
       es.close();
       this.es = null;
       if (this.closed) return;
@@ -374,6 +812,8 @@ class ReconnectingStream {
       }, nextBackoffMs(this.attempt));
     };
     for (const name of this.eventNames) {
+      // 业务 `error` 事件由 onerror 分支单独处理，避免同一次派发重复回调。
+      if (name === 'error') continue;
       es.addEventListener(name, (ev: MessageEvent) => {
         try {
           const data = JSON.parse((ev as MessageEvent<string>).data) as never;
@@ -381,7 +821,11 @@ class ReconnectingStream {
           if (name === 'message.delta' || name === 'message.reasoning') {
             const seq = (data as unknown as { seq?: number }).seq;
             if (typeof seq === 'number' && Number.isFinite(seq)) {
-              this.lastSeq = Math.max(this.lastSeq ?? 0, seq);
+              // 正常重连只会收到 > lastSeq 的事件；若序号回退，说明后端
+              // 进程重启后总线从 1 重新计数，旧 after 游标必须同步回退。
+              this.lastSeq = this.lastSeq !== null && seq < this.lastSeq
+                ? seq
+                : Math.max(this.lastSeq ?? 0, seq);
             }
           }
           this.cb.onEvent({ event: name, data } as never);

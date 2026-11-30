@@ -1,0 +1,99 @@
+"""在计算节点（GPU/CPU）上执行的量子态矢量采样脚本（由后端注入参数后分发）。
+
+占位符 ``__CIRCUIT_JSON__`` / ``__SHOTS__`` / ``__SEED__`` 由
+``qap.agents.chemflow_skills`` 在提交前替换。有 cupy 时用 GPU，否则 numpy。
+结果以 ``RESULT {json}`` 单行输出，供后端解析真实 counts 与执行设备。
+"""
+import cmath
+import json
+import math
+import sys
+
+CIRCUIT = json.loads(r"""__CIRCUIT_JSON__""")
+SHOTS = __SHOTS__
+SEED = __SEED__
+
+use_gpu = False
+try:
+    import cupy as xp  # type: ignore
+    use_gpu = True
+except Exception:
+    import numpy as xp  # type: ignore
+
+import numpy as _np
+
+qubits = int(CIRCUIT["qubits"])
+state = xp.zeros(2 ** qubits, dtype=xp.complex128)
+state[0] = 1.0
+
+
+def _apply1(vec, q, matrix):
+    step = 2 ** q
+    block = 2 ** (q + 1)
+    reshaped = vec.reshape(-1, block)
+    left = reshaped[:, :step].copy()
+    right = reshaped[:, step:block].copy()
+    reshaped[:, :step] = matrix[0, 0] * left + matrix[0, 1] * right
+    reshaped[:, step:block] = matrix[1, 0] * left + matrix[1, 1] * right
+    return reshaped.reshape(-1)
+
+
+def _apply_cx(vec, control, target):
+    idx = xp.arange(2 ** qubits)
+    cb = (idx >> control) & 1
+    new = xp.array(vec)
+    src = idx[cb == 1]
+    dst = src ^ (1 << target)
+    new[dst] = vec[src]
+    return new
+
+
+XG = xp.array([[0, 1], [1, 0]], dtype=xp.complex128)
+HG = xp.array([[1, 1], [1, -1]], dtype=xp.complex128) / math.sqrt(2)
+
+for op in CIRCUIT["operations"]:
+    gate = str(op.get("gate", "")).upper()
+    targets = op.get("targets") or []
+    theta = op.get("theta")
+    if theta is None and op.get("params"):
+        theta = op["params"][0]
+    if gate == "X":
+        state = _apply1(state, targets[0], XG)
+    elif gate == "H":
+        state = _apply1(state, targets[0], HG)
+    elif gate == "RZ":
+        t = float(theta or 0.0)
+        state = _apply1(state, targets[0], xp.array(
+            [[cmath.exp(-1j * t / 2), 0], [0, cmath.exp(1j * t / 2)]], dtype=xp.complex128))
+    elif gate == "RX":
+        t = float(theta or 0.0)
+        c, s = math.cos(t / 2), math.sin(t / 2)
+        state = _apply1(state, targets[0], xp.array(
+            [[c, -1j * s], [-1j * s, c]], dtype=xp.complex128))
+    elif gate == "RY":
+        t = float(theta or 0.0)
+        c, s = math.cos(t / 2), math.sin(t / 2)
+        state = _apply1(state, targets[0], xp.array(
+            [[c, -s], [s, c]], dtype=xp.complex128))
+    elif gate in ("CX", "CNOT"):
+        state = _apply_cx(state, (op.get("controls") or [0])[0], targets[0])
+    elif gate == "MEASURE":
+        pass
+    else:
+        print("RESULT " + json.dumps({"ok": False, "error": f"unsupported gate {gate}"}))
+        sys.exit(0)
+
+probs = xp.asarray(xp.abs(state) ** 2)
+probs = probs / probs.sum()
+probs_host = xp.asnumpy(probs) if use_gpu else _np.asarray(probs)
+rng = _np.random.default_rng(int(SEED))
+indices = rng.choice(2 ** qubits, size=int(SHOTS), p=probs_host)
+counts = {}
+for index in indices:
+    bits = format(int(index), f"0{qubits}b")
+    counts[bits] = counts.get(bits, 0) + 1
+print("RESULT " + json.dumps({
+    "ok": True, "counts": counts, "shots": int(SHOTS),
+    "backend": "gpu" if use_gpu else "cpu", "device": "cupy" if use_gpu else "numpy",
+    "state_norm": float(probs_host.sum()),
+}))

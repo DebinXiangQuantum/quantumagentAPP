@@ -5,7 +5,7 @@
   （v1.2：非 admin 访问 /admin/*，与租户禁用语义分开）
 - ``not_found`` → 404（含跨租户访问：与不存在同语义）
 - ``quota_exceeded`` → 429 + ``Retry-After`` 头（秒）
-- ``validation_failed`` → 422
+- ``validation_failed`` → 422；``qpu_insufficient_balance`` → 402（真机余额不足）
 - ``conflict`` → 409（重复安装/删除基底渠道/卸载内置插件）
 - 其余（provider/scheduling/内部）→ 500（不向客户端泄露内部细节）
 """
@@ -26,6 +26,10 @@ _STATUS_BY_CODE = {
     "conflict": 409,
     "quota_exceeded": 429,
     "validation_failed": 422,
+    # 真机计费拒绝（logicalcloud HTTP 402）：与「参数非法」区分，前端提示充值
+    "qpu_insufficient_balance": 402,
+    # 平台积分不足（对话/算力/真机消费耗尽额度）→ 402，前端提示充值
+    "insufficient_credits": 402,
 }
 
 

@@ -99,9 +99,16 @@ export function SubagentThreadDrawer(props: {
     <Drawer
       open={a !== null}
       onClose={props.onClose}
-      title={`${displayName} · ${running ? t('subagent.running') : t('subagent.completed')}`}
+      title={`${t('subagent.threadTitle', { agent: displayName })} · ${running ? t('subagent.running') : t('subagent.completed')}`}
     >
       <div className="subagent-thread" data-testid="subagent-thread-drawer">
+        <div className="subagent-thread__breadcrumb" data-testid="subagent-thread-breadcrumb">
+          <span className="subagent-thread__breadcrumb-main">{t('subagent.mainThread')}</span>
+          <span className="subagent-thread__breadcrumb-sep" aria-hidden="true">›</span>
+          <span className="subagent-thread__breadcrumb-child">
+            {t('subagent.threadTitle', { agent: displayName })}
+          </span>
+        </div>
         {/* 概要头部：专家名 / 状态 / 输出统计 */}
         <div className="subagent-thread__summary">
           <StatusBadge status={running ? 'running' : 'succeeded'} />

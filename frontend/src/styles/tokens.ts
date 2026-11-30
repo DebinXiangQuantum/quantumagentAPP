@@ -122,9 +122,9 @@ export const TOKENS = {
     inspectorWidth: '360px',
     chatMaxWidth: '820px',
   },
-  /** §6.1 线路画布几何：单位格 44×36；qubit 标签列 40；>32 qubits 截断。 */
+  /** §6.1 线路画布几何：单位格 72×36（容纳 RY(1.57) 等角度标签）；>32 qubits 截断。 */
   circuit: {
-    cellW: 44,
+    cellW: 72,
     cellH: 36,
     labelW: 40,
     padY: 16,

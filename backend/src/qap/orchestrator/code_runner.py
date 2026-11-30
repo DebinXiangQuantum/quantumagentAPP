@@ -14,12 +14,16 @@ agent 步 → 委托 fallback（既有 runner 语义不变）。
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 
 from qap.compute.worker_client import NodeWorkerClient
+from qap.compute.gpu_auth import GpuCredentialRejected
+from qap.compute.gpu_auth import GpuCredential
 from qap.domain.models import Step
 from qap.hardware.registry import NodeRegistry
+from qap.orchestrator.step_context import current_running_task
 
 #: StepRunner 协议签名（与 CloudStepRunner 一致）
 StepRunnerFn = Callable[[Step], Awaitable[str]]
@@ -38,11 +42,14 @@ class CodeDispatchRunner:
         fallback: StepRunnerFn,
         *,
         client_factory: Callable[[str], NodeWorkerClient] = NodeWorkerClient,
+        credential_lookup: Callable[[str, str], GpuCredential | None] | None = None,
     ) -> None:
         self._registry = registry
         self._fallback = fallback
         # client_factory 注入点：测试传 ASGI 直连客户端；生产按 URL 构造
         self._client_factory = client_factory
+        #: (tenant_id, node_id) → 登录期缓存的 GPU 账号/密码。
+        self._credential_lookup = credential_lookup
         self._clients: dict[str, NodeWorkerClient] = {}
 
     def _select_node(self, workload: dict, step: Step) -> tuple[str | None, str | None]:
@@ -61,11 +68,56 @@ class CodeDispatchRunner:
                 "且在线的 cpu/gpu 节点——请在硬件配置中为计算节点登记 exec_url"
                 "（节点机器运行 qap.compute.node_worker）"
             )
+        # 调度器只按 kind 租约，无法提前感知 workload.node_id 的显式目标；
+        # 分发成功后回填真实节点，避免 UI/DAG 仍显示 CPU 而代码实际跑在 GPU。
+        step.node_id = node_id
+        node = self._registry.find(node_id)
+        task = current_running_task()
+        credential: str | None = None
+        username: str | None = None
+        if node is not None and node.kind == "gpu" and task is not None:
+            credential = task._gpu_credential
+            username = task._gpu_username
+            if not credential and self._credential_lookup is not None:
+                saved = self._credential_lookup(task.tenant_id, node_id)
+                if saved is not None:
+                    credential = saved.password
+                    username = saved.username
+            # GPU 连接沿用既有的反向隧道/节点密钥配置，不在任务执行时向
+            # 网页用户索取账号密码。无配置 token 的 worker 保持兼容直连。
         timeout_s = _positive_float(workload.get("timeout_s"), DEFAULT_CODE_TIMEOUT_S)
         timeout_s = min(timeout_s, MAX_CODE_TIMEOUT_S)
         packages = _string_list(workload.get("packages"))
         client = self._clients.setdefault(exec_url, self._client_factory(exec_url))
-        result = await client.execute(code, timeout_s=timeout_s, packages=packages)
+        try:
+            result = await client.execute(
+                code,
+                timeout_s=timeout_s,
+                packages=packages,
+                credential=credential,
+                username=username,
+                execution_id=step.id,
+            )
+        except asyncio.CancelledError:
+            # 取消 HTTP 请求不会自动杀死节点上的子进程；必须按 execution_id
+            # 通知 worker 终止实际进程组。
+            cancel = getattr(client, "cancel", None)
+            if cancel is not None:
+                await asyncio.shield(
+                    cancel(
+                        step.id,
+                        credential=credential,
+                        username=username,
+                    )
+                )
+            raise
+        except GpuCredentialRejected as exc:
+            # worker 配了访问 token 时必须由部署侧写入平台配置/环境；这里
+            # 直接报链路认证失败，不弹出网页凭据框。
+            raise RuntimeError(
+                f"GPU worker {node_id} rejected the configured access key; "
+                "check the node worker/tunnel credential configuration"
+            ) from exc
         # 结果回流：workload.result（完整 dict，含 exit_code/stdout/stderr/
         # duration_ms/peak_rss_mb/timed_out）+ stdout 末行 JSON 便捷字段
         step.workload = {**workload, "result": result, "node_exec": node_id}
@@ -87,21 +139,37 @@ class CodeDispatchRunner:
 def _select_node(
     registry: NodeRegistry, workload: dict, step: Step
 ) -> tuple[str | None, str | None]:
-    """节点选择：显式 > 租约 > 首个可执行在线节点；返回 (id, exec_url)。"""
+    """节点选择：显式 > 租约 > 首个可执行在线节点；返回 (id, exec_url)。
+
+    显式目标与调度器租约都必须严格命中；不可静默改投 CPU。否则用户要求
+    A800 时，缺少 CuPy/端点的 GPU 节点会伪装成成功，实际却在 CPU 上执行。
+    """
     wanted = workload.get("node_id")
-    candidates: list[str] = []
-    if isinstance(wanted, str) and wanted.strip():
-        candidates.append(wanted.strip())
-    if step.node_id:
-        candidates.append(step.node_id)
-    for node_id in candidates:
-        node = registry.find(node_id)
-        if node is not None and node.kind in ("cpu", "gpu"):
-            url = registry.exec_endpoint(node_id)
-            if url and node.status == "online":
-                return node_id, url
+    explicit = wanted.strip() if isinstance(wanted, str) and wanted.strip() else None
+    target = explicit or (step.node_id or None)
+    if target:
+        node = registry.find(target)
+        if node is None:
+            known = ", ".join(registry.code_capable_ids()) or "(none)"
+            raise RuntimeError(
+                f"unknown compute node {target!r}; configured code nodes: {known}"
+            )
+        if node.kind not in ("cpu", "gpu"):
+            raise RuntimeError(
+                f"node {target!r} is {node.kind}; classical code requires cpu/gpu"
+            )
+        if node.status != "online":
+            raise RuntimeError(f"target compute node {target!r} is offline")
+        url = registry.exec_endpoint(target)
+        if not url:
+            raise RuntimeError(
+                f"target compute node {target!r} has no exec_url; start its node worker"
+            )
+        return target, url
     for node_id in registry.code_capable_ids():
-        return node_id, registry.exec_endpoint(node_id)
+        url = registry.exec_endpoint(node_id)
+        if url:
+            return node_id, url
     return None, None
 
 

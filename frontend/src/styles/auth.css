@@ -1,0 +1,100 @@
+/* auth.css —— 登录/注册全屏入口（颜色/间距全部来自 tokens.ts 变量）。 */
+.auth-page {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--space-24);
+  background:
+    radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--accent-cyan) 10%, transparent), transparent 32%),
+    radial-gradient(circle at 80% 75%, color-mix(in srgb, var(--accent-violet) 12%, transparent), transparent 36%),
+    var(--bg-base);
+}
+
+.auth-glow {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: .18;
+  pointer-events: none;
+}
+.auth-glow--cyan { top: -180px; left: -140px; background: var(--accent-cyan); }
+.auth-glow--violet { right: -160px; bottom: -200px; background: var(--accent-violet); }
+
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  padding: var(--space-32);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px);
+}
+
+.auth-brand { display: flex; align-items: center; gap: var(--space-16); }
+.auth-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 55%, var(--border-default));
+  border-radius: var(--radius-md);
+  color: var(--accent-cyan);
+  font-size: var(--fs-title);
+  background: color-mix(in srgb, var(--accent-cyan) 9%, var(--bg-inset));
+}
+.auth-brand__title {
+  margin: 0;
+  font-size: var(--fs-display);
+  line-height: var(--lh-title);
+  letter-spacing: .01em;
+}
+.auth-brand__subtitle { margin: var(--space-4) 0 0; color: var(--text-secondary); }
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-24) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+}
+.auth-tab {
+  padding: var(--space-8) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+.auth-tab[aria-selected='true'] {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-1);
+}
+
+.auth-form { display: flex; flex-direction: column; gap: var(--space-16); }
+.auth-field { display: flex; flex-direction: column; gap: var(--space-8); color: var(--text-secondary); font-size: var(--fs-caption); }
+.auth-field .input { width: 100%; padding: var(--space-12); font-size: var(--fs-body-lg); }
+.auth-hint { margin: calc(var(--space-8) * -1) 0 0; color: var(--text-faint); font-size: var(--fs-caption); }
+.auth-error {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: var(--fs-caption);
+}
+.auth-submit { margin-top: var(--space-8); padding: var(--space-12); font-size: var(--fs-body-lg); }
+.auth-footnote { margin: var(--space-24) 0 0; color: var(--text-faint); font-size: var(--fs-caption); text-align: center; }
+.auth-loading { color: var(--text-secondary); letter-spacing: .08em; }

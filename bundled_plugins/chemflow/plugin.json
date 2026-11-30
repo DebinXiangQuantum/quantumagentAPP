@@ -1,0 +1,8 @@
+{
+  "name": "ChemFlow",
+  "version": "0.1.0",
+  "description": "QuantumAgentApp 自带的量子化学专家插件，包含 ChemFlow CLI 源码与执行运行时。",
+  "qap": {
+    "entry": "chemflow_plugin:create_plugin"
+  }
+}

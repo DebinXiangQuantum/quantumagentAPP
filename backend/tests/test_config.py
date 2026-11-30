@@ -20,6 +20,13 @@ from qap.core.config import (
     load_config,
 )
 
+
+@pytest.fixture(autouse=True)
+def _fake_tenant_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """仓库根配置只含 `api_key_env`；测试显式提供非真实占位值。"""
+    monkeypatch.setenv("QAP_DEMO_API_KEY", "test-tenant-demo-key")
+    monkeypatch.setenv("QAP_ADMIN_API_KEY", "test-tenant-admin-key")
+
 #: 与仓库根 config.toml 等价的最小合法配置（测试基准，字段含义见契约 §3）。
 #: v1.6：产品无 mock 渠道——default 也是真实 provider（openai）形状，
 #: base_url 指向测试域、密钥读不存在的环境变量（结构合法即可加载）。
@@ -158,6 +165,32 @@ class TestValidConfig:
 
 
 class TestSecretHandling:
+    def test_tenant_api_key_resolved_from_env(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """租户 Key 只能登记环境变量名，加载时由 secrets 环境提供。"""
+        text = mutate(
+            VALID_CONFIG,
+            'api_key = "demo-key"',
+            'api_key_env = "QAP_TEST_TENANT_KEY"',
+        )
+        monkeypatch.setenv("QAP_TEST_TENANT_KEY", "tenant-secret-from-env")
+        config = load_config(write_config(tmp_path, text))
+        assert config.tenancy.tenants[0].api_key == "tenant-secret-from-env"
+
+    def test_missing_tenant_key_env_fails(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """环境变量缺失 fail-fast，错误只指出变量名，不回显值。"""
+        text = mutate(
+            VALID_CONFIG,
+            'api_key = "demo-key"',
+            'api_key_env = "QAP_TEST_MISSING_TENANT_KEY"',
+        )
+        monkeypatch.delenv("QAP_TEST_MISSING_TENANT_KEY", raising=False)
+        with pytest.raises(ConfigError, match="QAP_TEST_MISSING_TENANT_KEY"):
+            load_config(write_config(tmp_path, text))
+
     def test_demo_key_override(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """api_key == 'demo-key' 的租户密钥被 QAP_DEMO_API_KEY 覆盖。"""
         monkeypatch.setenv(DEMO_API_KEY_ENV, "real-secret-42")

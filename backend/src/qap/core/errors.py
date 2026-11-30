@@ -51,6 +51,13 @@ class ValidationFailed(QapError):
         super().__init__("validation_failed", message)
 
 
+class InsufficientCredits(QapError):
+    """积分不足（402）：模仿中转站——余额不足以支撑本次对话/算力/真机消费。"""
+
+    def __init__(self, message: str) -> None:
+        super().__init__("insufficient_credits", message)
+
+
 class ConflictError(QapError):
     """资源冲突（409）：重复安装插件、删除基底渠道、卸载内置插件等。"""
 

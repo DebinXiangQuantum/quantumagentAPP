@@ -11,6 +11,8 @@ from typing import Any
 
 import httpx
 
+from qap.compute.gpu_auth import GpuCredentialRejected
+
 
 class WorkerUnreachable(RuntimeError):
     """节点 worker 不可达/超时/返回非 200——步骤级错误，非平台级。"""
@@ -42,8 +44,16 @@ class NodeWorkerClient:
         *,
         timeout_s: float = 120.0,
         packages: list[str] | None = None,
+        credential: str | None = None,
+        username: str | None = None,
+        execution_id: str | None = None,
     ) -> dict[str, Any]:
         """分发执行；返回 worker 的结果 dict（形状见 node_worker.ExecuteResult）。"""
+        headers: dict[str, str] | None = None
+        if credential is not None and credential.strip():
+            headers = {"X-QAP-GPU-Credential": credential}
+            if username is not None and username.strip():
+                headers["X-QAP-GPU-User"] = username
         try:
             resp = await self._http.post(
                 "/execute",
@@ -51,15 +61,46 @@ class NodeWorkerClient:
                     "code": code,
                     "timeout_s": timeout_s,
                     "packages": packages or [],
+                    "execution_id": execution_id,
                 },
+                headers=headers,
             )
         except httpx.HTTPError as exc:
             raise WorkerUnreachable(f"node worker unreachable: {exc}") from exc
+        if resp.status_code == 401:
+            raise GpuCredentialRejected(
+                "GPU worker rejected the credential; enter the GPU password or access key again"
+            )
         if resp.status_code != 200:
             raise WorkerUnreachable(
                 f"node worker returned HTTP {resp.status_code}: {resp.text[:200]}"
             )
         return resp.json()
+
+    async def cancel(
+        self,
+        execution_id: str,
+        *,
+        credential: str | None = None,
+        username: str | None = None,
+    ) -> bool:
+        """请求节点 worker 终止指定执行；不可达时返回 False 而不掩盖取消。"""
+        headers: dict[str, str] | None = None
+        if credential is not None and credential.strip():
+            headers = {"X-QAP-GPU-Credential": credential}
+            if username is not None and username.strip():
+                headers["X-QAP-GPU-User"] = username
+        try:
+            resp = await self._http.post(
+                f"/execute/{execution_id}/cancel",
+                headers=headers,
+                timeout=10.0,
+            )
+        except httpx.HTTPError:
+            return False
+        if resp.status_code != 200:
+            return False
+        return bool(resp.json().get("cancelled"))
 
     async def health(self) -> dict[str, Any]:
         """心跳（部署核对面：节点名 + Python 版本）。"""

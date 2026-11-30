@@ -14,6 +14,7 @@
  */
 import { useUiStore, type Language } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
+import { useAuthStore } from '../../store/authStore';
 import { ConnectionLight } from './ConnectionLight';
 import { useTranslate } from '../../i18n';
 import { parseTenantRole } from '../../types/domain';
@@ -59,7 +60,10 @@ const LANGUAGES: readonly Language[] = ['zh', 'en', 'ja'];
 export function TopBar(): JSX.Element {
   const t = useTranslate();
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const toggleTrajSidebar = useUiStore((s) => s.toggleTrajSidebar);
   const toggleInspector = useUiStore((s) => s.toggleInspector);
+  const openTrajectories = useUiStore((s) => s.openTrajectories);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const language = useUiStore((s) => s.language);
@@ -67,6 +71,8 @@ export function TopBar(): JSX.Element {
 
   const tenant = useAppStore((s) => s.tenant);
   const connection = useAppStore((s) => s.connection);
+  const authUser = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
   const role = parseTenantRole(tenant?.role);
 
   return (
@@ -76,7 +82,7 @@ export function TopBar(): JSX.Element {
           type="button"
           className="icon-btn"
           data-testid="toggle-sidebar"
-          onClick={toggleSidebar}
+          onClick={trajectoriesOpen ? toggleTrajSidebar : toggleSidebar}
           aria-label={t('topbar.toggleSidebar')}
           title={t('topbar.toggleSidebar')}
         >
@@ -126,6 +132,19 @@ export function TopBar(): JSX.Element {
       </div>
 
       <div className="topbar__right">
+        {authUser ? (
+          <span className="topbar-user" data-testid="auth-user" title={authUser.username}>
+            {authUser.display_name}
+            <button
+              type="button"
+              className="topbar-user__logout"
+              onClick={() => void logout()}
+              title={t('auth.logout')}
+            >
+              {t('auth.logout')}
+            </button>
+          </span>
+        ) : null}
         <span
           className="tenant-badge mono"
           data-testid="tenant-badge"
@@ -141,6 +160,23 @@ export function TopBar(): JSX.Element {
           ) : null}
         </span>
         <ConnectionLight status={connection} />
+        <button
+          type="button"
+          className="icon-btn"
+          data-testid="open-trajectories"
+          onClick={() => openTrajectories()}
+          aria-label={t('topbar.trajectories')}
+          title={t('topbar.trajectories')}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="3" cy="4" r="1.5" className="svg-fill-current" />
+            <circle cx="3" cy="8" r="1.5" className="svg-fill-current" />
+            <circle cx="3" cy="12" r="1.5" className="svg-fill-current" />
+            <rect x="6" y="3.25" width="9" height="1.5" className="svg-fill-current" />
+            <rect x="6" y="7.25" width="9" height="1.5" className="svg-fill-current" />
+            <rect x="6" y="11.25" width="9" height="1.5" className="svg-fill-current" />
+          </svg>
+        </button>
         <button
           type="button"
           className="icon-btn"

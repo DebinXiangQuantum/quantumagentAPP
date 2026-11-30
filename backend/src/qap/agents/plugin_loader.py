@@ -26,6 +26,7 @@ import importlib
 import importlib.util
 import json
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -84,14 +85,15 @@ def read_manifest(plugin_dir: Path) -> PluginManifest:
     )
 
 
-def _module_file(plugin_dir: Path, module: str) -> tuple[Path, list[Path] | None]:
+def _module_file(plugin_dir: Path, module: str) -> tuple[Path, list[str] | None]:
     """模块名 → (入口文件, 包搜索路径或 None)；无法定位 → ValidationFailed。"""
     target = plugin_dir.joinpath(*module.split("."))
     module_file = target.with_suffix(".py")
     if module_file.is_file():
         return module_file, None
     if (target / "__init__.py").is_file():
-        return target / "__init__.py", [target]
+        # importlib 的包搜索路径必须是字符串；Path 会被当作模块名片段。
+        return target / "__init__.py", [str(target)]
     raise ValidationFailed(
         f"entry module {module!r} not found under plugin dir {plugin_dir}"
     )
@@ -119,10 +121,14 @@ def load_plugin(plugin_dir: Path, manifest: PluginManifest) -> Any:
         if spec is None or spec.loader is None:  # pragma: no cover - 路径已存在性检查
             raise ValidationFailed(f"cannot create import spec for {entry_file}")
         module = importlib.util.module_from_spec(spec)
+        # 包入口使用相对导入时必须先登记到 sys.modules；否则 importlib 的
+        # import 机制找不到当前包，插件会被误记为 broken。
+        sys.modules[unique] = module
         spec.loader.exec_module(module)  # type: ignore[union-attr]
     except ValidationFailed:
         raise
     except Exception as exc:  # 插件代码任意异常都不得拖垮平台
+        sys.modules.pop(unique, None)
         raise ValidationFailed(f"entry module {module_name!r} failed to import: {exc}") from exc
     factory = getattr(module, factory_name, None)
     if not callable(factory):

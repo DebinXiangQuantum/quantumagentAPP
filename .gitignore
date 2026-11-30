@@ -49,3 +49,8 @@ secrets/
 # ---- 运行时安装的插件目录（管理平台安装目标，ARCHITECTURE §8 v1.1）----
 /plugins/
 backend/data/
+data/
+
+# ---- 本地备份与构建快照（不入库）----
+backups/
+frontend/dist.bak-*/

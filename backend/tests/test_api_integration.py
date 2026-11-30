@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -37,6 +38,9 @@ from qap.core.config import (
     TenancyConfig,
     TenantConfig,
 )
+from qap.core.errors import NotFoundError
+from qap.domain.attachments import AttachmentRecord
+from qap.domain.models import Task
 from qap.main import create_app
 from tests.scripted_provider import ScriptedTestProvider
 
@@ -46,6 +50,8 @@ OTHER_HEADERS = {"Authorization": "Bearer other-key"}
 #: 测试渠道的占位密钥环境变量名（绝不指向真实服务；值无需存在——
 #: provider 由 ScriptedTestProvider 原地替换，OpenAI 实例从不发起调用）
 TEST_KEY_ENV = "QAP_TEST_SCRIPTED_KEY"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BUNDLED_PLUGINS = REPO_ROOT / "bundled_plugins"
 
 
 def make_test_config(*, max_messages_per_day: int = 1000) -> AppConfig:
@@ -69,6 +75,7 @@ def make_test_config(*, max_messages_per_day: int = 1000) -> AppConfig:
         agents=AgentsConfig(
             default_model_ref="default",
             plugins_dir="",
+            bundled_plugins_dir=str(BUNDLED_PLUGINS),
             builtin={
                 "algorithm-designer": BuiltinAgentConfig(enabled=True, model_ref="default"),
                 "calibration": BuiltinAgentConfig(enabled=True, model_ref="default"),
@@ -253,7 +260,7 @@ class TestBasics:
         assert response.status_code == 200
         agents = response.json()
         assert {a["id"] for a in agents} == {
-            "algorithm-designer", "calibration", "echo", "orchestrator",
+            "algorithm-designer", "chemflow", "calibration", "echo", "orchestrator",
         }
         first = agents[0]
         assert set(first) >= {"id", "name", "description", "capabilities", "model_ref", "builtin"}
@@ -373,6 +380,93 @@ class TestConversations:
         assert len(listed) == 2
 
 
+class TestConversationDeletion:
+    """会话删除必须同时清掉聊天上下文、任务、消息与附件，且严格租户隔离。"""
+
+    async def test_delete_conversation_cascades_all_owned_data(
+        self, bundle: ClientBundle
+    ) -> None:
+        conversation = (
+            await bundle.http.post(
+                "/api/v1/conversations", json={"agent_id": "echo"}, headers=DEMO_HEADERS
+            )
+        ).json()
+        cid = conversation["id"]
+        state = bundle.state
+        message = state.new_message(cid, "user", "这段上下文应被删除", "echo")
+        state.messages.add(message)
+        task = Task(
+            id=state.idgen.next("t"),
+            conversation_id=cid,
+            tenant_id="demo",
+            name="已结束任务",
+            status="succeeded",
+            steps=[],
+            created_at="2026-10-29T00:00:00Z",
+        )
+        state.tasks.add(task)
+        attachment = AttachmentRecord(
+            id=state.idgen.next("att"),
+            conversation_id=cid,
+            tenant_id="demo",
+            name="context.txt",
+            mime="text/plain",
+            size=3,
+            kind="text",
+            data=b"abc",
+        )
+        state.attachments.add(attachment)
+
+        response = await bundle.http.delete(
+            f"/api/v1/conversations/{cid}", headers=DEMO_HEADERS
+        )
+        assert response.status_code == 204
+
+        with pytest.raises(NotFoundError):
+            state.conversations.get(cid, "demo")
+        assert state.messages.list(cid) == []
+        assert state.tasks.list_for_tenant("demo", cid) == []
+        with pytest.raises(NotFoundError):
+            state.attachments.get(attachment.id, "demo")
+        assert (
+            await bundle.http.get(f"/api/v1/conversations/{cid}", headers=DEMO_HEADERS)
+        ).status_code == 404
+
+    async def test_delete_conversation_rejects_active_task_and_cross_tenant(
+        self, bundle: ClientBundle
+    ) -> None:
+        conversation = (
+            await bundle.http.post(
+                "/api/v1/conversations", json={"agent_id": "echo"}, headers=DEMO_HEADERS
+            )
+        ).json()
+        cid = conversation["id"]
+        task = Task(
+            id=bundle.state.idgen.next("t"),
+            conversation_id=cid,
+            tenant_id="demo",
+            name="运行中",
+            status="running",
+            steps=[],
+            created_at="2026-10-29T00:00:00Z",
+        )
+        bundle.state.tasks.add(task)
+
+        assert (
+            await bundle.http.delete(
+                f"/api/v1/conversations/{cid}", headers=DEMO_HEADERS
+            )
+        ).status_code == 409
+        assert (
+            await bundle.http.delete(
+                f"/api/v1/conversations/{cid}", headers=OTHER_HEADERS
+            )
+        ).status_code == 404
+        assert (
+            await bundle.http.get(f"/api/v1/conversations/{cid}", headers=DEMO_HEADERS)
+        ).status_code == 200
+
+
 # ---------- §10 端到端演示链路 ----------
 
 class TestDemoChain:
@@ -478,6 +572,34 @@ class TestDemoChain:
     async def test_task_not_found_404(self, bundle: ClientBundle) -> None:
         response = await bundle.http.get("/api/v1/tasks/t-999", headers=DEMO_HEADERS)
         assert response.status_code == 404
+
+    async def test_cancel_running_task_then_delete(self, bundle: ClientBundle) -> None:
+        conversation = (
+            await bundle.http.post(
+                "/api/v1/conversations",
+                json={"agent_id": "echo"},
+                headers=DEMO_HEADERS,
+            )
+        ).json()
+        task = Task(
+            id=bundle.state.idgen.next("t"),
+            conversation_id=conversation["id"],
+            tenant_id="demo",
+            name="stuck",
+            status="running",
+            steps=[],
+            created_at="2026-10-30T00:00:00Z",
+        )
+        bundle.state.tasks.add(task)
+        cancelled = await bundle.http.post(
+            f"/api/v1/tasks/{task.id}/cancel", headers=DEMO_HEADERS
+        )
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+        deleted = await bundle.http.delete(
+            f"/api/v1/tasks/{task.id}", headers=DEMO_HEADERS
+        )
+        assert deleted.status_code == 204
 
 
 # ---------- SSE 续传与全局流 ----------

@@ -10,8 +10,8 @@
  *  6. 点击 QPU 卡 → Drawer 内嵌拓扑保真度图 + 摘要行；
  *  7. 空数据 → 空态文案。
  */
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HardwareTopology } from './HardwareTopology';
 import { TEST_HARDWARE_NODES, TEST_TASKS } from '../../test/data';
 import { formatFidelity, medianTqFidelity } from '../../utils/hw';
@@ -23,19 +23,19 @@ const qpuMedian = medianTqFidelity(
 )!;
 
 describe('HardwareTopology（v1.2 性能监控与 QPU 拓扑）', () => {
-  it('按 kind 分组渲染卡片（10 QPU + 3 GPU + 1 CPU = 14）', () => {
+  it('按服务器（host）分组渲染：host 头 + 卡片（共 19 张）', () => {
     render(<HardwareTopology nodes={TEST_HARDWARE_NODES} tasks={TEST_TASKS} history={{}} />);
-    expect(screen.getByTestId('hw-group-header-qpu').textContent).toContain('QPU');
-    expect(screen.getByTestId('hw-group-header-gpu').textContent).toContain('GPU');
-    expect(screen.getByTestId('hw-group-header-cpu').textContent).toContain('CPU');
+    expect(screen.getByTestId('hw-host-header-QPU-机群').textContent).toContain('QPU');
+    expect(screen.getByTestId('hw-host-header-A800').textContent).toContain('A800');
+    expect(screen.getByTestId('hw-host-header-EPYC').textContent).toContain('CPU');
     expect(screen.getAllByTestId(/^hw-card-/).length).toBe(19); // 10 模拟 QPU + 5 云端 + 3 GPU + 1 CPU
   });
 
-  it('QPU 分组头：`QPU · 在线 6/10`（离线计入总数）', () => {
+  it('QPU 服务器头：显示该 host 内 QPU 在线计数（在线 6/10）', () => {
     render(<HardwareTopology nodes={TEST_HARDWARE_NODES} tasks={TEST_TASKS} history={{}} />);
-    const header = screen.getByTestId('hw-group-header-qpu');
+    const header = screen.getByTestId('hw-host-header-QPU-机群');
     expect(header.textContent).toContain('QPU');
-    expect(header.textContent).toContain('在线 10/15'); // 6 模拟在线 + 4 云端在线
+    expect(header.textContent).toContain('在线 6/10'); // 6 在线 / 10 模拟 QPU
   });
 
   it('QPU 卡副行来源标注（v1.4）：simulated「模拟 · N 比特」；离线卡降饱和 + 离线徽标', () => {
@@ -133,5 +133,27 @@ describe('HardwareTopology（v1.2 性能监控与 QPU 拓扑）', () => {
 
     render(<HardwareTopology nodes={[]} tasks={[]} history={{}} />);
     expect(screen.getByText(/暂无硬件数据/)).toBeInTheDocument();
+  });
+
+  it('节点历史可删除所属任务；运行中任务的删除按钮禁用', async () => {
+    const onDeleteTask = vi.fn().mockResolvedValue(undefined);
+    render(
+      <HardwareTopology
+        nodes={TEST_HARDWARE_NODES}
+        tasks={TEST_TASKS}
+        history={{}}
+        onDeleteTask={onDeleteTask}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('hw-card-qpu-quanta-20q'));
+    const finishedDelete = screen.getByTestId('hw-history-delete-t-1-s-1');
+    expect(finishedDelete).not.toBeDisabled();
+    fireEvent.click(finishedDelete);
+    await waitFor(() => expect(onDeleteTask).toHaveBeenCalledWith('t-1'));
+
+    fireEvent.click(screen.getByTestId('drawer-close'));
+    fireEvent.click(screen.getByTestId('hw-card-gpu-a800-0'));
+    expect(screen.getByTestId('hw-history-delete-t-2-s-4')).toBeDisabled();
   });
 });

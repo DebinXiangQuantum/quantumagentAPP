@@ -26,6 +26,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Protocol, runtime_checkable
 
 #: lqcloud==0.5.1（契约 §9 v1.4 固定版本；API 面经本仓库测试复核）
@@ -52,11 +53,22 @@ _SINGLE_QUBIT_METHODS = {
     "X": "x",
     "Y": "y",
     "Z": "z",
+    "S": "s",
+    "SDG": "sdg",
+    "T": "t",
+    "TDG": "tdg",
+    "I": "id",
 }
 #: 旋转门（theta 参数）
 _ROTATION_GATES = {"RX": "rx", "RY": "ry", "RZ": "rz"}
 #: 受控两比特门（CX/CZ；CNOT 为 CX 的契约别名）
-_CONTROLLED_GATES = {"CX": "cx", "CNOT": "cx", "CZ": "cz"}
+_CONTROLLED_GATES = {"CX": "cx", "CNOT": "cx", "CY": "cy", "CZ": "cz"}
+#: 对称两比特门（无 controls）
+_TWO_QUBIT_METHODS = {"SWAP": "swap"}
+#: 带一个角度的相位门
+_PHASE_GATE = "P"
+#: 三角度通用单比特门
+_U_GATE = "U"
 #: 测量伪门（§6）
 _MEASURE_GATE = "MEASURE"
 #: v1.5 双比特 ZZ 旋转门（分解 CX·RZ·CX）
@@ -80,6 +92,26 @@ def _rotation_angle(op: dict[str, Any]) -> float:
     return angle
 
 
+def _universal_angles(op: dict[str, Any]) -> tuple[float, float, float]:
+    """解析 U 门的 ``[theta, phi, lambda]``，拒绝畸形或非有限参数。
+
+    提交桥可能被内部调用，不能只依赖 Artifact 层校验；NaN/Inf 必须在交给
+    lqcloud 之前失败，避免生成无法解释的硬件任务。
+    """
+    params = op.get("params")
+    if not isinstance(params, list) or len(params) != 3:
+        raise ValueError("U requires params=[theta, phi, lambda]")
+    angles: list[float] = []
+    for raw in params:
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise ValueError("U params must be finite numbers")
+        angle = float(raw)
+        if not math.isfinite(angle):
+            raise ValueError("U params must be finite numbers")
+        angles.append(angle)
+    return angles[0], angles[1], angles[2]
+
+
 def circuit_to_lqcloud(circuit_json: dict[str, Any]):
     """契约 §6 circuit JSON → ``lqcloud.QuantumCircuit``。
 
@@ -94,6 +126,14 @@ def circuit_to_lqcloud(circuit_json: dict[str, Any]):
     QuantumCircuit = _require_lqcloud()
     if not isinstance(circuit_json, dict):
         raise ValueError("circuit payload must be a JSON object")
+    # 执行前再次归一化：直接调用适配层的脚本/旧任务也不因缺 id 或
+    # CNOT 双 target 写法失败。完整字段校验仍由下方逐指令复核。
+    from qap.domain.artifacts import normalize_circuit_payload
+
+    try:
+        circuit_json = normalize_circuit_payload(circuit_json)
+    except Exception as exc:
+        raise ValueError(f"invalid circuit payload: {exc}") from exc
     qubits = circuit_json.get("qubits")
     if not isinstance(qubits, int) or isinstance(qubits, bool) or qubits < 1:
         raise ValueError(f"circuit.qubits must be a positive int, got {qubits!r}")
@@ -120,7 +160,9 @@ def circuit_to_lqcloud(circuit_json: dict[str, Any]):
             if not barrier_inserted:
                 circuit.barrier()  # 平台硬约束：测量前必须有 barrier 分隔读出窗口
                 barrier_inserted = True
-            circuit.measure(list(targets), list(range(len(targets))))
+            # 多条 MEASURE 依次追加经典位，绝不能都写 clbit 0（否则后测覆盖前测）。
+            first_clbit = len(measured)
+            circuit.measure(list(targets), list(range(first_clbit, first_clbit + len(targets))))
             measured.update(int(q) for q in targets)
             continue
         # v1.5 测量后守卫（§6 不变量的提交侧兜底）：已测量比特不得再被作用
@@ -148,14 +190,27 @@ def circuit_to_lqcloud(circuit_json: dict[str, Any]):
                 raise ValueError(f"gate {gate} takes exactly 1 target and no controls")
             theta = _rotation_angle(op)
             getattr(circuit, _ROTATION_GATES[gate])(theta, targets[0])
+        elif gate == _PHASE_GATE:
+            if len(targets) != 1 or controls:
+                raise ValueError("P takes exactly 1 target and no controls")
+            circuit.p(_rotation_angle(op), targets[0])
+        elif gate == _U_GATE:
+            if len(targets) != 1 or controls:
+                raise ValueError("U takes exactly 1 target and no controls")
+            theta, phi, lam = _universal_angles(op)
+            circuit.u(theta, phi, lam, targets[0])
         elif gate in _CONTROLLED_GATES:
             if len(controls) != 1 or len(targets) != 1:
                 raise ValueError(f"gate {gate} takes exactly 1 control and 1 target")
             getattr(circuit, _CONTROLLED_GATES[gate])(controls[0], targets[0])
+        elif gate in _TWO_QUBIT_METHODS:
+            if len(targets) != 2 or controls:
+                raise ValueError(f"gate {gate} takes exactly 2 targets and no controls")
+            getattr(circuit, _TWO_QUBIT_METHODS[gate])(targets[0], targets[1])
         else:
             raise ValueError(
                 f"unsupported gate {gate!r} for logicalcloud submission; "
-                f"supported: H/X/Y/Z/RX/RY/RZ/CX/CZ/RZZ/MEASURE"
+                "supported: H/X/Y/Z/S/SDG/T/TDG/I/RX/RY/RZ/P/U/CX/CY/CZ/SWAP/RZZ/MEASURE"
             )
     return circuit
 
@@ -306,15 +361,20 @@ def _to_qiskit_circuit(circuit_json: dict[str, Any]):
     """
     from qiskit import QuantumCircuit as QC
 
+    from qap.domain.artifacts import normalize_circuit_payload
+
+    circuit_json = normalize_circuit_payload(circuit_json)
     qubits = int(circuit_json["qubits"])
     qc = QC(qubits, qubits)
+    measured_count = 0
     for op in circuit_json["operations"]:
         gate = str(op["gate"]).strip().upper()
         targets = [int(q) for q in op["targets"]]
         controls = [int(q) for q in (op.get("controls") or [])]
         if gate == "MEASURE":
             for i, q in enumerate(targets):
-                qc.measure(q, i)
+                qc.measure(q, measured_count + i)
+            measured_count += len(targets)
             continue
         if gate in ("RX", "RY", "RZ"):
             getattr(qc, gate.lower())(_rotation_angle(op), targets[0])
@@ -334,6 +394,15 @@ def _to_qiskit_circuit(circuit_json: dict[str, Any]):
             qc.y(targets[0])
         elif gate == "Z":
             qc.z(targets[0])
+        elif gate in ("S", "SDG", "T", "TDG", "I"):
+            getattr(qc, gate.lower())(targets[0])
+        elif gate == "P":
+            qc.p(_rotation_angle(op), targets[0])
+        elif gate == "U":
+            theta, phi, lam = _universal_angles(op)
+            qc.u(theta, phi, lam, targets[0])
+        elif gate == "SWAP":
+            qc.swap(targets[0], targets[1])
         else:
             raise ValueError(f"unsupported gate {gate!r} for routing compile")
     return qc

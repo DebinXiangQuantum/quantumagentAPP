@@ -1,0 +1,900 @@
+/*
+ * chemflow.css —— ChemFlow 运行轨迹浏览页样式。
+ * 约束：颜色/字号/间距全部使用 tokens 变量；覆盖侧栏+对话区两列。
+ */
+
+.trajectory-page {
+  grid-column: 1 / 3;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  animation: qap-fade-in var(--motion-fast) var(--ease-out) both;
+}
+@media (max-width: 959px) {
+  .trajectory-page {
+    grid-column: 1 / 2;
+  }
+}
+
+.trajectory-page__inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.trajectory-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.trajectory-page__title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: var(--lh-title);
+}
+.trajectory-page__subtitle {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  margin-top: var(--space-4);
+}
+.trajectory-page__actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-shrink: 0;
+}
+
+.trajectory-page__error {
+  padding: var(--space-12);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  color: var(--danger);
+  font-size: var(--fs-caption);
+  background: var(--bg-surface);
+}
+
+.trajectory-page__empty {
+  padding: var(--space-32);
+  text-align: center;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.trajectory-page__body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-16);
+  min-height: 0;
+  align-items: start;
+}
+@media (max-width: 899px) {
+  .trajectory-page__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- 左：运行列表 ---- */
+.trajectory-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-right: var(--space-4);
+}
+.trajectory-list__item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out);
+}
+.trajectory-list__item:hover {
+  border-color: var(--border-strong);
+}
+.trajectory-list__item--active {
+  border-color: var(--accent-cyan);
+}
+.trajectory-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.trajectory-list__skill {
+  font-size: var(--fs-caption);
+  color: var(--accent-cyan);
+}
+.trajectory-list__mol {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trajectory-list__meta {
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+
+/* ---- 右：详情 ---- */
+.trajectory-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+}
+.trajectory-detail__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+}
+.trajectory-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--fs-caption);
+}
+.trajectory-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-8) var(--space-16);
+}
+.trajectory-detail__grid dt {
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+.trajectory-detail__grid dd {
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+}
+.trajectory-detail__error {
+  color: var(--danger);
+  font-size: var(--fs-caption);
+}
+
+/* ---- 时间线 ---- */
+.trajectory-timeline {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.trajectory-timeline__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-12);
+}
+.trajectory-timeline__dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.trajectory-timeline__dot.is-ok {
+  background: var(--success);
+}
+.trajectory-timeline__dot.is-failed {
+  background: var(--danger);
+}
+.trajectory-timeline__content {
+  padding: var(--space-12);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.trajectory-timeline__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.trajectory-timeline__step {
+  font-weight: 600;
+  font-size: var(--fs-body);
+}
+.trajectory-timeline__highlights {
+  margin-top: var(--space-8);
+  font-size: var(--fs-caption);
+  color: var(--accent-cyan);
+  word-break: break-all;
+}
+.trajectory-timeline__raw {
+  margin-top: var(--space-8);
+}
+.trajectory-timeline__raw summary {
+  cursor: pointer;
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+.trajectory-timeline__raw pre {
+  margin-top: var(--space-8);
+  padding: var(--space-8);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.trajectory-timeline__empty {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+/* ---- 左：两段式导航（分子 → 该分子的 skill） ---- */
+.trajectory-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  max-height: 74vh;
+  overflow-y: auto;
+  padding-right: var(--space-4);
+}
+.trajectory-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.trajectory-nav__label {
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.trajectory-nav__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.trajectory-nav__btn {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out);
+  min-width: 0;
+}
+.trajectory-nav__btn:hover {
+  border-color: var(--border-strong);
+}
+.trajectory-nav__btn.is-active {
+  border-color: var(--accent-cyan);
+}
+.trajectory-nav__btn > .mono,
+.trajectory-nav__skill {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.trajectory-nav__skill {
+  font-size: var(--fs-caption);
+  color: var(--accent-cyan);
+}
+.trajectory-nav__count {
+  flex-shrink: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-4);
+}
+.trajectory-nav__empty {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  padding: var(--space-8) 0;
+}
+
+/* ---- 右：曲线区块 ---- */
+.trajectory-detail__curve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.trajectory-detail__curve-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ---- 能量曲线（纯 SVG） ---- */
+.energy-curve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.energy-curve__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.energy-curve__grid {
+  stroke: var(--border-default);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.energy-curve__axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.energy-curve__tick {
+  fill: var(--text-faint);
+  font-size: 11px;
+  font-family: var(--font-data, monospace);
+}
+.energy-curve__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.energy-curve__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.energy-curve__swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.energy-curve__legend-note {
+  color: var(--text-faint);
+}
+.energy-curve__empty {
+  padding: var(--space-24);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+/* ---- 分子化学式展示 ---- */
+.trajectory-nav__formula {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.trajectory-detail__formula {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+/* ---- 结论徽标 ---- */
+.decision-badge {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  padding: 1px var(--space-8);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.decision-badge.is-accept {
+  color: var(--success);
+  border-color: var(--success);
+}
+.decision-badge.is-revise {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+.decision-badge.is-refuse {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ---- 详情分块 ---- */
+.trajectory-detail__formula {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.trajectory-detail__reason {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.circuit-kind-badge {
+  margin-left: var(--space-8, 8px);
+  padding: 1px var(--space-8, 8px);
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-muted, rgba(127, 127, 127, 0.1));
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.trajectory-detail__provenance {
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  background: var(--bg-muted, rgba(127, 127, 127, 0.08));
+  border-left: 3px solid var(--accent-primary, #6c8cff);
+  border-radius: var(--radius-sm, 6px);
+  padding: var(--space-8, 8px) var(--space-12, 12px);
+}
+.trajectory-detail__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.trajectory-detail__block-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.trajectory-detail__report {
+  min-width: 0;
+}
+.trajectory-detail__report-empty {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+/* ---- 流水线阶段时间线 ---- */
+.pipeline-stages {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+}
+.pipeline-stages__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+}
+.pipeline-stages__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  margin-left: 4px;
+}
+.pipeline-stages__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+.pipeline-stages__role {
+  font-size: var(--fs-caption);
+  color: var(--accent-cyan);
+}
+.pipeline-stages__state {
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+}
+.pipeline-stages__empty {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+/* ---- 能量结果表 ---- */
+.energy-table-wrap {
+  overflow-x: auto;
+}
+.energy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-caption);
+}
+.energy-table th,
+.energy-table td {
+  text-align: left;
+  padding: var(--space-8);
+  border-bottom: 1px solid var(--border-default);
+}
+.energy-table th {
+  color: var(--text-faint);
+  font-weight: 600;
+  background: var(--bg-inset);
+}
+.energy-table td {
+  color: var(--text-primary);
+}
+.energy-table__empty {
+  color: var(--text-secondary);
+}
+
+/* ---- VQE 收敛曲线 ---- */
+.vqe-curve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.vqe-curve__title {
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+.vqe-curve__svg {
+  width: 100%;
+  height: auto;
+  max-width: 560px;
+  display: block;
+}
+.vqe-curve__axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.vqe-curve__tick {
+  fill: var(--text-faint);
+  font-size: 11px;
+  font-family: var(--font-data, monospace);
+}
+.vqe-curve__empty {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+/* ---- VQE GPU 采样子块 ---- */
+.vqe-sampling {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
+  border-top: 1px dashed var(--border-default);
+  min-width: 0;
+}
+
+/* ---- 生成的 UCCSD 量子线路（可横向滚动） ---- */
+.circuit-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-8);
+  background: var(--bg-inset);
+}
+
+/* ---- 全部分子概览：网格卡片（每卡展示全部关键结果 + 收敛 + PES） ---- */
+.trajectory-view-toggle {
+  display: inline-flex;
+  gap: var(--space-4, 4px);
+}
+.trajectory-view-toggle .is-active {
+  border-color: var(--accent, #4c8bf5);
+  color: var(--accent, #4c8bf5);
+}
+.molecule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-16, 16px);
+  padding: var(--space-16, 16px);
+  overflow-y: auto;
+  min-height: 0;
+}
+.mol-card {
+  border: 1px solid var(--border-strong, #333);
+  border-radius: var(--radius-8, 8px);
+  padding: var(--space-12, 12px);
+  background: var(--surface, rgba(255,255,255,0.02));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8, 8px);
+  min-width: 0;
+}
+.mol-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8, 8px);
+}
+.mol-card__title {
+  background: none;
+  border: none;
+  color: var(--text-primary, #eee);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+}
+.mol-card__title:hover { text-decoration: underline; }
+.mol-card__charge { font-size: 12px; color: var(--text-faint, #888); }
+.mol-card__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.mol-card__grid dt { color: var(--text-faint, #888); font-size: 11px; }
+.mol-card__grid dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mol-card__chart { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mol-card__chart .vqe-curve__svg { max-width: 100%; }
+.mol-card__open { align-self: flex-start; }
+
+/* ---- 全部概览：全部分子列表（一行一个）+ 卡片 ---- */
+.molecule-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16, 16px);
+  padding: var(--space-16, 16px);
+  min-height: 0;
+}
+.molecule-overview__summary {
+  color: var(--text-secondary, #aaa);
+  font-size: var(--fs-caption, 12px);
+}
+.molecule-table { width: 100%; }
+.molecule-table__row { cursor: pointer; }
+.molecule-table__row:hover { background: var(--surface-hover, rgba(255,255,255,0.05)); }
+
+/* ---- 详情标签页（把长页面拆成小页面） ---- */
+.detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-4) 0 var(--space-16);
+  border-bottom: 2px solid var(--border-default);
+  padding-bottom: var(--space-8);
+}
+.detail-tab {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: var(--fs-body);
+  padding: var(--space-8) var(--space-12);
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+.detail-tab:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-cyan);
+}
+.detail-tab.is-active {
+  background: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  color: var(--bg-base);
+  font-weight: 600;
+}
+.detail-tab__panel { display: flex; flex-direction: column; gap: var(--space-16); }
+
+/* ---- 同分子变体切换芯片 ---- */
+.variant-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.variant-chips--inline { flex-wrap: nowrap; }
+.variant-chip {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-data);
+  font-size: var(--fs-caption);
+  line-height: 1;
+  padding: var(--space-4) var(--space-8);
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+.variant-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-cyan);
+}
+.variant-chip.is-active {
+  background: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  color: var(--bg-base);
+  font-weight: 600;
+}
+
+/* ---- 分组标记 ---- */
+.molecule-group-badge {
+  display: inline-block;
+  margin-left: var(--space-8);
+  padding: 1px var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+/* ---- 左侧导航分组（边界更清晰） ---- */
+.trajectory-nav__mol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.trajectory-nav__formula--group {
+  font-weight: 600;
+  padding: 2px var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+.trajectory-nav__btn--variant {
+  background: var(--bg-inset);
+  border-color: var(--border-default);
+}
+
+/* ---- 强化详情区块边界：明显分隔 ---- */
+.trajectory-detail__block {
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--accent-cyan);
+}
+.trajectory-detail__summary {
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--accent-violet);
+}
+.energy-table th,
+.energy-table td {
+  border-bottom: 1px solid var(--border-default);
+  border-right: 1px solid var(--border-default);
+}
+.energy-table th:last-child,
+.energy-table td:last-child { border-right: none; }
+.energy-table thead th {
+  border-bottom: 2px solid var(--border-strong);
+}
+.pipeline-stages__item {
+  padding: var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+}
+
+/* ====== 真机运行模块（QPU） ====== */
+.trajectory-detail__actions {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: flex-end;
+  margin-top: var(--space-8);
+}
+.qpu-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+}
+.qpu-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.qpu-form select,
+.qpu-form input {
+  min-width: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.qpu-result {
+  margin-top: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+}
+.qpu-paulis { letter-spacing: 2px; }
+.qpu-counts {
+  list-style: none;
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qpu-counts__row {
+  display: grid;
+  grid-template-columns: 110px 1fr 140px;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: 12px;
+}
+.qpu-counts__bits { letter-spacing: 2px; }
+.qpu-counts__bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.qpu-counts__fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+}
+.qpu-counts__num { text-align: right; color: var(--text-muted); }
+.qpu-history { margin-top: var(--space-16); }
+.qpu-history__list {
+  list-style: none;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qpu-history__row { display: flex; gap: var(--space-8); align-items: center; }
+.qpu-history__btn {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-8);
+  padding: 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.qpu-history__btn:hover { border-color: var(--border-strong); }
+.qpu-history__id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

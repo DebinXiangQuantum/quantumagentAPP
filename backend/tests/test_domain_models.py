@@ -34,8 +34,8 @@ class TestHardwareNode:
         payload = node.model_dump()
         # 契约 §4 HardwareNode 字段逐一存在（v1.2 增补 metrics，可缺省）
         assert set(payload) == {
-            "id", "kind", "name", "model", "status", "utilization", "capacity",
-            "metrics", "allocations",
+            "id", "kind", "name", "model", "status", "host", "owner", "utilization",
+            "capacity", "metrics", "allocations",
         }
         assert payload["utilization"] == 0.37
         assert payload["metrics"] is None

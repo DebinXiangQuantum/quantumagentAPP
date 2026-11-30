@@ -8,8 +8,8 @@
  *    渲染（v1.5：MarkdownContent——GFM 表格 + KaTeX 公式，见 §6.1）；
  *    消息顶部渲染「思考过程」折叠块（message.reasoning 非空时，见
  *    ReasoningBlock——默认收起、摘要 + chevron、展开 240px 滚动）；
- *    v1.4：思考块之后内嵌「专家工作区」渐进块（activities 非空时，每个
- *    dispatch 过的子 Agent 一块——运行中展开流式、完成折叠摘要）；
+ *    v1.13：思考块之后渲染紧凑子代理调用行（activities 非空时，每个
+ *    dispatch 过的子 Agent 一行），完整轨迹交给独立子线程抽屉；
  *  - 时间戳：HH:MM（等宽、faint），随气泡对齐（视觉评审补充：会话流
  *    缺乏时间锚点会显得"漂浮"）；
  *  - 助手 artifacts：通栏卡片列表（ArtifactCard）。

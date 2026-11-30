@@ -8,7 +8,7 @@
  *  4. 空会话显示插画式空态。
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { ChatPanel } from './ChatPanel';
 import { useAppStore } from '../../store/appStore';
 import type { SubagentActivity } from '../../store/appStore';
@@ -81,6 +81,56 @@ describe('ChatPanel', () => {
     render(<ChatPanel />);
     expect(screen.getByText('正在生成')).toBeInTheDocument();
     expect(screen.getByTestId('streaming-cursor')).toBeInTheDocument();
+  });
+
+  it('思考空窗期显示动态三点指示器，不只显示静态文字', () => {
+    useAppStore.setState({
+      activeConversationId: 'c-1',
+      conversations: [
+        {
+          id: 'c-1',
+          title: 'T',
+          agent_id: 'orchestrator',
+          tenant_id: 'demo',
+          created_at: '2026-10-13T08:00:00Z',
+        },
+      ],
+      messagesByCid: { 'c-1': [] },
+      streamingByCid: { 'c-1': { messageId: 'm-9', text: '', reasoning: '' } },
+      loadedCids: { 'c-1': true },
+    });
+    render(<ChatPanel />);
+    const indicator = screen.getByTestId('thinking-indicator');
+    expect(indicator.querySelectorAll('.thinking-indicator__dot')).toHaveLength(3);
+  });
+
+  it('GPU 凭据弹窗使用账号+密码输入，文案说明登录期复用', () => {
+    useAppStore.setState({
+      activeConversationId: 'c-1',
+      conversations: [],
+      messagesByCid: { 'c-1': [] },
+      streamingByCid: {},
+      loadedCids: { 'c-1': true },
+      gpuCredentialRequest: {
+        task_id: 't-7',
+        step_id: 's-7',
+        node_id: 'gpu-a100-0',
+        node_name: 'A100 #0',
+        reason: 'requires credentials',
+      },
+      gpuCredentialSubmitting: false,
+      gpuCredentialError: null,
+    });
+    render(<ChatPanel />);
+    expect(screen.getByTestId('gpu-credential-dialog')).toHaveTextContent('A100 #0');
+    expect(screen.getByTestId('gpu-credential-user')).toBeInTheDocument();
+    const input = screen.getByTestId('gpu-credential-input') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    expect(screen.getByText(/本次登录期间后续 GPU 任务自动复用/)).toBeInTheDocument();
+    expect(screen.queryByText(/本次调用密钥或密码/)).toBeNull();
+    act(() => {
+      useAppStore.setState({ gpuCredentialRequest: null, gpuCredentialError: null });
+    });
   });
 
   it('v1.5 流式正文走 Markdown 管线：加粗/公式渲染；半截表格不崩溃', () => {
@@ -178,7 +228,7 @@ describe('ChatPanel 专家工作区（v1.4）', () => {
     });
   }
 
-  it('已完成消息：工作区折叠为摘要行，agents 注册表解析专家显示名', () => {
+  it('已完成消息：主线程显示紧凑子代理调用行，agents 注册表解析专家显示名', () => {
     seedWith({
       'm-2': [
         {
@@ -194,11 +244,12 @@ describe('ChatPanel 专家工作区（v1.4）', () => {
     render(<ChatPanel />);
     const ws = screen.getByTestId('subagent-workspace-algorithm-designer');
     expect(ws).toHaveTextContent('量子算法设计');
-    expect(ws.getAttribute('aria-expanded')).toBe('false');
+    expect(ws.getAttribute('data-thread-mode')).toBe('true');
+    expect(ws).toHaveTextContent('子代理');
     expect(ws).toHaveTextContent('已完成'); // v1.10 格式变更
   });
 
-  it('流式消息：工作区运行中展开（含工具行），随流式气泡渲染', () => {
+  it('流式消息：子代理只在主线程显示摘要，点击后进入独立子线程', () => {
     seedWith({
       'm-9': [
         {
@@ -218,11 +269,19 @@ describe('ChatPanel 专家工作区（v1.4）', () => {
     render(<ChatPanel />);
     const ws = screen.getByTestId('subagent-workspace-calibration');
     expect(ws.getAttribute('data-running')).toBe('true');
-    expect(ws.getAttribute('aria-expanded')).toBe('true');
+    expect(ws.getAttribute('data-thread-mode')).toBe('true');
     expect(ws).toHaveTextContent('正在合成 DRAG 脉冲');
-    expect(screen.getAllByTestId(/^subagent-tool-line-/).length).toBe(1);
+    expect(screen.queryAllByTestId(/^subagent-tool-line-/)).toHaveLength(0);
     // 未注册专家 → 回退原始 id
     expect(ws).toHaveTextContent('calibration');
+    fireEvent.click(screen.getByTestId('subagent-toggle-calibration'));
+    expect(screen.getByTestId('subagent-thread-breadcrumb')).toHaveTextContent('主会话');
+    expect(screen.getByTestId('subagent-thread-breadcrumb')).toHaveTextContent(
+      '子代理 · calibration',
+    );
+    expect(screen.getByTestId('subagent-thread-drawer')).toHaveTextContent(
+      '正在合成 DRAG 脉冲',
+    );
   });
 });
 

@@ -18,13 +18,15 @@ TextDelta 实时进 SSE ``message.delta``；ToolCall 交 :class:`PlatformTools`
 - 轮次达到 :data:`MAX_TOOL_LOOP_TURNS` → 强制收束（防剧本/模型死循环）。
 
 收束统一动作：把 ``ToolContext.pending_artifacts`` 落到 assistant 消息，
-发布 ``message.completed``（载荷含 artifacts 与 reasoning 全文，契约 §7）。
+发布 ``message.completed``（载荷含 content、artifacts 与 reasoning 全文，
+契约 §7）。
 """
 
 from __future__ import annotations
 
 from typing import Callable, Sequence
 
+from qap.agents.chemflow_runtime import CHEMFLOW_AGENT_ID
 from qap.agents.plugins import AgentPlugin, PluginRegistry
 from qap.agents.providers.base import (
     CompletionRequest,
@@ -411,6 +413,9 @@ class AgentRuntime:
             {
                 "conversation_id": conversation.id,
                 "message_id": assistant.id,
+                # 完成帧自带全文：即使实时增量因断线/重启丢失，前端仍能
+                # 立即闭合消息，无需等用户刷新后重新拉取历史。
+                "content": assistant.content,
                 "artifacts": [a.model_dump() for a in assistant.artifacts],
                 "reasoning": assistant.reasoning,
             },
@@ -422,6 +427,8 @@ class AgentRuntime:
     def _combined_tool_specs(self, plugin: AgentPlugin) -> list:
         """平台工具 + 插件领域工具的合并声明（平台工具在前，稳定次序）。"""
         specs: list = list(PlatformTools.specs())
+        if plugin.id == CHEMFLOW_AGENT_ID:
+            specs.extend(PlatformTools.chemflow_specs())
         specs.extend(
             {"name": t.name, "description": t.description, "parameters": t.parameters}
             for t in plugin.tools

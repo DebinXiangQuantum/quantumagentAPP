@@ -11,15 +11,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from qap.agents.plugin_manager import PluginManager
+from qap.agents.qcl_runtime import QclRunner
 from qap.agents.plugins import PluginRegistry
+from qap.agents.chemflow_runtime import ChemFlowRuntime
+from qap.agents.chemflow_skills import ChemFlowSkills
+from qap.agents.chemflow_native import ChemFlowNative
+from qap.agents.chemflow_qpu import ChemFlowQpu
 from qap.agents.providers.base import LLMProvider
 from qap.agents.providers.factory import create_provider
 from qap.agents.runtime import AgentRuntime
 from qap.agents.tools import PlatformTools
+from qap.auth.service import AuthService
+from qap.billing.service import Billing
+from qap.billing.store import PointsStore
+from qap.auth.store import MemoryAuthStore, SqliteAuthStore
 from qap.core.config import AppConfig, LoadedConfig
 from qap.core.errors import NotFoundError, SchedulingError
 from qap.core.ids import IdGenerator
 from qap.core.local_store import LOCAL_CONFIG_FILENAME, LocalConfigStore
+from qap.compute.gpu_auth import GpuCredential
 from qap.domain.attachments import (
     TEXT_INJECTION_CHAR_LIMIT,
     AttachmentStore,
@@ -36,6 +46,16 @@ from qap.orchestrator.scheduler import Scheduler
 from qap.tenancy.service import TenantService
 
 
+def tenant_ref(tenant_id: str, ref: str) -> str:
+    """租户私有渠道的全局唯一引用（providers 表键）：``user:<tenant>:<ref>``。"""
+    return f"user:{tenant_id}:{ref}"
+
+
+def tenant_node_id(tenant_id: str, ref: str) -> str:
+    """租户私有节点的注册表 id（避免多租户同 id 冲突）：``user:<tenant>:<ref>``。"""
+    return f"user:{tenant_id}:{ref}"
+
+
 @dataclass
 class AppState:
     """平台全部有状态服务的容器（单进程内存态）。"""
@@ -49,6 +69,8 @@ class AppState:
     #: 附件表（v1.3：内存字节存储；上传/raw/发消息引用三处共用）
     attachments: AttachmentStore
     tenants: TenantService
+    #: 用户注册/登录/会话（注册用户映射到独立租户）
+    auth: AuthService
     plugins: PluginRegistry
     nodes: NodeRegistry
     allocator: Allocator
@@ -59,14 +81,36 @@ class AppState:
     tools: PlatformTools
     #: 插件安装生命周期管理（admin 端点，v1.1 §8）
     plugin_manager: PluginManager
+    #: (tenant_id, node_id) → 登录期 GPU 账号/密码；仅进程内存，登出清除。
+    gpu_credentials: dict[tuple[str, str], GpuCredential]
     #: model_ref → provider 实例（admin 渠道编辑后原地增删改，v1.1 §5）
     providers: dict[str, LLMProvider] = field(default_factory=dict)
     #: config.local.toml 存取（admin 持久化出口；None = 无文件落点）
     local_store: LocalConfigStore | None = None
     #: 基底（config.toml）渠道 refs——不可删除（admin DELETE → 409 判定）
     base_model_refs: frozenset[str] = frozenset()
+    #: 租户私有渠道：tenant_id → (ref → ModelConfig)——普通用户自建 API Key。
+    tenant_models: dict[str, dict[str, "ModelConfig"]] = field(default_factory=dict)
+    #: 租户私有渠道持久化（data/tenant_model_channels.json）
+    tenant_model_store: "TenantModelStore | None" = None
+    #: 租户私有节点持久化（data/tenant_hardware_nodes.json）
+    tenant_node_store: "TenantNodeStore | None" = None
+    #: 自定义计算节点持久化（admin 增删 GPU/CPU 节点；None=无文件落点）
+    custom_node_store: "CustomNodeStore | None" = None
+    #: 基底（config.toml）节点 id——不可删除（admin DELETE → 409 判定）
+    base_node_ids: frozenset[str] = frozenset()
     #: 进行中的 Agent 运行（run_id -> asyncio.Task；关闭时兜底取消）
     runs: dict[str, object] = field(default_factory=dict)
+    #: logicalcloud 真机适配器（技能执行/REST 轨迹复用；None=非真机模式）
+    cloud_adapter: object | None = None
+    #: ChemFlow 技能执行器（真机分子模拟 + 运行轨迹；None=运行时缺失）
+    chemflow_skills: ChemFlowSkills | None = None
+    #: ChemFlow 原生流水线按分子执行器（5 skill 作为一条链路；None=运行时缺失）
+    chemflow_native: ChemFlowNative | None = None
+    #: ChemFlow 真机运行模块（把导出门电路提交 logicalcloud QPU；None=不可用）
+    chemflow_qpu: ChemFlowQpu | None = None
+    #: 平台积分（点数）计费：对话/算力/真机三类消费扣分、账本与充值。
+    billing: Billing = None  # type: ignore[assignment]
 
     def spawn_run(self, run_id: str, coroutine) -> None:
         """登记并启动一次后台 Agent 运行。"""
@@ -165,11 +209,16 @@ def build_app_state(
         loaded = None
     idgen = IdGenerator()
     events = EventBus()
+    # 积分计费：账户/账本落盘 data/tenant_credits.json（按租户隔离）。
+    billing = Billing(
+        app_config.billing,
+        PointsStore(Path(base_dir) / "data" / "tenant_credits.json"),
+    )
     # v1.9 持久化：config.storage.backend = "sqlite" → SQLite Store（重启
     # 不丢）；"memory" → 内存版（开发/测试）。接口签名一致（duck-typing）。
     storage_cfg = getattr(app_config, "storage", None)
     if storage_cfg is not None and storage_cfg.backend == "sqlite":
-        from qap.domain.db import build_sqlite_stores
+        from qap.domain.db import build_sqlite_stores, seed_persistent_ids
         import pathlib as _pl
 
         db_path = _pl.Path(storage_cfg.db_path)
@@ -178,24 +227,77 @@ def build_app_state(
             base = _pl.Path(app_config.__dict__.get("_base_dir", "."))
             db_path = base / db_path
         sqlite_stores = build_sqlite_stores(db_path)
+        seed_persistent_ids(sqlite_stores, idgen)
         conversations = sqlite_stores["conversations"]
         messages = sqlite_stores["messages"]
         tasks = sqlite_stores["tasks"]
         attachments = sqlite_stores["attachments"]
+        auth_store = SqliteAuthStore(sqlite_stores["connection"])
     else:
         conversations = ConversationStore()
         messages = MessageStore()
         tasks = TaskStore()
         attachments = AttachmentStore()
+        auth_store = MemoryAuthStore()
     tenants = TenantService(app_config.tenancy)
+    default_tenant_id = app_config.tenancy.default_tenant
+    tenant_template = next(
+        tenant for tenant in app_config.tenancy.tenants if tenant.id == default_tenant_id
+    )
+    auth = AuthService(
+        auth_store,
+        tenants,
+        tenant_template,
+        admin_emails=frozenset(app_config.auth.admin_emails),
+    )
     plugins = PluginRegistry(app_config.agents, base_dir=base_dir)
     # v1.4：logicalcloud 模式解析一次适配器（密钥缺失 → 此处 fail-fast），
     # 注册表实拉与步骤 runner 共用同一实例。
     cloud_adapter_resolved = cloud_adapter
     if app_config.hardware.provider == "logicalcloud" and cloud_adapter_resolved is None:
         cloud_adapter_resolved = make_cloud_adapter(app_config.hardware)
+    # v1.10 自定义计算节点：data/custom_hardware_nodes.json 按 id 覆盖/追加
+    # 进 hardware.nodes（同 id 覆盖基底 = 编辑），再构建注册表。
+    from qap.hardware.node_store import CustomNodeStore
+    from qap.core.config import HardwareNodeConfig as _NodeCfg
+
+    base_node_ids = frozenset(n.id for n in app_config.hardware.nodes)
+    custom_node_store = CustomNodeStore(Path(base_dir) / "data" / "custom_hardware_nodes.json")
+    _existing = {n.id: n for n in app_config.hardware.nodes}
+    for _raw in custom_node_store.load():
+        try:
+            _cfg = _NodeCfg.model_validate(_raw)
+        except Exception:
+            continue  # 损坏条目跳过（不阻断启动）
+        _existing[_cfg.id] = _cfg
+    app_config.hardware.nodes = list(_existing.values())
     nodes = build_node_registry(app_config.hardware, adapter=cloud_adapter_resolved)
+    # v1.12 租户私有节点：data/tenant_hardware_nodes.json → 注册表（owner=租户）
+    from qap.tenancy.node_store import TenantNodeStore
+    from qap.domain.models import HardwareNode as _HNode
+    from qap.hardware.metrics import build_initial_metrics as _bim
+    from qap.hardware.registry import derive_host as _derive_host
+    import random as _rnd
+
+    tenant_node_store = TenantNodeStore(Path(base_dir) / "data" / "tenant_hardware_nodes.json")
+    for _tid, _nodes_map in tenant_node_store.load_all().items():
+        for _ref, _payload in _nodes_map.items():
+            try:
+                _cfg = _NodeCfg.model_validate({**_payload, "id": tenant_node_id(_tid, _ref)})
+            except Exception:
+                continue
+            _hnode = _HNode(
+                id=_cfg.id, kind=_cfg.kind, name=_cfg.name, model=_cfg.model,
+                capacity=_cfg.capacity, status=_cfg.status,
+                host=_cfg.host or _derive_host(_cfg.kind, _cfg.name, _cfg.model),
+                owner=_tid, metrics=_bim(_cfg, _rnd.Random()),
+            )
+            try:
+                nodes.upsert(_hnode, simulated=True, exec_url=_cfg.exec_url)
+            except Exception:
+                continue
     allocator = Allocator(nodes, events)
+    gpu_credentials: dict[tuple[str, str], GpuCredential] = {}
 
     def emit_step_artifact(task, step, artifact_type: str, title: str, payload: dict):
         """quantum 步真实计数的产物发射（v1.4 §9）。
@@ -227,9 +329,45 @@ def build_app_state(
                     break
         return artifact
 
+    def _billing_breakdown(task) -> list[dict]:
+        """按步骤汇总账单：cpu/gpu 按墙面秒、quantum 按 shots（真机）。"""
+        rows: list[dict] = []
+        for step in getattr(task, "steps", []) or []:
+            kind = getattr(step, "kind", None)
+            node_id = getattr(step, "node_id", None)
+            node_kind = None
+            if node_id:
+                node = nodes.find(node_id)
+                node_kind = getattr(node, "kind", None) if node is not None else None
+            if kind == "quantum" or node_kind == "qpu":
+                shots = int((getattr(step, "workload", None) or {}).get("shots", 0) or 0)
+                if shots <= 0:
+                    continue
+                amount = billing.qpu_cost(shots)
+                rows.append({"step": step.id, "kind": "qpu", "shots": shots,
+                             "seconds": 0.0, "amount": amount})
+                continue
+            seconds = round(float(getattr(step, "duration_ms", None) or 0.0) / 1000.0, 3)
+            if seconds <= 0:
+                continue
+            compute_kind = "gpu" if node_kind == "gpu" else "cpu"
+            amount = billing.compute_cost(compute_kind, seconds)
+            rows.append({"step": step.id, "kind": compute_kind, "seconds": seconds,
+                         "shots": 0, "amount": amount})
+        return rows
+
     def on_task_finished(task) -> None:
-        """任务终态 → 释放租户并发额度（S3 回调接缝的落点）。"""
+        """任务终态 → 释放并发额度 + 按步骤汇总扣积分（对话另计）。"""
         tenants.release_task(task.tenant_id, task.id)
+        try:
+            breakdown = _billing_breakdown(task)
+            if breakdown:
+                billing.charge_task(task.tenant_id, breakdown)
+        except Exception:  # 计费失败不应影响任务终态处理
+            import logging
+            logging.getLogger("qap.billing").exception(
+                "charge_task failed for %s", getattr(task, "id", "?")
+            )
 
     scheduler = Scheduler(
         app_config.scheduler,
@@ -247,12 +385,55 @@ def build_app_state(
                 events=events,
                 artifact_emitter=emit_step_artifact,
             ),
+            credential_lookup=lambda tenant_id, node_id: gpu_credentials.get(
+                (tenant_id, node_id)
+            ),
         ),
         on_task_finished=on_task_finished,
     )
     simulator = UtilizationSimulator(nodes, events, app_config.hardware.tick_seconds)
+    # ChemFlow 是 App 自带插件中的独立 Python 3.11 运行时；平台只经该插件
+    # 的 CLI 子进程调用，不把其依赖混入 QAP 后端环境。未发现命令时保持
+    # None，由 chemflow Agent 在工具调用时明确报告不可用。
+    chemflow_runtime = ChemFlowRuntime.discover(app_config.chemflow, base_dir)
+    # ChemFlow 技能执行器：PySCF 在插件 py3.11 运行时内计算，真机采样复用
+    # 启动期解析的 logicalcloud 适配器；缺失运行时则保持 None。
+    chemflow_skills = ChemFlowSkills.discover(
+        app_config.chemflow,
+        base_dir,
+        cloud_adapter=cloud_adapter_resolved,
+        node_registry=nodes,
+    )
+    # ChemFlow 原生流水线：按分子跑 agent run（签名密钥仅存 secrets）。
+    try:
+        from qap.core.secrets import find_secrets_dir
+
+        _secrets_dir = find_secrets_dir(start=base_dir)
+    except Exception:
+        _secrets_dir = None
+    chemflow_native = ChemFlowNative.discover(
+        app_config.chemflow, base_dir, _secrets_dir, node_registry=nodes
+    )
+    # 真机运行模块：仅当原生流水线与真机适配器都在时才可提交（否则端点如实报不可用）。
+    chemflow_qpu = (
+        ChemFlowQpu(chemflow_native, chemflow_skills, chemflow_native.output_dir)
+        if chemflow_native is not None and chemflow_skills is not None
+        else None
+    )
+    # QCL 量子化学语言运行时：Agent 写的 QCL 源码在其独立 Python 3.11（已 maturin
+    # 安装 qcl-chemistry）里真跑；未发现时 None（工具调用如实报告不可用）。
+    qcl_runner = QclRunner.discover(app_config.chemflow, base_dir)
     tools = PlatformTools(
-        idgen, tenants, scheduler, tasks, nodes.snapshot, events=events
+        idgen,
+        tenants,
+        scheduler,
+        tasks,
+        nodes.snapshot,
+        events=events,
+        chemflow=chemflow_runtime,
+        skills=chemflow_skills,
+        native=chemflow_native,
+        qcl=qcl_runner,
     )
 
     # Provider 表：model_ref → provider 实例（真实渠道，密钥调用时读取）。
@@ -260,6 +441,22 @@ def build_app_state(
     providers: dict[str, LLMProvider] = {
         ref: create_provider(entry) for ref, entry in app_config.models.items()
     }
+    # v1.11 租户私有渠道：data/tenant_model_channels.json → 命名空间 providers
+    from qap.tenancy.model_store import TenantModelStore
+    from qap.core.config import ModelConfig as _ModelCfg
+
+    tenant_model_store = TenantModelStore(Path(base_dir) / "data" / "tenant_model_channels.json")
+    tenant_models: dict[str, dict[str, _ModelCfg]] = {}
+    for _tid, _channels in tenant_model_store.load_all().items():
+        bucket: dict[str, _ModelCfg] = {}
+        for _ref, _payload in _channels.items():
+            try:
+                _cfg = _ModelCfg.model_validate(_payload)
+            except Exception:
+                continue  # 损坏条目跳过（不阻断启动）
+            bucket[_ref] = _cfg
+            providers[tenant_ref(_tid, _ref)] = create_provider(_cfg)
+        tenant_models[_tid] = bucket
     def attachment_parts(message) -> list:
         """带附件的 user 消息 → AttachmentPart 序列（v1.3 §5/§9）。
 
@@ -379,6 +576,7 @@ def build_app_state(
         tasks=tasks,
         attachments=attachments,
         tenants=tenants,
+        auth=auth,
         plugins=plugins,
         nodes=nodes,
         allocator=allocator,
@@ -387,7 +585,18 @@ def build_app_state(
         runtime=runtime,
         tools=tools,
         plugin_manager=plugin_manager,
+        gpu_credentials=gpu_credentials,
         providers=providers,
         local_store=local_store,
         base_model_refs=loaded.base_model_refs if loaded else frozenset(app_config.models),
+        tenant_models=tenant_models,
+        tenant_model_store=tenant_model_store,
+        tenant_node_store=tenant_node_store,
+        custom_node_store=custom_node_store,
+        base_node_ids=base_node_ids,
+        cloud_adapter=cloud_adapter_resolved,
+        chemflow_skills=chemflow_skills,
+        chemflow_native=chemflow_native,
+        chemflow_qpu=chemflow_qpu,
+        billing=billing,
     )

@@ -12,7 +12,7 @@
 表结构：
 - conversations(id TEXT PK, tenant_id TEXT, created_at TEXT, data TEXT)
 - messages(id TEXT PK, conversation_id TEXT, seq INTEGER, data TEXT)
-- tasks(id TEXT PK, tenant_id TEXT, data TEXT)
+- tasks(tenant_id TEXT, id TEXT, data TEXT, PRIMARY KEY(tenant_id, id))
 - attachments(id TEXT PK, tenant_id TEXT, data TEXT, blob BLOB)
 
 seq 列：消息按 (conversation_id, seq) 保序——插入时取当前会话计数器。
@@ -51,9 +51,10 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id, seq);
 
 CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,
-    data TEXT NOT NULL
+    id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE INDEX IF NOT EXISTS idx_task_tenant ON tasks(tenant_id);
 
@@ -126,6 +127,17 @@ class SqliteConversationStore:
         ).fetchall()
         return [Conversation.model_validate_json(r[0]) for r in rows]
 
+    def delete(self, conversation_id: str, tenant_id: str) -> None:
+        """删除当前租户的会话；跨租户与不存在同语义（404）。"""
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM conversations WHERE id=? AND tenant_id=?",
+                (conversation_id, tenant_id),
+            )
+            self._conn.commit()
+        if cursor.rowcount == 0:
+            raise NotFoundError("conversation", conversation_id)
+
     def update(self, conversation) -> None:
         """更新会话（标题等字段变更；不存在时静默——调用方保证已存在）。"""
         with self._lock:
@@ -188,6 +200,15 @@ class SqliteMessageStore:
         ).fetchall()
         return [Message.model_validate_json(r[0]) for r in rows]
 
+    def delete_for_conversation(self, conversation_id: str) -> int:
+        """删除会话全部消息并返回条数（会话级联删除）。"""
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM messages WHERE conversation_id=?", (conversation_id,)
+            )
+            self._conn.commit()
+        return cursor.rowcount
+
 
 class SqliteTaskStore:
     """任务表（SQLite）。"""
@@ -196,23 +217,51 @@ class SqliteTaskStore:
         self._conn = conn
         self._lock = threading.Lock()
         self._conn.executescript(_SCHEMA)
+        self._migrate_global_task_key()
+
+    def _migrate_global_task_key(self) -> None:
+        """把旧 ``tasks(id PK)`` 升级为 ``(tenant_id, id)`` 复合主键。"""
+        row = self._conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='tasks'"
+        ).fetchone()
+        compact = "".join((row[0] or "").split()).lower() if row else ""
+        if not row or "primarykey(tenant_id,id)" in compact:
+            return
+        with self._lock:
+            self._conn.execute("DROP INDEX IF EXISTS idx_task_tenant")
+            self._conn.execute("ALTER TABLE tasks RENAME TO tasks_legacy")
+            self._conn.execute(
+                "CREATE TABLE tasks ("
+                "tenant_id TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, id))"
+            )
+            self._conn.execute(
+                "INSERT OR REPLACE INTO tasks (tenant_id, id, data) "
+                "SELECT tenant_id, id, data FROM tasks_legacy"
+            )
+            self._conn.execute("DROP TABLE tasks_legacy")
+            self._conn.execute("CREATE INDEX idx_task_tenant ON tasks(tenant_id)")
+            self._conn.commit()
 
     def add(self, task) -> None:
         """插入任务（幂等——同 id 已存在则返回，v1.11 修复重启 500）。"""
         with self._lock:
             try:
                 self._conn.execute(
-                    "INSERT INTO tasks VALUES (?,?,?)",
-                    (task.id, task.tenant_id, task.model_dump_json()),
+                    "INSERT INTO tasks (tenant_id, id, data) VALUES (?,?,?)",
+                    (task.tenant_id, task.id, task.model_dump_json()),
                 )
                 self._conn.commit()
             except sqlite3.IntegrityError:
                 row = self._conn.execute(
-                    "SELECT 1 FROM tasks WHERE id=?", (task.id,),
+                    "SELECT 1 FROM tasks WHERE tenant_id=? AND id=?",
+                    (task.tenant_id, task.id),
                 ).fetchone()
                 if row is not None:
                     return
-                raise ValueError(f"duplicate task id {task.id!r}")
+                raise ValueError(
+                    f"duplicate task id {task.id!r} for tenant {task.tenant_id!r}"
+                )
 
     def get(self, task_id: str, tenant_id: str):
         from qap.domain.models import Task
@@ -229,10 +278,34 @@ class SqliteTaskStore:
         """就地更新任务（调度器推进 step 状态时高频调用）。"""
         with self._lock:
             self._conn.execute(
-                "UPDATE tasks SET data=? WHERE id=?",
-                (task.model_dump_json(), task.id),
+                "UPDATE tasks SET data=? WHERE tenant_id=? AND id=?",
+                (task.model_dump_json(), task.tenant_id, task.id),
             )
             self._conn.commit()
+
+    def next_id(self, tenant_id: str) -> str:
+        """返回该租户的下一个任务 id（不跨租户共享计数器）。"""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id FROM tasks WHERE tenant_id=?", (tenant_id,)
+            ).fetchall()
+        highest = 0
+        for (task_id,) in rows:
+            _, separator, suffix = str(task_id).rpartition("-")
+            if separator and suffix.isdigit():
+                highest = max(highest, int(suffix))
+        return f"t-{highest + 1}"
+
+    def delete(self, task_id: str, tenant_id: str) -> None:
+        """删除当前租户的一条任务历史（不存在/跨租户 → NotFound）。"""
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM tasks WHERE tenant_id=? AND id=?",
+                (tenant_id, task_id),
+            )
+            self._conn.commit()
+        if cursor.rowcount == 0:
+            raise NotFoundError("task", task_id)
 
     def list_for_tenant(self, tenant_id: str,
                         conversation_id: str | None = None) -> list:
@@ -240,9 +313,8 @@ class SqliteTaskStore:
 
         if conversation_id is not None:
             rows = self._conn.execute(
-                "SELECT data FROM tasks WHERE tenant_id=? AND id IN "
-                "(SELECT json_extract(data, '$.id') FROM tasks "
-                "WHERE json_extract(data, '$.conversation_id')=?)",
+                "SELECT data FROM tasks WHERE tenant_id=? "
+                "AND json_extract(data, '$.conversation_id')=?",
                 (tenant_id, conversation_id),
             ).fetchall()
         else:
@@ -250,6 +322,22 @@ class SqliteTaskStore:
                 "SELECT data FROM tasks WHERE tenant_id=?", (tenant_id,)
             ).fetchall()
         return [Task.model_validate_json(r[0]) for r in rows]
+
+    def delete_for_conversation(self, conversation_id: str, tenant_id: str) -> int:
+        """删除租户内某会话的全部任务并返回条数（会话级联删除）。"""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id FROM tasks WHERE tenant_id=? "
+                "AND json_extract(data, '$.conversation_id')=?",
+                (tenant_id, conversation_id),
+            ).fetchall()
+            for (task_id,) in rows:
+                self._conn.execute(
+                    "DELETE FROM tasks WHERE tenant_id=? AND id=?",
+                    (tenant_id, task_id),
+                )
+            self._conn.commit()
+        return len(rows)
 
 
 class SqliteAttachmentStore:
@@ -310,6 +398,22 @@ class SqliteAttachmentStore:
             )
         return record
 
+    def delete_for_conversation(self, conversation_id: str, tenant_id: str) -> int:
+        """删除租户内某会话的全部附件并返回条数（会话级联删除）。"""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id FROM attachments WHERE tenant_id=? "
+                "AND json_extract(data, '$.conversation_id')=?",
+                (tenant_id, conversation_id),
+            ).fetchall()
+            for (attachment_id,) in rows:
+                self._conn.execute(
+                    "DELETE FROM attachments WHERE id=? AND tenant_id=?",
+                    (attachment_id, tenant_id),
+                )
+            self._conn.commit()
+        return len(rows)
+
 
 def build_sqlite_stores(db_path: str | Path) -> dict[str, Any]:
     """构造全部 SQLite Store（单连接共享，WAL 模式）。
@@ -328,3 +432,34 @@ def build_sqlite_stores(db_path: str | Path) -> dict[str, Any]:
         "attachments": SqliteAttachmentStore(conn),
         "connection": conn,
     }
+
+
+def seed_persistent_ids(stores: dict[str, Any], idgen: Any) -> None:
+    """用 SQLite 中已有领域 id 恢复生成器计数（重启连续性）。
+
+    除顶层行 id 外，还递归扫描消息 artifacts 与任务 steps 等 JSON 内嵌
+    id，确保 ``a-``/``s-`` 重启后不与历史产物和步骤冲突。
+
+    :param stores: :func:`build_sqlite_stores` 的返回字典（使用 connection）。
+    :param idgen: 具备 ``seed(ids)`` 方法的 :class:`qap.core.ids.IdGenerator`。
+    """
+    conn: sqlite3.Connection = stores["connection"]
+    existing: set[str] = set()
+
+    def collect(value: Any) -> None:
+        """递归收集 JSON 结构中的所有字符串（过滤逻辑交给 IdGenerator）。"""
+        if isinstance(value, str):
+            existing.add(value)
+        elif isinstance(value, dict):
+            for item in value.values():
+                collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    for table in ("conversations", "messages", "tasks", "attachments"):
+        rows = conn.execute(f"SELECT id, data FROM {table}").fetchall()
+        for row_id, data in rows:
+            existing.add(str(row_id))
+            collect(json.loads(data))
+    idgen.seed(existing)

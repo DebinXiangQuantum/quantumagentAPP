@@ -63,6 +63,7 @@ def build_cloud_nodes(backends: Sequence[dict[str, Any]]) -> list[HardwareNode]:
                 model=str(raw.get("chip_architecture") or "unknown"),
                 capacity=1,
                 status=status,
+                host="LogicalQubit 云",
                 metrics=_cloud_qpu_metrics(raw),
             )
         )
@@ -182,6 +183,27 @@ def _cloud_qpu_metrics(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def derive_host(kind: str, name: str, model: str) -> str:
+    """派生服务器/主机分组名（node.host 缺省时使用）。
+
+    - 云 QPU（lq-*）在 build_cloud_nodes 已显式给 "LogicalQubit 云"；
+    - 模拟 QPU → "QPU 机群"；
+    - GPU：取型号（NVIDIA A100 80GB PCIe → "A100"）或 name 去掉 " #N" 后缀；
+    - CPU：name 去掉 " #N" 后缀（"经典计算节点 #0" → "经典计算节点"）。
+    """
+    base = name.rsplit(" #", 1)[0] if " #" in name else name
+    if kind == "qpu":
+        return "QPU 机群"
+    if kind == "gpu":
+        # 型号里首段有辨识度的词（A100/H100/A800…）
+        for token in model.replace("-", " ").split():
+            if any(ch.isdigit() for ch in token) and any(ch.isalpha() for ch in token):
+                return token
+        return base or "GPU 服务器"
+    return base or "CPU 服务器"
+
+
 def build_node_registry(
     config: HardwareConfig,
     *,
@@ -283,6 +305,7 @@ class NodeRegistry:
                 model=node_config.model,
                 capacity=node_config.capacity,
                 status=node_config.status,
+                host=node_config.host or derive_host(node_config.kind, node_config.name, node_config.model),
                 metrics=build_initial_metrics(node_config, source),
             )
             self._insert(node, simulated=True)
@@ -357,3 +380,32 @@ class NodeRegistry:
         本方法做防御性深拷贝，避免外部字典与内部状态共享引用。
         """
         self.get(node_id).metrics = copy.deepcopy(metrics)
+
+    # ---------- 管理入口（admin 增删计算节点） ----------
+
+    def upsert(self, node: HardwareNode, *, simulated: bool = True, exec_url: str | None = None) -> None:
+        """插入或整体替换一个节点（admin 新增/编辑计算节点）。
+
+        已存在则原地替换（保持顺序），否则追加到末尾；同步维护
+        ``simulated`` 子序与 ``exec_url`` 端点表。
+        """
+        if node.id in self._nodes:
+            self._nodes[node.id] = node
+        else:
+            self._insert(node, simulated=simulated)
+        # exec_url 端点表：GPU/CPU 且提供时登记，否则清除
+        if exec_url and node.kind in ("cpu", "gpu"):
+            self._exec_endpoints[node.id] = exec_url
+        else:
+            self._exec_endpoints.pop(node.id, None)
+
+    def remove(self, node_id: str) -> None:
+        """移除一个节点（admin 删除计算节点；未知 id → KeyError）。"""
+        if node_id not in self._nodes:
+            raise KeyError(f"unknown hardware node {node_id!r}")
+        del self._nodes[node_id]
+        if node_id in self._order:
+            self._order.remove(node_id)
+        if node_id in self._simulated_order:
+            self._simulated_order.remove(node_id)
+        self._exec_endpoints.pop(node_id, None)

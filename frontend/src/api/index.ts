@@ -23,3 +23,8 @@ export function getApi(): ApiClient {
 export function setApi(client: ApiClient): void {
   instance = client;
 }
+
+/** 登录/退出后丢弃旧单例（下一次 getApi 会重新读取本地令牌）。 */
+export function resetApiClient(): void {
+  instance = null;
+}

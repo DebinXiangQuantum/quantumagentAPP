@@ -149,12 +149,12 @@ token 三主题共用。实现于 `tokens.ts` 的 `buildTokenCss()`：输出
   - **文字边界（v1.2 修复）**：设置页容器与卡片 `min-width: 0`；描述段落
     `word-break: break-word`；渠道/插件表格容器 `overflow-x: auto` +
     `max-width: 100%`——任何长 URL/模型名不得撑破布局。
-- **v1.4 专家工作区（实时外显）**：dispatch_agent 运行期间，助手消息内嵌
-  "🔧 专家 <id> 工作区"渐进块——`agent.activity` 事件驱动：dispatch_started
-  显示头部（专家名+运行中徽标）；reasoning_delta/text_delta 流式追加（等宽
-  小号、secondary 色）；tool_call 显示"→ 调用工具 <name>"行；完成后自动折叠
-  为摘要行（可展开回看）。**线路创建/运行结果等 artifact 经 `artifact.created`
-  即时插卡**（骨架态→message.completed 补全），不再一次性蹦出。
+- **v1.13 主/子线程分层（Codex 风格）**：dispatch_agent 运行期间，主助手
+  消息内只显示紧凑的「↳ 子代理 · <专家名>」调用行（状态徽标、输出摘要、
+  工具计数）；点击调用行在右侧独立抽屉查看子线程，抽屉以
+  「主会话 › 子代理 · <专家名>」标注层级。子 Agent 的思考、完整正文、
+  工具参数与时间线不混入主线程。**线路创建/运行结果等 artifact 经
+  `artifact.created` 即时插卡**（骨架态→message.completed 补全）。
 - **v1.4 composer 渠道徽标**：所选渠道 provider=mock 时，模型名旁显示
   "演示"徽标（warning 色提示非真实推理）。
 - **v1.4 硬件数据来源标注**：QPU 卡副行区分三种来源——"云端 · N 比特 ·
@@ -196,7 +196,7 @@ token 三主题共用。实现于 `tokens.ts` 的 `buildTokenCss()`：输出
 ## 6. 可视化组件规范（全部手写 SVG，禁用图表库）
 
 1. **CircuitCanvas**（v1.5 符号修订）：qubit 横线自上而下编号（等宽 `q0…`）；
-   门为格点方块（44×36）；MEASURE 表针；**CZ = 竖线 + 两端实心圆点**（控制点
+   门为格点方块（72×36，容纳角度标签）；MEASURE 表针；**CZ = 竖线 + 两端实心圆点**（控制点
    样式，无 ⊕）；**RZZ(θ) = 竖线 + 两端实心点 + 线中点小标签 `RZZ(θ)`**
    （θ=params[0] 保留 2 位小数）；单比特旋转门显示角度 `RX(0.11)`（params
    缺失退化为门名）；悬停 tooltip 显示 gate/角度；>32 qubits 截断提示；

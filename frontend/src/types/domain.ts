@@ -145,6 +145,8 @@ export interface CircuitOperation {
   controls?: number[];
   /** v1.5：旋转门角度（RX/RY/RZ/RZZ 为 [θ] 有限值；缺省/畸形由渲染层退化为门名） */
   params?: number[];
+  /** 旧模型输出兼容：theta 角度字段（归一化后同步到 params） */
+  theta?: number;
 }
 export interface CircuitPayload {
   qubits: number;
@@ -206,6 +208,14 @@ export interface Step {
   error: string | null;
 }
 
+/** Task 内公开的 GPU 凭据等待项（不含账号或密码）。 */
+export interface GpuCredentialPending {
+  step_id: string;
+  node_id: string;
+  node_name: string;
+  reason: string;
+}
+
 export interface Task {
   id: string;
   conversation_id: string;
@@ -213,6 +223,8 @@ export interface Task {
   name: string;
   status: TaskStatus;
   steps: Step[];
+  /** GPU 步等待账号/密码；页面重载后据此恢复凭据弹窗。 */
+  gpu_credential_pending?: GpuCredentialPending[];
   created_at: string;
 }
 
@@ -292,6 +304,10 @@ export interface HardwareNode {
   kind: NodeKind;
   name: string;
   model: string;
+  /** v1.10 所属服务器/主机分组（前端按服务器归组 GPU/CPU 节点）；缺省按 kind 派生。 */
+  host?: string | null;
+  /** v1.12 私有节点归属租户（null/缺省 = 全局共享节点）。 */
+  owner?: string | null;
   status: NodeStatus;
   /** ∈ [0,1] */
   utilization: number;
@@ -299,6 +315,99 @@ export interface HardwareNode {
   /** §4 v1.2：监控数据（按 kind 形状不同；可缺省，前端降级） */
   metrics?: NodeMetrics;
   allocations: Allocation[];
+}
+
+/** v1.12 租户私有节点（普通用户自带服务器；GET/PUT/DELETE /me/hardware/nodes）。 */
+export interface MyNode {
+  ref: string;
+  node_ref: string;
+  kind: 'gpu' | 'cpu';
+  name: string;
+  model: string;
+  capacity: number;
+  status: NodeStatus;
+  host?: string | null;
+  ssh_key?: string | null;
+  has_ssh_key: boolean;
+  exec_url?: string | null;
+  utilization: number;
+  allocations: Allocation[];
+  metrics?: NodeMetrics;
+}
+
+/** v1.12 私有节点请求体。 */
+export interface MyNodeInput {
+  kind: 'gpu' | 'cpu';
+  name: string;
+  model: string;
+  capacity: number;
+  status?: NodeStatus;
+  host?: string | null;
+  ssh_key?: string | null;
+  exec_url?: string | null;
+  vram_total_gb?: number | null;
+  cpu_cores?: number | null;
+  memory_total_gb?: number | null;
+}
+
+/** v1.11 租户私有渠道（普通用户自建 API Key；GET/PUT/DELETE /me/models）。 */
+export interface MyChannel {
+  ref: string;
+  /** 内部命名空间 ref（消息 model_ref 用它）：user:<tenant>:<ref>。 */
+  model_ref: string;
+  provider: string;
+  model: string;
+  base_url: string | null;
+  api_key_env: string | null;
+  has_api_key: boolean;
+  default_thinking: string;
+  timeout_seconds: number;
+}
+
+/** v1.11 私有渠道请求体（api_key_inline 只写不回显；留空=不修改）。 */
+export interface MyChannelInput {
+  provider: 'openai' | 'anthropic';
+  model: string;
+  base_url: string;
+  api_key_env?: string | null;
+  api_key_inline?: string | null;
+  default_thinking?: string;
+  timeout_seconds?: number;
+}
+
+/** v1.10 管理端计算节点视图（含 host/ssh_key 管理字段；GET /admin/hardware/nodes）。 */
+export interface HardwareNodeAdmin {
+  id: string;
+  kind: NodeKind;
+  name: string;
+  model: string;
+  capacity: number;
+  status: NodeStatus;
+  host?: string | null;
+  /** secrets/ssh 下的密钥文件名（非私钥本体）；可空。 */
+  ssh_key?: string | null;
+  has_ssh_key: boolean;
+  exec_url?: string | null;
+  utilization: number;
+  allocations: Allocation[];
+  metrics?: NodeMetrics;
+  /** 基底 config.toml 定义（不可删除，只能覆盖编辑）。 */
+  is_base: boolean;
+}
+
+/** v1.10 新增/编辑计算节点请求体（仅 gpu/cpu）。 */
+export interface HardwareNodeAdminInput {
+  kind: 'gpu' | 'cpu';
+  name: string;
+  model: string;
+  capacity: number;
+  status?: NodeStatus;
+  host?: string | null;
+  ssh_key?: string | null;
+  exec_url?: string | null;
+  vram_total_gb?: number | null;
+  cpu_cores?: number | null;
+  memory_total_gb?: number | null;
 }
 
 /** §4 v1.2 租户角色：admin 可见管理分区（渠道/插件），user 隐藏（强制力在后端 403）。 */
@@ -319,6 +428,22 @@ export interface TenantInfo {
     max_concurrent_tasks: number;
     max_messages_per_day: number;
   };
+}
+
+/** 注册用户公开信息（GET /auth/me；绝不包含密码/令牌摘要）。 */
+export interface AuthUser {
+  id: string;
+  username: string;
+  /** 邮箱登录账号的邮箱（历史纯用户名账号为 null）。 */
+  email?: string | null;
+  display_name: string;
+}
+
+/** 注册/登录响应：token 只在本次响应返回，前端持久化到 localStorage。 */
+export interface AuthSession {
+  token: string;
+  expires_at: string;
+  user: AuthUser;
 }
 
 /** 防御式解析：未知/缺失角色降级为 user（最保守可见性）。 */
@@ -349,6 +474,8 @@ export interface ConversationDetail extends Conversation {
 /** GET /api/v1/models 条目（v1.3 选择器列表：任意角色可读，不含管理细节） */
 export interface ModelSummary {
   ref: string;
+  /** 展示名（租户私有渠道的短名）；缺省用 ref。 */
+  label?: string | null;
   provider: string;
   model: string;
   default_thinking: string;
@@ -358,4 +485,460 @@ export interface ModelSummary {
 /** GET /api/v1/hardware 响应 */
 export interface HardwareResponse {
   nodes: HardwareNode[];
+}
+
+/** GET /api/v1/chemflow/skills —— 可执行 ChemFlow 技能目录。 */
+export interface ChemflowSkill {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface ChemflowSkillList {
+  skills: ChemflowSkill[];
+  qpu_available: boolean;
+}
+
+/** 势能面扫描单点（能量-反应坐标）。 */
+export interface ChemflowScanPoint {
+  distance_angstrom: number;
+  hf: number | null;
+  ccsd_t?: number | null;
+  fci: number | null;
+  error?: string;
+}
+
+/** 某一步（VQE / PES 扫描）真实执行的计算节点信息。 */
+export interface ChemflowCompute {
+  node?: string;
+  host?: string;
+  cpu_count?: number | null;
+  duration_s?: number | null;
+  fallback?: boolean;
+}
+
+/** 势能面扫描（分子轨迹曲线）。 */
+export interface ChemflowScan {
+  coordinate?: {
+    anchor_index?: number;
+    moving_index?: number;
+    anchor_symbol?: string;
+    moving_symbol?: string;
+    equilibrium_distance_angstrom?: number;
+    start_angstrom?: number;
+    stop_angstrom?: number;
+    points?: number;
+  };
+  series?: ChemflowScanPoint[];
+  /** PES 扫描实际在哪个计算节点执行（如 gpu-a100-0 / cpu-local）。 */
+  compute?: ChemflowCompute | null;
+}
+
+/** GET /api/v1/chemflow/trajectories —— 运行摘要（按租户，最新在前）。 */
+export interface ChemflowTrajectorySummary {
+  run_id: string;
+  tenant_id: string;
+  skill_id: string;
+  molecule: string;
+  /** 可读化学式（如 "H₂O"）；后端从坐标串生成。 */
+  formula?: string;
+  charge?: number;
+  spin?: number;
+  basis?: string;
+  sampler?: string;
+  backend?: string | null;
+  shots?: number;
+  status: TaskStatus;
+  created: string;
+  finished?: string;
+  trajectory_path?: string;
+  step_count?: number;
+  job_id?: string | null;
+  measured_energy_hartree?: number | null;
+  hf_state_probability?: number | null;
+  delta_vs_hf_hartree?: number | null;
+  energies_hartree?: Record<string, number | null> | null;
+  compute?: {
+    node_id?: string;
+    device?: string | null;
+    backend?: string | null;
+    execution?: Record<string, unknown> | null;
+  } | null;
+  /** 势能面扫描曲线（分子轨迹）。 */
+  scan?: ChemflowScan | null;
+  error?: string | null;
+  /** 少量键内联；键多时后端用 {_truncated, n_keys} 占位 */
+  counts?: Record<string, number | string | boolean> | null;
+}
+
+/** 单条运行轨迹步骤（后端 JSONL 一行；字段随 step 变化）。 */
+export interface ChemflowTrajectoryEntry {
+  seq: number;
+  ts: string;
+  step: string;
+  status: 'ok' | 'failed' | 'info' | string;
+  [key: string]: unknown;
+}
+
+/** GET /api/v1/chemflow/trajectories/{run_id} —— 摘要 + 完整轨迹。 */
+export interface ChemflowTrajectoryDetail {
+  summary: ChemflowTrajectorySummary;
+  trajectory: ChemflowTrajectoryEntry[];
+}
+
+/** 原生 ChemFlow 流水线单条结果（GET /chemflow/molecules/{run_id}）。 */
+export interface ChemflowMoleculeResult {
+  node: string;
+  value_hartree: number | null;
+  relation?: string | null;
+  evidence?: string | null;
+  gate_verdict?: string | null;
+  backend_kind?: string | null;
+  sim_shots?: number | null;
+  wall_s?: number | null;
+}
+
+/** 原生流水线角色阶段（planner/orchestrator/designer/critic/analyst）。 */
+export interface ChemflowRoleStep {
+  role: string;
+  role_label?: string;
+  state: string;
+  state_label?: string;
+  decision_keys?: string[];
+  tool_calls?: number;
+}
+
+/** 真·量子线路：UCCSD-VQE 变分优化结果（含收敛历史）。 */
+export interface ChemflowVqe {
+  ok: boolean;
+  error?: string;
+  ansatz?: string;
+  n_qubits?: number;
+  n_determinants?: number;
+  n_params?: number;
+  hf_energy?: number;
+  vqe_energy?: number;
+  fci_energy?: number;
+  correlation_recovered?: number | null;
+  iterations?: number;
+  converged?: boolean;
+  energy_history?: number[];
+  method_note?: string;
+  circuit_note?: string;
+  /** 导出线路类型：uccsd-ansatz（被优化的拟设本体）/ state-prep（收敛态编译）/ none。 */
+  circuit_kind?: string | null;
+  /** UCCSD 拟设每个生成元的优化角度 θ（与线路里的旋转角一一对应）。 */
+  ansatz_parameters?: Array<{ name: string; theta: number }>;
+  /** UCCSD-VQE 生成的量子线路门数（供展示/评估规模）。 */
+  n_gates?: number;
+  /** 生成的 UCCSD 门电路（qubits + operations），供 CircuitCanvas 渲染。 */
+  circuit?: { qubits?: number; operations?: Array<Record<string, unknown>> } | null;
+  /** 抗噪「最小等价」线路（保真度 1.0、两比特门最少）及其说明。 */
+  circuit_min?: { qubits?: number; operations?: Array<Record<string, unknown>> } | null;
+  circuit_min_note?: string | null;
+  circuit_min_gates?: number | null;
+  /** 高压缩抗噪线路（态保真度 ≥0.99、两比特门最少）及其说明——真机默认用它。 */
+  circuit_lean?: { qubits?: number; operations?: Array<Record<string, unknown>> } | null;
+  circuit_lean_note?: string | null;
+  circuit_lean_gates?: number | null;
+  /** 所有候选线路的指标（两比特门/门数/深度/保真度/能量），按两比特门升序。 */
+  circuit_metrics?: Array<{
+    tag: string;
+    gates: number;
+    two_qubit: number;
+    depth: number;
+    fidelity: number;
+    energy_hartree?: number | null;
+    delta_energy_hartree?: number | null;
+  }>;
+  sampling?: ChemflowVqeSampling | null;
+  /**
+   * 各电路变体（ansatz/min/lean）**各自**的有限 shots 采样结果。
+   * 电路不同 → 制备态不同 → 实测能量/分布不同；指纹相同者复用（见 reused_from）。
+   */
+  sampling_variants?: Record<string, ChemflowVariantSampling> | null;
+  /** VQE 变分优化实际在哪个计算节点执行。 */
+  compute?: ChemflowCompute | null;
+}
+
+/** 单条电路变体的有限 shots 采样精简结果（按线路各自演化，非共用）。 */
+export interface ChemflowVariantSampling {
+  variant: string;
+  ok: boolean;
+  error?: string;
+  gate_count?: number | null;
+  node_id?: string | null;
+  device?: string | null;
+  shots?: number | null;
+  measured_energy_hartree?: number | null;
+  energy_stderr_hartree?: number | null;
+  hf_state_probability?: number | null;
+  delta_vs_vqe?: number | null;
+  /** 与另一条线路逐门相同而复用其结果时，指向被复用的变体 key。 */
+  reused_from?: string | null;
+}
+
+/** 导出 UCCSD 门电路在 GPU 上有限 shots 采样的结果（Pauli 分解，含非对角项）。 */
+export interface ChemflowVqeSampling {
+  ok: boolean;
+  error?: string;
+  estimator?: string | null;
+  device?: string | null;
+  backend?: string | null;
+  node_id?: string | null;
+  shots?: number | null;
+  shots_total?: number | null;
+  n_terms?: number | null;
+  n_groups?: number | null;
+  duration_ms?: number | null;
+  gate_count?: number | null;
+  counts_keys?: number | null;
+  measured_energy_hartree?: number | null;
+  energy_stderr_hartree?: number | null;
+  correlation_energy_hartree?: number | null;
+  sampled_correlation_energy_hartree?: number | null;
+  sampled_correlation_recovered?: number | null;
+  hf_state_probability?: number | null;
+  delta_vs_vqe?: number | null;
+  top_determinants?: Array<{
+    bitstring: string;
+    count: number;
+    probability: number;
+    diagonal_energy_hartree: number;
+  }>;
+}
+
+/** ≥3 个活性空间尺寸的实测成本点（n_orb → 问题规模 / 墙钟 / CPU）。 */
+export interface ChemflowCostPoint {
+  n_orb: number;
+  n_qubits?: number | null;
+  n_determinants?: number | null;
+  n_params?: number | null;
+  iterations?: number | null;
+  vqe_energy?: number | null;
+  wall_s?: number | null;
+  cpu_s?: number | null;
+  error?: string | null;
+}
+
+/** 规模–成本幂律拟合 cost ≈ a·(n_determinants)^b。 */
+export interface ChemflowCostFit {
+  exponent: number;
+  prefactor: number;
+  r2: number;
+  n_points: number;
+}
+
+/** 成本曲线（skill_driver cost_scan 结果）。 */
+export interface ChemflowCostCurve {
+  ok: boolean;
+  error?: string;
+  basis?: string;
+  active_n_elec?: number;
+  sizes?: number[];
+  points?: ChemflowCostPoint[];
+  fit?: ChemflowCostFit | null;
+  model?: string;
+  note?: string | null;
+  total_orbitals?: number | null;
+  /** 成本扫描实际在哪个计算节点实测墙钟。 */
+  compute?: ChemflowCompute | null;
+}
+
+/** GET /chemflow/molecules —— 分子运行摘要（按租户，最新在前）。 */
+export interface ChemflowMoleculeSummary {
+  run_id: string;
+  tenant_id: string;
+  molecule: string;
+  formula?: string;
+  charge?: number;
+  basis?: string;
+  active?: { n_elec?: number; n_orb?: number };
+  decision?: string | null;
+  reason?: string | null;
+  candidate?: string | null;
+  spent?: Record<string, number> | null;
+  limits?: Record<string, number> | null;
+  created?: string;
+  duration_s?: number;
+  results?: ChemflowMoleculeResult[];
+  vqe?: ChemflowVqe | null;
+  /** 列表响应也内联 PES 扫描与成本曲线（仅详情才含 vqe.circuit）。 */
+  scan?: ChemflowScan | null;
+  cost_curve?: ChemflowCostCurve | null;
+}
+
+/** GET /chemflow/molecules/{run_id} —— 摘要 + 结果 + 角色阶段 + 报告。 */
+export interface ChemflowMoleculeDetail extends ChemflowMoleculeSummary {
+  results: ChemflowMoleculeResult[];
+  roles: ChemflowRoleStep[];
+  report: string;
+  active_provenance?: string;
+  cost_curve?: ChemflowCostCurve | null;
+  scan?: ChemflowScan | null;
+}
+
+/** —— ChemFlow 真机（logicalcloud QPU）运行模块 —— */
+
+/** 云端 QPU 后端（`GET /chemflow/qpu/backends`，cloud-observed）。 */
+export interface ChemflowQpuBackend {
+  name: string;
+  status: string;
+  type?: string | null;
+  qubits?: number | null;
+  chip_architecture?: string | null;
+  /** status ∈ {active, online, idle} 时为 true（与后端同一判据）。 */
+  online: boolean;
+}
+
+export interface ChemflowQpuBackendList {
+  ok: boolean;
+  backends: ChemflowQpuBackend[];
+  online: number;
+  error?: string | null;
+}
+
+/** 单个测量组（每组一次真机 job）。 */
+export interface ChemflowQpuCompile {
+  physical_qubits: number[];
+  swaps: number;
+  two_qubit_gates: number;
+  transpiled_depth: number;
+  estimated_fidelity: number;
+}
+
+export interface ChemflowQpuJobGroup {
+  group: number;
+  job_id?: string | null;
+  /** 路由编译报告（lqmap）；直构回退时为 null。 */
+  compile?: ChemflowQpuCompile | null;
+  paulis?: string[];
+  n_terms: number;
+  abs_coeff_sum: number;
+  shots: number;
+  energy_hartree: number;
+  energy_stderr_hartree: number;
+  duration_s: number;
+}
+
+/** 实测计数里的一个计算基态。 */
+export interface ChemflowQpuDeterminant {
+  bitstring: string;
+  count: number;
+  probability: number;
+  occupation: number[];
+}
+
+/** 真机测量分组计划（`GET /chemflow/qpu/plan/{run_id}`）。 */
+export interface ChemflowQpuPlanGroup {
+  sig: number;
+  paulis: string[];
+  abs_coeff_sum: number;
+  n_terms: number;
+}
+
+export interface ChemflowQpuPlan {
+  run_id: string;
+  n_qubits: number;
+  n_terms: number;
+  n_groups: number;
+  groups: ChemflowQpuPlanGroup[];
+  note?: string | null;
+}
+
+/** 一次真机运行记录（`POST/GET /chemflow/qpu/jobs`）。 */
+export interface ChemflowQpuJob {
+  job_id: string;
+  run_id?: string;
+  molecule?: string;
+  formula?: string | null;
+  backend: string;
+  shots: number;
+  n_qubits: number;
+  n_gates: number;
+  groups_requested: number;
+  groups_total: number;
+  /** 已提交测量组的 Σ|c_P| 覆盖率（1 = 完整哈密顿量）。 */
+  coefficient_coverage: number;
+  energy_hartree: number | null;
+  energy_stderr_hartree: number | null;
+  vqe_energy_hartree?: number | null;
+  fci_energy_hartree?: number | null;
+  hf_energy_hartree?: number | null;
+  hf_probability?: number | null;
+  /** 反向比特序下的 HF 占比（审计用：两者差异大 = 结果已被噪声主导）。 */
+  hf_probability_alt?: number | null;
+  bit_order?: string;
+  bit_order_basis?: string;
+  top_determinants?: ChemflowQpuDeterminant[];
+  jobs?: ChemflowQpuJobGroup[];
+  counts?: Record<string, number> | null;
+  duration_s: number;
+  created: string;
+  source?: string;
+  note?: string | null;
+  /** 上真机的线路来源：lean=高压缩抗噪（默认）/ min=最小等价 / ansatz=拟设本体。 */
+  circuit_source?: string | null;
+  circuit_source_note?: string | null;
+  /** 该线路的两比特门数（噪声主因）与拟设本体的门数（对比用）。 */
+  n_two_qubit_gates?: number | null;
+  gates_ansatz?: number | null;
+  /** 线路内容指纹：同一指纹=同一条电路，可复用同一条运行记录。 */
+  circuit_fingerprint?: string | null;
+  /** true = 本次提交复用了历史运行记录（未重复打真机）。 */
+  reused?: boolean;
+  reused_from?: string | null;
+}
+
+/** v1.13 积分（点数）定价表（GET /me/credits · pricing 字段）。 */
+export interface CreditsPricing {
+  currency: string;
+  initial_balance: number;
+  /** 全局积分使用倍率（1 = 原价；0 = 暂停扣费）。 */
+  multiplier: number;
+  /** 配置中的基价（未乘倍率），供管理员核对。 */
+  base_points_per_1k_tokens: number;
+  base_points_per_cpu_second: number;
+  base_points_per_gpu_second: number;
+  base_points_per_qpu_shot: number;
+  base_min_qpu_charge: number;
+  /** 已乘全局倍率的实际生效单价（账单按此计算）。 */
+  points_per_1k_tokens: number;
+  points_per_cpu_second: number;
+  points_per_gpu_second: number;
+  points_per_qpu_shot: number;
+  min_qpu_charge: number;
+  chars_per_token: number;
+  token_source: string;
+}
+
+/** 一条积分账目（charge=消费 / topup=充值）。 */
+export interface CreditEntry {
+  id: string;
+  ts: string;
+  kind: 'chat' | 'compute' | 'task' | 'qpu' | 'topup' | string;
+  amount: number;
+  balance_after: number;
+  detail?: Record<string, unknown>;
+}
+
+/** GET /api/v1/me/credits —— 当前租户积分余额 + 定价 + 账本。 */
+export interface MyCredits {
+  tenant_id: string;
+  balance: number;
+  enabled: boolean;
+  pricing: CreditsPricing;
+  ledger: CreditEntry[];
+}
+
+/** GET /api/v1/admin/credits —— 全部租户余额总览（admin）。 */
+export interface AdminCredits {
+  pricing: CreditsPricing;
+  tenants: Array<{
+    tenant_id: string;
+    name: string;
+    role: TenantRole;
+    enabled: boolean;
+    balance: number;
+  }>;
 }

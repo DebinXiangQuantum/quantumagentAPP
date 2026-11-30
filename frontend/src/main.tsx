@@ -17,6 +17,8 @@ import './styles/chat.css';
 import './styles/viz.css';
 import './styles/inspector.css';
 import './styles/settings.css';
+import './styles/auth.css';
+import './styles/chemflow.css';
 import { App } from './App';
 
 injectTokenStyles(document);

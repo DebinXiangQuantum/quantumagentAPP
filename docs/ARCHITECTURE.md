@@ -45,16 +45,23 @@ wire format + Mock）、SSE 实时事件。
 - 路径解析顺序：环境变量 `QAP_CONFIG` → `./config.toml`。
 - 解析：Python 标准库 `tomllib`；校验用 Pydantic 模型，**任何缺键/类型不符/
   未知 provider/未知 kind/负数容量 → 启动即失败**（fail-fast，测试覆盖）。
-- 密钥：配置中只存 `api_key_env`（环境变量名）；运行时缺失该环境变量时，
-  对应模型仅在**被实际调用**时报错，不影响其他模型与 Mock。
-- 演示租户 `demo-key` 可被 `QAP_DEMO_API_KEY` 覆盖（避免示例值被误当作真实密钥）。
+- 模型密钥：配置中存 `api_key_env`（环境变量名）；管理页也支持“仅写入”的
+  `api_key_inline`，只落 gitignored 的 `config.local.toml`，响应永不回显。
+- GPU 连接沿用初始部署的节点反向隧道/密钥链路；后端只向 worker 的 HTTP
+  `exec_url` 分发任务，不向网页用户索取账号密码。worker 的可选访问密钥由
+  部署侧配置，认证失败以任务错误呈现，不触发前端凭据弹窗。
+- 浏览器登录令牌存 `sessionStorage`，刷新保持、关闭标签页自动失效；读取时
+  清理旧版 `localStorage` 令牌，避免跨浏览器会话继续保持登录。
+- 租户 Key 只以 `api_key_env` 登记变量名；`demo` / `admin` 分别读取
+  `QAP_DEMO_API_KEY` / `QAP_ADMIN_API_KEY`。真实值仅存在于 gitignored 的
+  `secrets/tenants.env`，缺失时启动 fail-fast，仓库内不保存任何可用 Key。
 
 键名契约（节选，完整见 config.toml 注释）：
 `server.{host,port,cors_origins}` · `models.<ref>.{provider,model,base_url,api_key_env,timeout_seconds}`
 · `agents.default_model_ref` · `agents.builtin.<id>.{enabled,model_ref}` ·
 `hardware.{simulated,tick_seconds}` · `hardware.nodes[].{id,kind,name,model,capacity}` ·
 `scheduler.{max_parallel_steps,step_timeout_seconds,retry_failed_steps}` ·
-`tenancy.{default_tenant, tenants[].{id,name,api_key,max_concurrent_tasks,max_messages_per_day}}`
+`tenancy.{default_tenant, tenants[].{id,name,api_key_env,max_concurrent_tasks,max_messages_per_day}}`
 
 **v1.6 去 mock 化（产品级要求）**：产品中**不存在任何 mock/假模型渠道**——
 `[models.*]` 的 provider 仅 `openai | anthropic`；mock provider 从 src 移除
@@ -202,7 +209,8 @@ v1.2 不变量（测试必须覆盖）：所有 fidelity ∈ (0,1]；`t1_us/t2_u
 2. counts Artifact：`sum(counts.values()) == shots`；比特串长度 == `qubits`；
    值非负、shots > 0。
 3. `utilization ∈ [0,1]`；单节点活动租约数 ≤ `capacity`。
-4. 所有 id 前缀固定（`c-` `m-` `t-` `s-` `a-`）且全局唯一。
+4. 所有 id 前缀固定（`c-` `m-` `t-` `s-` `a-`）；其中任务 `t-` 仅在
+   租户内唯一并独立编号，会话/消息/步骤/artifact 全局唯一。
 5. v1.3：`duration_ms ≥ 0`；`peak_memory_mb > 0` 或 null；`finished` 步的
    `duration_ms ≈ finished_at - started_at`（容差 ±50ms）；dispatch 步执行
    期间子 Agent 提交的任务 `subtask_id` 恰好挂接该步（一次一层，不误挂）。
@@ -259,19 +267,20 @@ v1.2 不变量（测试必须覆盖）：所有 fidelity ∈ (0,1]；`t1_us/t2_u
 // GET 返回（绝不回传密钥明文，只报"是否已设置"）
 { "ref": "glm-5.3-flash", "provider": "openai", "model": "glm-5.3-flash",
   "base_url": "https://open.bigmodel.cn/api/paas/v4",
-  "api_key_env": "GLM_API_KEY",      // 与 api_key_inline 二选一（见 PUT）
-  "has_api_key": true,                // env 已解析到非空值，或本地文件内联了密钥
+  "api_key_env": "GLM_API_KEY",      // 环境变量名；可缺省
+  "has_api_key": true,                // env 已解析到非空值
   "default_thinking": "high", "timeout_seconds": 120 }
 // PUT 请求体（ModelChannelInput）：上字段除 has_api_key 外均可写；
-// 额外接受 "api_key_inline": "<明文>" —— 只写入 config.local.toml，响应与
-// GET 中同样只体现为 has_api_key: true。provider ∈ openai|anthropic|mock，
+// api_key_inline 仅写入本地覆盖层且永不回显。provider ∈ openai|anthropic，
 // default_thinking ∈ off|low|high|max，非法值 422。
 ```
 | GET | `/api/v1/conversations/{cid}/stream` | query: `?after=<eventId>` | SSE 流（§7） |
 | GET | `/api/v1/tasks` | query: `?conversation_id=` | `Task[]` |
 | GET | `/api/v1/tasks/{tid}` | — | `Task` |
+| POST | `/api/v1/tasks/{tid}/gpu-credential` | `{step_id,username,credential}` | 为等待中的 GPU 步提供登录期凭据 |
+| POST | `/api/v1/tasks/{tid}/cancel` | — | 停止运行中/等待中的 DAG 任务并终止节点进程 |
 | GET | `/api/v1/hardware` | — | `{"nodes": HardwareNode[]}` |
-| GET | `/api/v1/events` | — | 全局 SSE（task/hardware 事件） |
+| GET | `/api/v1/events` | — | 全局 SSE（task/hardware/gpu.credential_required 事件） |
 
 `POST …/messages` 语义：立即落库用户消息并返回 202，Agent 运行异步执行，
 产物经该会话 SSE 流推送。返回的 `message_id` 是后端**预创建的 assistant
@@ -295,7 +304,8 @@ v1.2 不变量（测试必须覆盖）：所有 fidelity ∈ (0,1]；`t1_us/t2_u
     {"id":"op-4","gate":"MEASURE","targets":[0,1]} ] }
 // 约束：qubits ∈ [1,32]；targets/controls ⊂ [0,qubits)；gate 非空；
 //       单量子门 targets 长度 1；MEASURE 无 controls；
-//       v1.5：RX/RY/RZ 需 params=[θ]（1 个有限角度）；RZZ 为双比特 ZZ
+//       v1.5：RX/RY/RZ/P 需 params=[θ]（1 个有限角度）；U 需
+//       params=[theta, phi, lambda]（3 个有限角度）；RZZ 为双比特 ZZ
 //       旋转（targets 恰 2、无 controls、params=[θ]）；**每个比特的
 //       MEASURE 之后不得再出现作用该比特的操作**（真实反馈：测量后接
 //       CNOT 属非法线路，生成侧即拒绝，模型收结构化工具错误自纠）。
@@ -321,7 +331,7 @@ v1.2 不变量（测试必须覆盖）：所有 fidelity ∈ (0,1]；`t1_us/t2_u
 |---|---|
 | `message.delta` | `{conversation_id, message_id, delta, seq}` |
 | `message.reasoning` | `{conversation_id, message_id, delta, seq}`（v1.1：思考过程增量，先于正文 delta 到达） |
-| `message.completed` | `{conversation_id, message_id, artifacts, reasoning}`（reasoning 为思考全文，可为空串） |
+| `message.completed` | `{conversation_id, message_id, content, artifacts, reasoning}`（content/reasoning 为全文，可为空串；content 兼作断线增量丢失时的兜底） |
 | `task.updated` | `{task_id, status, steps}`（每次状态迁移全量推送该 Task） |
 | `hardware.updated` | `{nodes}`（利用率/分配变化时推送全量节点） |
 | `error` | `{code, message}`（如 provider 超时、步骤失败摘要） |
@@ -330,8 +340,9 @@ v1.2 不变量（测试必须覆盖）：所有 fidelity ∈ (0,1]；`t1_us/t2_u
 
 ## 8. Agent 插件接口
 
-平台内置三个**演示插件**（`algorithm-designer` / `calibration` / `echo`），
-接口即接入范式；后续 pulseagent 等以同构方式接入：
+平台内置专家包括 `algorithm-designer` / `calibration` / `echo`，以及入口
+`orchestrator`；`chemflow` 是 App 自带、按外部插件协议加载的 installed
+插件。接口即接入范式，后续 pulseagent 等以同构方式接入：
 
 ```python
 class AgentPlugin(Protocol):
@@ -351,11 +362,39 @@ class AgentPlugin(Protocol):
   VQE 演示剧本；任何问题（含 MIP/优化/化学）都由所选**真实渠道**完成推理。
   **mock 渠道诚实化**：未命中演示剧本的请求返回明确前缀"[mock 渠道]"的
   说明性回复，绝不输出看似真实推理的模板内容。
+- **ChemFlow 量子化学子 Agent（v1.12）**：`chemflow` 从 App 的
+  `bundled_plugins/chemflow/plugin.json` 加载，管理 API 中
+  `builtin=false`、`installed=true`，源目录不可卸载但可禁用。插件把 ChemFlow
+  `plugin/agents|skills|rules` 中的 Planner、Modeler、Designer、Critic、
+  Analyst 五角色闭环，以及签名任务不可变、预算维度、证据/经典对照/数据来源
+  规则迁移为系统提示。编排助手自动把它列入 `dispatch_agent` 专家清单。
+  **执行桥**：本平台不随仓库自动挂载 ChemFlow MCP 服务，而是通过
+  `bundled_plugins/chemflow/.venv` 中的 `chemflow` CLI 子进程执行人工已签名
+  任务；发现顺序仅含显式命令、环境变量和该 App 内路径，不回退 PATH 或相邻
+  Qchemflow 源码树。
+  `chemflow_catalog`/`chemflow_draft` 只读目录并生成未签名草稿；
+  `chemflow_run` 校验任务与公钥，读回真实 `summary.json`/`report.md`。
+  三个工具只注入 `chemflow` 子 Agent。平台不保存私钥或代签任务；缺少执行
+  桥、签名任务、公钥或运行依赖时必须明确说明，禁止虚构模拟结果。
+  **技能执行与运行轨迹（v1.13）**：插件 `runtime/plugin/skills/*/SKILL.md`
+  现在可被真正执行。`chemflow_skill_list` 解析技能目录；`chemflow_skill_run`
+  用指定技能跑一次分子模拟：PySCF 经典基准（HF/MP2/CCSD/CCSD(T)/FCI）→ 生成
+  HF 参考态线路 → 采样。采样后端 `sampler` 三选一：`gpu`（缺省，把态矢量
+  采样脚本经 `qap.compute.worker_client` 分发到在线 GPU 计算节点的
+  `node_worker` 真实执行，`compute.device` 标注 gpu/cpu）、`lqcloud`
+  （逻辑比特云真机，返回真实 `job_id` 与 counts）、`aer`（本机离线仿真）。
+  每次运行逐步写 JSONL 轨迹到 `data/chemflow/trajectories/<run>.jsonl` 并写
+  `<run>.json` 索引；`GET /api/v1/chemflow/skills|trajectories[ /{run_id}]`
+  按租户隔离返回。化学计算在 App 自带 py3.11 运行时子进程内完成，后端环境
+  不需 PySCF；真机凭据仅来自 secrets，源码不落任何密钥。
 - **v1.1 内置编排 Agent（`orchestrator`）**：会话不再要求用户选择具体 Agent
   （`agent_id` 缺省即 orchestrator）。其系统提示描述平台能力与可用专家清单，
   由模型按任务自主决定调用哪个专家；独占平台工具 `dispatch_agent`。
 - **v1.1 插件安装机制（对齐 pi agent 的扩展加载范式；pi 为 TS 扩展目录自动
   发现，本平台为 Python 等价物）**：
+  - App 自带插件目录 = `agents.bundled_plugins_dir`（缺省
+    `./bundled_plugins/`，随仓库分发）；该目录中的插件仍按 plugin.json 加载，
+    显示为 installed，但不能通过管理 API 删除源文件。
   - 安装目标目录 = `agents.plugins_dir`（缺省 `./plugins/`，**gitignored**，
     运行时安装内容不入库）；安装 = 复制来源目录（本地路径）到目标目录。
   - `plugin.json`（agent-plugins.org 1.0.0 基础字段 name/version/description）
@@ -368,7 +407,8 @@ class AgentPlugin(Protocol):
     `PUT /api/v1/admin/plugins/{id} {"enabled": bool}`（状态持久化到
     config.local.toml `[agents.plugin_state]`）；`DELETE …/{id}` 卸载
     （builtin → 409）。
-  - 启动时自动扫描 plugins_dir 并按持久化状态恢复 enabled/disabled。
+  - 启动时依次扫描 bundled_plugins_dir 与 plugins_dir，并按持久化状态恢复
+    enabled/disabled；重复 id 记为 broken，不影响平台启动。
 - **平台级工具**（所有 Agent 可用，Runtime 注入）：
   `emit_artifact(artifact)` 附加可视化产物到当前消息；`submit_task(name, steps)`
   提交 DAG；`query_hardware()` 返回节点与分配；
@@ -406,7 +446,8 @@ openai 列为 GLM 实测形状——2026-10-13 冒烟修正：强度走独立
 **v1.4 quantum 步真实执行（logicalcloud 模式）**：步骤规格（submit_task
 steps[]）扩展可选键 `circuit`（§6 载荷）/`shots`（默认 1024）/`node_id`
 （缺省自动选 status=active 的 QPU）。Runner：circuit JSON → lqcloud
-QuantumCircuit（支持门 H/X/Y/Z/RX/RY/RZ/CX/CZ；**测量前自动插入 barrier**
+QuantumCircuit（支持门 H/X/Y/Z/S/SDG/T/TDG/I/RX/RY/RZ/P/U/CX/CY/CZ/SWAP/RZZ；
+**测量前自动插入 barrier**
 ——平台实测硬约束）→ `backend.run(shots, readout_correction=True)` →
 轮询（queue_position → task.updated 实时更新）→ 真实 counts →
 **自动 emit counts artifact**（真实测量结果，标注 cloud-observed）+

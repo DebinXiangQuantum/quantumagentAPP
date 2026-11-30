@@ -2,10 +2,10 @@
  * SubagentWorkspace.tsx —— 消息内嵌「专家工作区」卡片（v1.10 重写）。
  *
  * 设计（用户核心反馈：subagent 必须有清晰展示 + 点开看完整对话）：
- *  - 卡片比 v1.4 更醒目（图标 + 专家名 + 状态徽标 + 输出/工具计数）；
- *  - 流式期间展开显示实时正文 + 工具调用行 + 光标（渐进反馈）；
- *  - 完成后折叠为摘要行；**点击整卡**打开 SubagentThreadDrawer
- *    （Codex 风格完整子线程视图：思考全文/输出/工具参数/时间线）。
+ *  - 有 onOpenThread 时采用 Codex 风格的主/子线程分层：主消息内只保留
+ *    一条紧凑「↳ 子代理 · 名称」调用行，点击打开独立 ThreadDrawer；子 Agent
+ *    的思考、正文与工具轨迹不再混入主线程正文；
+ *  - 无 onOpenThread 时（独立复用/旧测试路径）保留内联展开行为。
  * Props 契约：
  *  - activity: SubagentActivity（store 聚合形状；畸形降级不崩溃）
  *  - agentName?: string（显示名）
@@ -49,6 +49,50 @@ export function SubagentWorkspace(props: {
 
   const textChars = Array.from(text).length;
   const reasoningChars = Array.from(reasoning).length;
+
+  if (hasThread) {
+    return (
+      <div
+        className={`subagent-ws subagent-ws--child${running ? ' subagent-ws--running' : ''}`}
+        data-testid={`subagent-workspace-${agentId}`}
+        data-running={String(running)}
+        data-phase={activity?.phase ?? ''}
+        data-thread-mode="true"
+      >
+        <button
+          type="button"
+          className="subagent-ws__header subagent-ws__header--child"
+          data-testid={`subagent-toggle-${agentId}`}
+          aria-label={t('subagent.openThreadAria', { agent: displayName })}
+          aria-haspopup="dialog"
+          onClick={() => props.onOpenThread?.()}
+        >
+          <span className="subagent-ws__branch" aria-hidden="true">↳</span>
+          <span className="subagent-ws__label">{t('subagent.childLabel')}</span>
+          <span className="subagent-ws__title truncate">{displayName}</span>
+          {running ? (
+            <span className="subagent-ws__badge" data-testid="subagent-running-badge">
+              {t('subagent.running')}
+            </span>
+          ) : (
+            <span className="subagent-ws__badge subagent-ws__badge--done" data-testid="subagent-done-badge">
+              {t('subagent.completed')}
+            </span>
+          )}
+          <span className="subagent-ws__summary truncate" data-testid={`subagent-summary-${agentId}`}>
+            {text || (running ? t('subagent.working') : '')}
+          </span>
+          <span className="subagent-ws__stats mono" data-testid={`subagent-stats-${agentId}`}>
+            {textChars > 0 ? `${textChars}${t('subagent.chars')}` : ''}
+            {toolCalls.length > 0 ? ` · ${toolCalls.length}${t('subagent.tools')}` : ''}
+          </span>
+          <span className="subagent-ws__open" aria-hidden="true">
+            {t('subagent.openThread')} ↗
+          </span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div

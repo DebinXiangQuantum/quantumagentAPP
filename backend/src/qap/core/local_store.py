@@ -17,11 +17,16 @@
 from __future__ import annotations
 
 import json
+import math
 import tomllib
 from pathlib import Path
 from typing import Any
 
-from qap.core.config import ConfigError, LOCAL_CONFIG_FILENAME
+from qap.core.config import (
+    LOCAL_CONFIG_FILENAME,
+    MAX_BILLING_MULTIPLIER,
+    ConfigError,
+)
 
 
 def _format_value(value: Any) -> str:
@@ -133,6 +138,26 @@ class LocalConfigStore:
             data.pop("models", None)  # 空 [models] 表不保留
         self.save(data)
         return True
+
+    # ---------- 积分倍率（admin 运行时设置） ----------
+
+    def set_billing_multiplier(self, multiplier: float) -> None:
+        """写 ``[billing] multiplier``，保留同节其它键与整个文件其它小节。
+
+        :raises ValueError: 非有限/负数/超过安全上限（调用方应已校验）。
+        """
+        value = float(multiplier)
+        if (
+            not math.isfinite(value)
+            or value < 0
+            or value > MAX_BILLING_MULTIPLIER
+        ):
+            raise ValueError(
+                f"multiplier must be finite and in [0, {MAX_BILLING_MULTIPLIER:g}]"
+            )
+        data = self.load()
+        data.setdefault("billing", {})["multiplier"] = value
+        self.save(data)
 
     # ---------- 插件启停（§8 plugin_state） ----------
 

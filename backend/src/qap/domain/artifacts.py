@@ -41,6 +41,10 @@ ROTATION_GATES = frozenset({"RX", "RY", "RZ"})
 #: 测量伪门（targets ≥ 1、无 controls）
 MEASURE_GATE = "MEASURE"
 
+#: 可据 "双 targets、无 controls" 旧写法推断 control/target 的受控门。
+#: 模型经常把 CNOT 写成 targets=[control,target]，这是可确定的常见形态。
+_CONTROL_INFER_GATES = CONTROLLED_GATES
+
 
 def _fail(artifact_type: str, reason: str) -> None:
     """以统一错误码抛出校验失败（API 层映射 422 / SSE error 事件）。"""
@@ -76,8 +80,81 @@ def _resolve_rotation_angle(op: dict[str, Any]) -> float | None:
     return _finite_or_none(op.get("theta"))
 
 
+def normalize_circuit_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """把模型常见旧写法归一化为 §6 可执行线路（返回新 dict，不改原对象）。
+
+    兼容项：
+    - 缺省/空 ``operation.id`` → 生成稳定的 ``op-<index>``（显式重复 id
+      仍保留给校验层拒绝，避免悄悄改变用户提供的标识语义）；
+    - 门名统一大写（``h``/``cnot``/``measure``）；
+    - ``theta`` → ``params=[theta]``（前端角度标签与执行层共用）；
+    - 受控门写成双 targets 且无 controls 时推断首项为 control。
+
+    本函数只做形状归一，不替代 :func:`validate_artifact_payload` 的完整校验。
+    """
+    if not isinstance(payload, dict):
+        _fail("circuit", "payload must be a JSON object")
+    normalized = dict(payload)
+    operations = payload.get("operations")
+    if not isinstance(operations, list):
+        return normalized
+
+    # 先生成结果并收集显式 id。生成 id 不得与任何用户显式 id 相撞。
+    explicit_ids = {
+        op.get("id")
+        for op in operations
+        if isinstance(op, dict) and isinstance(op.get("id"), str) and op.get("id")
+    }
+    used_ids: set[str] = set()
+    normalized_ops: list[Any] = []
+    for index, raw_op in enumerate(operations):
+        if not isinstance(raw_op, dict):
+            normalized_ops.append(raw_op)
+            continue
+        op = dict(raw_op)
+        gate = op.get("gate")
+        if isinstance(gate, str):
+            op["gate"] = gate.strip().upper()
+            gate = op["gate"]
+
+        targets = op.get("targets")
+        controls = op.get("controls")
+        if (
+            gate in _CONTROL_INFER_GATES
+            and isinstance(targets, list)
+            and len(targets) == 2
+            and (not isinstance(controls, list) or len(controls) == 0)
+        ):
+            op["controls"] = [targets[0]]
+            op["targets"] = [targets[1]]
+
+        params = op.get("params")
+        if (not isinstance(params, list) or not params) and _finite_or_none(
+            op.get("theta")
+        ) is not None:
+            op["params"] = [op["theta"]]
+
+        op_id = op.get("id")
+        if not isinstance(op_id, str) or not op_id.strip():
+            candidate = f"op-{index}"
+            suffix = 0
+            while candidate in explicit_ids or candidate in used_ids:
+                suffix += 1
+                candidate = f"op-{index}-{suffix}"
+            op["id"] = candidate
+            op_id = candidate
+        used_ids.add(op_id)
+        normalized_ops.append(op)
+    normalized["operations"] = normalized_ops
+    return normalized
+
+
 def _validate_circuit(payload: dict[str, Any]) -> None:
     """circuit 载荷校验（见模块 docstring 的门级约束）。"""
+    # 先归一化后校验：缺 id/小写门名/theta/旧 CNOT 写法不再被误判为非法。
+    normalized = normalize_circuit_payload(payload)
+    payload.clear()
+    payload.update(normalized)
     qubits = payload.get("qubits")
     if isinstance(qubits, bool) or not isinstance(qubits, int):
         _fail("circuit", "qubits must be an int")
@@ -142,6 +219,14 @@ def _validate_circuit(payload: dict[str, Any]) -> None:
                 _fail("circuit", f"single-qubit gate {gate} takes exactly 1 target, no controls")
             if gate in ROTATION_GATES and _resolve_rotation_angle(op) is None:
                 _fail("circuit", f"{gate} requires a finite angle (params[0] or theta)")
+            if gate == "P" and _resolve_rotation_angle(op) is None:
+                _fail("circuit", "P requires a finite angle (params[0] or theta)")
+            if gate == "U":
+                params = op.get("params")
+                if not isinstance(params, list) or len(params) != 3 or not all(
+                    _finite_or_none(value) is not None for value in params
+                ):
+                    _fail("circuit", "U requires params=[theta, phi, lambda]")
         elif gate in CONTROLLED_GATES:
             if len(controls) != 1 or len(targets) != 1:
                 _fail("circuit", f"controlled gate {gate} takes 1 control and 1 target")

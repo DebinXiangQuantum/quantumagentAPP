@@ -117,6 +117,27 @@ class TenantService:
             raise NotFoundError("tenant", tenant_id)
         return TenantContext(tenant=runtime.config)
 
+    def ensure_tenant(self, tenant: TenantConfig) -> None:
+        """注册运行时租户（注册用户首次登录时创建；幂等）。
+
+        动态用户租户没有用户可见的 API Key；鉴权由 AuthService 的会话令牌
+        完成，本方法只建立配额与隔离所需的 TenantConfig。
+        """
+        existing = self._by_id.get(tenant.id)
+        if existing is not None:
+            return
+        if tenant.api_key in self._by_key:
+            raise ValueError(f"duplicate api_key for tenant {tenant.id!r}")
+        self._by_id[tenant.id] = _TenantRuntime(config=tenant, enabled=tenant.enabled)
+        self._by_key[tenant.api_key] = tenant.id
+
+    def authenticated_context(self, tenant_id: str) -> TenantContext:
+        """已通过用户会话认证后取租户上下文（禁用租户 → 403 语义）。"""
+        runtime = self._runtime(tenant_id)
+        if not runtime.enabled:
+            raise AuthError(f"tenant {tenant_id!r} is disabled", disabled=True)
+        return TenantContext(tenant=runtime.config)
+
     def set_enabled(self, tenant_id: str, enabled: bool) -> None:
         """运行时启停租户（403 语义的测试与管理入口）。"""
         runtime = self._by_id.get(tenant_id)
@@ -167,6 +188,10 @@ class TenantService:
         runtime.active_task_ids.discard(task_id)
 
     # ---------- 查询 ----------
+
+    def all_tenant_ids(self) -> list[str]:
+        """全部已注册租户 id（admin 计费总览用，按注册顺序）。"""
+        return list(self._by_id.keys())
 
     def usage_snapshot(self, tenant_id: str) -> dict:
         """GET /api/v1/tenants/me 的用量/配额视图。"""

@@ -19,9 +19,11 @@ async def global_events(
     tenant: TenantContext = Depends(require_tenant),
     state: AppState = Depends(get_state),
 ) -> StreamingResponse:
-    """全局事件流：仅 task.updated / hardware.updated（过滤在 EventBus）。"""
-    subscription = state.events.subscribe(None)  # 先订阅…
-    replayed = state.events.replay(after, conversation_id=None)  # …再回放（重叠由 seq 去重）
+    """全局事件流：task/hardware 更新与 GPU 凭据请求（过滤在 EventBus）。"""
+    subscription = state.events.subscribe(None, tenant_id=tenant.tenant_id)  # 先订阅…
+    replayed = state.events.replay(
+        after, conversation_id=None, tenant_id=tenant.tenant_id
+    )  # …再回放（重叠由 seq 去重）
     return StreamingResponse(
         event_stream(state.events, subscription, replayed),
         media_type="text/event-stream",

@@ -205,7 +205,7 @@ export function MessageInput(props: {
           ) : null}
           {modelChannels.map((channel) => (
             <option key={channel.ref} value={channel.ref}>
-              {channel.ref} · {channel.model}
+              {channel.label ?? channel.ref} · {channel.model}
             </option>
           ))}
         </select>

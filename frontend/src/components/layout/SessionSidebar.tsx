@@ -13,6 +13,7 @@ import { useAppStore } from '../../store/appStore';
 import { formatRelativeTime } from '../../utils/format';
 import { ConversationListSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
+import { useState } from 'react';
 
 /** 齿轮图标（16px，stroke 跟随文字色）。 */
 /** IBM Carbon "settings" 齿轮图标（16px，外齿圈 + 中孔，经典齿轮形状）。 */
@@ -32,19 +33,38 @@ export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const openSettings = useUiStore((s) => s.openSettings);
+  const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const conversations = useAppStore((s) => s.conversations);
   const agents = useAppStore((s) => s.agents);
   const activeCid = useAppStore((s) => s.activeConversationId);
   const selectConversation = useAppStore((s) => s.selectConversation);
   const createConversation = useAppStore((s) => s.createConversation);
+  const deleteConversation = useAppStore((s) => s.deleteConversation);
   const booted = useAppStore((s) => s.booted);
   const bootError = useAppStore((s) => s.bootError);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const agentName = (agentId: string): string =>
     agents.find((a) => a.id === agentId)?.name ?? agentId;
 
   const handleCreate = (): void => {
     void createConversation();
+    closeTrajectories();
+  };
+
+  /** 删除会话（含聊天上下文、任务与附件）；主动确认，防误删历史。 */
+  const handleDelete = async (cid: string, title: string): Promise<void> => {
+    if (!window.confirm(t('sidebar.deleteConfirm', { title }))) return;
+    setDeletingId(cid);
+    setDeleteError(null);
+    try {
+      await deleteConversation(cid);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -81,9 +101,15 @@ export function SessionSidebar(): JSX.Element {
             </button>
           </div>
         ) : (
-          <ul className="conversation-list">
-            {conversations.map((conv) => (
-              <li key={conv.id}>
+          <>
+            {deleteError ? (
+              <p className="session-sidebar__error" role="alert">
+                {t('sidebar.deleteError', { message: deleteError })}
+              </p>
+            ) : null}
+            <ul className="conversation-list">
+              {conversations.map((conv) => (
+              <li key={conv.id} className="conversation-row">
                 <button
                   type="button"
                   className={[
@@ -93,7 +119,7 @@ export function SessionSidebar(): JSX.Element {
                     .filter(Boolean)
                     .join(' ')}
                   data-conversation-id={conv.id}
-                  onClick={() => void selectConversation(conv.id)}
+                  onClick={() => { void selectConversation(conv.id); closeTrajectories(); }}
                   aria-current={conv.id === activeCid ? 'true' : undefined}
                 >
                   <span className="conversation-item__title truncate">
@@ -103,9 +129,21 @@ export function SessionSidebar(): JSX.Element {
                     {agentName(conv.agent_id)} · {formatRelativeTime(conv.created_at)}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  className="conversation-delete"
+                  data-testid={`delete-conversation-${conv.id}`}
+                  aria-label={t('sidebar.deleteAria', { title: conv.title })}
+                  title={t('sidebar.delete')}
+                  disabled={deletingId !== null}
+                  onClick={() => void handleDelete(conv.id, conv.title)}
+                >
+                  {deletingId === conv.id ? '…' : '×'}
+                </button>
               </li>
-            ))}
-          </ul>
+              ))}
+            </ul>
+          </>
         )}
       </div>
       <div className="session-sidebar__footer">

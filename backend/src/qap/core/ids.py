@@ -1,6 +1,7 @@
 """领域 id 生成器。
 
-契约 §4 不变量 4：所有领域 id 前缀固定且全局唯一——
+契约 §4 不变量 4：所有领域 id 前缀固定；会话/消息/步骤/artifact 全局
+唯一，任务 id 在租户内唯一（不同用户均可从 `t-1` 起编）——
 `c-` 会话、`m-` 消息、`t-` 任务、`s-` 步骤、`a-` artifact。
 进程内用全局计数器 + 已用集合保证唯一；SSE 事件 id（`evt-<seq>`）由
 EventBus 自持计数器产生（见 events/bus.py），因为其单调性同时被
@@ -10,8 +11,8 @@ EventBus 自持计数器产生（见 events/bus.py），因为其单调性同时
 
 from __future__ import annotations
 
-import itertools
 import threading
+from typing import Iterable
 
 #: 允许的前缀（含运行/附件前缀）。传入其它前缀视为编程错误，立即抛错。
 VALID_PREFIXES = frozenset({"c", "m", "t", "s", "a", "run", "att"})
@@ -34,7 +35,7 @@ class IdGenerator:
     """
 
     def __init__(self) -> None:
-        self._counters: dict[str, itertools.count] = {}
+        self._counters: dict[str, int] = {}
         self._used: set[str] = set()
         self._lock = threading.Lock()
 
@@ -50,9 +51,30 @@ class IdGenerator:
                 f"unknown id prefix {prefix!r}; valid prefixes: {sorted(VALID_PREFIXES)}"
             )
         with self._lock:
-            counter = self._counters.setdefault(prefix, itertools.count(1))
-            value = f"{prefix}-{next(counter)}"
+            current = self._counters.get(prefix, 0) + 1
+            self._counters[prefix] = current
+            value = f"{prefix}-{current}"
             if value in self._used:  # pragma: no cover - 防御性断言
                 raise IdCollisionError(f"duplicate id generated: {value}")
             self._used.add(value)
             return value
+
+    def seed(self, existing_ids: Iterable[str]) -> None:
+        """用已持久化 id 恢复计数器（重启后从历史最大值继续）。
+
+        仅接受 ``<合法前缀>-<非负整数>`` 形状；其它字符串忽略。重复调用
+        只前进不后退，且把历史 id 记入已用集合，继续提供碰撞保护。
+        """
+        with self._lock:
+            for existing in existing_ids:
+                prefix, separator, suffix = existing.rpartition("-")
+                if (
+                    not separator
+                    or prefix not in VALID_PREFIXES
+                    or not suffix.isdigit()
+                ):
+                    continue
+                self._used.add(existing)
+                self._counters[prefix] = max(
+                    self._counters.get(prefix, 0), int(suffix)
+                )

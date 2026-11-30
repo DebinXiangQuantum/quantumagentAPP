@@ -42,16 +42,23 @@ class QapEvent:
     name: str
     data: dict[str, Any]
     conversation_id: str | None = None
+    tenant_id: str | None = None
 
     @property
     def id(self) -> str:
         """SSE 帧 id（同时是 ?after= 游标）。"""
         return f"evt-{self.seq}"
 
-    def matches(self, conversation_id: str | None) -> bool:
+    def matches(self, conversation_id: str | None, tenant_id: str | None = None) -> bool:
         """事件是否应进入某条流（会话流或全局流，规则见模块 docstring）。"""
         if conversation_id is None:
-            return self.name in GLOBAL_STREAM_NAMES
+            if self.name == "hardware.updated":
+                return True
+            return (
+                self.name == "task.updated"
+                and tenant_id is not None
+                and self.tenant_id == tenant_id
+            )
         return self.conversation_id == conversation_id or self.name == "hardware.updated"
 
 
@@ -62,10 +69,16 @@ class Subscription:
     ``queue_overflow`` 标记，SSE 层可在下一帧前提示客户端续传。
     """
 
-    def __init__(self, conversation_id: str | None, queue_size: int = SUBSCRIBER_QUEUE_SIZE) -> None:
+    def __init__(
+        self,
+        conversation_id: str | None,
+        queue_size: int = SUBSCRIBER_QUEUE_SIZE,
+        tenant_id: str | None = None,
+    ) -> None:
         if queue_size < 1:
             raise ValueError("queue_size must be >= 1")
         self.conversation_id = conversation_id
+        self.tenant_id = tenant_id
         self.queue: asyncio.Queue[QapEvent] = asyncio.Queue(maxsize=queue_size)
         self.closed = False
         self.dropped = 0  # 因队列满而被丢弃的事件数（可观察性）
@@ -114,7 +127,12 @@ class EventBus:
         return self._state.buffer[-1].seq if self._state.buffer else 0
 
     def publish(
-        self, name: str, data: dict[str, Any], *, conversation_id: str | None = None
+        self,
+        name: str,
+        data: dict[str, Any],
+        *,
+        conversation_id: str | None = None,
+        tenant_id: str | None = None,
     ) -> QapEvent:
         """发布事件：写入回放缓冲并投递给所有匹配订阅。
 
@@ -122,6 +140,7 @@ class EventBus:
         :param data: 事件载荷；增量流事件（message.delta / message.reasoning）
             会在此注入 ``seq``。
         :param conversation_id: 事件所属会话；None 表示全局事件。
+        :param tenant_id: 事件所属租户；全局 task.updated 必须携带，供 SSE 隔离。
         """
         if not name or not isinstance(name, str):
             raise ValueError("event name must be a non-empty string")
@@ -129,10 +148,16 @@ class EventBus:
         payload = dict(data)  # 不篡改调用方字典
         if name in SEQ_CARRYING_EVENT_NAMES:
             payload["seq"] = seq  # 契约字段：与 SSE 帧 id 一致
-        event = QapEvent(seq=seq, name=name, data=payload, conversation_id=conversation_id)
+        event = QapEvent(
+            seq=seq,
+            name=name,
+            data=payload,
+            conversation_id=conversation_id,
+            tenant_id=tenant_id,
+        )
         self._state.buffer.append(event)
         for sub in list(self._subscriptions):
-            if sub.closed or not event.matches(sub.conversation_id):
+            if sub.closed or not event.matches(sub.conversation_id, sub.tenant_id):
                 continue
             if sub.queue.full():  # 丢最旧，留标记（慢客户端可 ?after= 续传）
                 sub.queue.get_nowait()
@@ -140,7 +165,9 @@ class EventBus:
             sub.queue.put_nowait(event)
         return event
 
-    def subscribe(self, conversation_id: str | None = None) -> Subscription:
+    def subscribe(
+        self, conversation_id: str | None = None, *, tenant_id: str | None = None
+    ) -> Subscription:
         """创建订阅（会话流传 cid，全局流传 None）。
 
         注意：订阅**不**回放历史——需要续传的客户端由 API 层先调
@@ -148,7 +175,11 @@ class EventBus:
         replay 基于 buffer，subscribe 之后的投递基于内存队列，二者
         在单线程事件循环内原子衔接）。
         """
-        sub = Subscription(conversation_id, queue_size=self._subscriber_queue_size)
+        sub = Subscription(
+            conversation_id,
+            queue_size=self._subscriber_queue_size,
+            tenant_id=tenant_id,
+        )
         self._subscriptions.add(sub)
         return sub
 
@@ -157,7 +188,13 @@ class EventBus:
         sub.close()
         self._subscriptions.discard(sub)
 
-    def replay(self, after_seq: int | None, *, conversation_id: str | None) -> list[QapEvent]:
+    def replay(
+        self,
+        after_seq: int | None,
+        *,
+        conversation_id: str | None,
+        tenant_id: str | None = None,
+    ) -> list[QapEvent]:
         """返回 seq > after_seq 且匹配该流的所有缓存事件（按 seq 升序）。
 
         :param after_seq: 客户端最后收到的 seq；None/0 表示从头。
@@ -168,5 +205,5 @@ class EventBus:
         return [
             event
             for event in self._state.buffer
-            if event.seq > floor and event.matches(conversation_id)
+            if event.seq > floor and event.matches(conversation_id, tenant_id)
         ]

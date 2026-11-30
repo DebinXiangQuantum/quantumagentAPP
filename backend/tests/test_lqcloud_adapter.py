@@ -1,8 +1,8 @@
 """V1 logicalcloud 适配层测试（契约 §3 v1.4 / §9 v1.4）。
 
 四类场景：
-- 不变量：circuit JSON→QuantumCircuit 门映射（H/X/Y/Z/RX/RY/RZ(theta)/CX/CZ/
-  MEASURE）与序列化产物形状；测量前**必有 barrier**（平台实测硬约束）；
+- 不变量：circuit JSON→QuantumCircuit 门映射（H/X/Y/Z/S/SDG/T/TDG/I/RX/RY/RZ/
+  P/U/CX/CY/CZ/SWAP/RZZ/MEASURE）与序列化产物形状；测量前**必有 barrier**（平台实测硬约束）；
   poll 载荷形状（status + queue_position）。
 - 非法输入拒绝：未知门 → ValueError；缺 targets/畸形操作 → ValueError；
   提交未知 backend → 服务端异常透传（BackendNotFoundError）。
@@ -95,6 +95,40 @@ class TestCircuitConverter:
         """空操作列表 → ValueError（无可执行的线路）。"""
         with pytest.raises(ValueError):
             circuit_to_lqcloud({"qubits": 2, "operations": []})
+
+    def test_split_measure_operations_use_distinct_clbits(self) -> None:
+        """分多条 MEASURE 提交时经典位必须继续递增，不能都写 clbit 0。"""
+        qc = circuit_to_lqcloud({
+            "qubits": 2,
+            "operations": [
+                {"gate": "h", "targets": [0]},
+                {"gate": "MEASURE", "targets": [0]},
+                {"gate": "MEASURE", "targets": [1]},
+            ],
+        })
+        measures = [
+            item for item in serialize_instructions(qc)
+            if item["name"] == "measure"
+        ]
+        assert len(measures) == 2
+        # 序列化形状为 qubits / clbits 两个独立数组（lqcloud 0.5.1）。
+        clbits = [item["clbits"][0] for item in measures]
+        assert len(set(clbits)) == 2
+
+    def test_s_t_gates_supported_by_lqcloud_are_submitted_directly(self) -> None:
+        """S/T 等 lqcloud 原生单比特门不应在直构回退路径被误拒。"""
+        qc = circuit_to_lqcloud({
+            "qubits": 2,
+            "operations": [
+                {"gate": "S", "targets": [0]},
+                {"gate": "TDG", "targets": [1]},
+                {"gate": "CY", "controls": [0], "targets": [1]},
+                {"gate": "MEASURE", "targets": [0, 1]},
+            ],
+        })
+        names = [item["name"] for item in serialize_instructions(qc)]
+        # TDG/CY 可能被 lqcloud 序列化器分解，但整条线路必须成功提交。
+        assert "s" in names and "cz" in names and "measure" in names
 
 
 class TestAdapterListBackends:
@@ -220,6 +254,25 @@ class TestV15ParamsRzzMeasureGuard:
         # rz 原名保留且角度来自 params[0]（0.25 而非旧 theta=9.9）
         rz = next(i for i in serialized if i["name"] == "rz")
         assert "0.25" in str(rz) or 0.25 in [v for v in _flatten(rz.values())]
+
+    def test_phase_and_universal_gates_convert(self) -> None:
+        """P/U 是模型常见输出；参数顺序必须原样交给 lqcloud。"""
+        qc = circuit_to_lqcloud({"qubits": 1, "operations": [
+            {"id": "op-0", "gate": "P", "targets": [0], "params": [0.5]},
+            {"id": "op-1", "gate": "U", "targets": [0], "params": [0.1, 0.2, 0.3]},
+            {"id": "op-2", "gate": "MEASURE", "targets": [0]},
+        ]})
+        logical = [(gate.name, getattr(gate, "params", None)) for gate, *_ in qc.data]
+        assert logical[0][0] == "p" and abs(logical[0][1][0] - 0.5) < 1e-12
+        assert logical[1][0] == "u"
+        assert logical[1][1] == pytest.approx([0.1, 0.2, 0.3])
+
+    def test_universal_gate_requires_three_finite_params(self) -> None:
+        for params in ([0.1, 0.2], [0.1, "x", 0.3], [0.1, float("nan"), 0.3]):
+            with pytest.raises(ValueError):
+                circuit_to_lqcloud({"qubits": 1, "operations": [
+                    {"id": "a", "gate": "U", "targets": [0], "params": params},
+                ]})
 
     def test_rzz_decomposes_to_cx_rz_cx(self) -> None:
         qc = circuit_to_lqcloud({"qubits": 2, "operations": [

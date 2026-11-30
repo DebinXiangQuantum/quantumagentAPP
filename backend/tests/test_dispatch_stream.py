@@ -155,6 +155,9 @@ class TestArtifactCreatedImmediacy:
             a["id"] for a in completed.data["artifacts"]
         ]
         assert [a["type"] for a in completed.data["artifacts"]] == ["circuit", "counts"]
+        # 完成帧携带正文全文：前端即使丢失实时 delta 也能立即闭合消息。
+        assert completed.data["content"] == assistant.content
+        assert completed.data["content"]
 
 
 class TestDispatchArtifactStreaming:

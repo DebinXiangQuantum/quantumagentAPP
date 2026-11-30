@@ -55,6 +55,8 @@ function pctOf(value: number, total: number): number {
 export function DagView(props: {
   task: Task | null;
   loadTask?: (taskId: string) => Promise<Task | null>;
+  onCancel?: (taskId: string) => void;
+  cancelling?: boolean;
 }): JSX.Element {
   const t = useTranslate();
   const [selected, setSelected] = useState<Step | null>(null);
@@ -183,7 +185,22 @@ export function DagView(props: {
           <span className="dag-view__task-name truncate">{task.name}</span>
           <StatusBadge status={task.status} />
         </div>
-        {modeSwitch}
+        <div className="dag-view__actions">
+          {props.onCancel && crumbs.length === 0
+          && (task.status === 'pending' || task.status === 'running') ? (
+            <button
+              type="button"
+              className="btn btn--danger btn--sm"
+              data-testid={`dag-cancel-${task.id}`}
+              disabled={props.cancelling}
+              onClick={() => props.onCancel?.(task.id)}
+              title={t('dag.cancel.title')}
+            >
+              {props.cancelling ? t('dag.cancel.stopping') : t('dag.cancel.button')}
+            </button>
+          ) : null}
+          {modeSwitch}
+        </div>
       </div>
       {crumbs.length > 0 ? breadcrumb : null}
       {model.invalid ? (

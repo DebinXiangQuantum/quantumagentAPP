@@ -10,6 +10,7 @@
 import { useUiStore, type InspectorTab } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { getApi } from '../../api';
+import { useState } from 'react';
 import { HardwareTopology } from '../viz/HardwareTopology';
 import { DagView } from '../viz/DagView';
 import { DagSkeleton, HwGridSkeleton } from '../common/Skeletons';
@@ -33,12 +34,22 @@ export function InspectorPanel(): JSX.Element {
   const activeCid = useAppStore((s) => s.activeConversationId);
   const booted = useAppStore((s) => s.booted);
   const bootError = useAppStore((s) => s.bootError);
+  const clearTaskHistory = useAppStore((s) => s.clearTaskHistory);
+  const deleteTask = useAppStore((s) => s.deleteTask);
+  const cancelTask = useAppStore((s) => s.cancelTask);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   // 当前会话的任务优先；无则展示全部（跨会话可观察）
   const scopedTasks = activeCid
     ? tasks.filter((tk) => tk.conversation_id === activeCid)
     : [];
   const visibleTasks = scopedTasks.length > 0 ? scopedTasks : tasks;
+  const hasFinishedTasks = tasks.some(
+    (task) => !['pending', 'running'].includes(task.status),
+  );
 
   // §6.3 v1.3：嵌套下钻——按 subtask_id 拉取子任务（404/畸形 → null 降级）
   const loadTaskForDag = async (taskId: string): Promise<Task | null> => {
@@ -46,6 +57,30 @@ export function InspectorPanel(): JSX.Element {
       return await getApi().getTask(taskId);
     } catch {
       return null;
+    }
+  };
+
+  const clearHistory = async (): Promise<void> => {
+    setClearing(true);
+    setClearError(null);
+    try {
+      await clearTaskHistory();
+    } catch (error) {
+      setClearError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const stopTask = async (taskId: string): Promise<void> => {
+    setCancellingTaskId(taskId);
+    setCancelError(null);
+    try {
+      await cancelTask(taskId);
+    } catch (error) {
+      setCancelError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCancellingTaskId(null);
     }
   };
 
@@ -79,19 +114,53 @@ export function InspectorPanel(): JSX.Element {
             <DagSkeleton />
           )
         ) : activeTab === 'hardware' ? (
-          <HardwareTopology nodes={hardwareNodes} tasks={tasks} history={history} />
+          <HardwareTopology
+            nodes={hardwareNodes}
+            tasks={tasks}
+            history={history}
+            onDeleteTask={deleteTask}
+          />
         ) : (
           <div className="inspector-panel__dags">
+            {hasFinishedTasks ? (
+              <div className="inspector-panel__actions">
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  data-testid="clear-task-history"
+                  disabled={clearing}
+                  onClick={() => void clearHistory()}
+                >
+                  {clearing
+                    ? t('inspector.clearing')
+                    : t('inspector.clearHistory')}
+                </button>
+                {clearError ? (
+                  <span className="inspector-panel__error" role="alert">
+                    {t('inspector.clearError', { message: clearError })}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             {visibleTasks.length === 0 ? (
               <DagView task={null} />
             ) : (
-              visibleTasks.map((task) => (
-                <DagView
-                  key={task.id}
-                  task={task}
-                  loadTask={loadTaskForDag}
-                />
-              ))
+              <>
+                {cancelError ? (
+                  <p className="inspector-panel__error" role="alert">
+                    {t('dag.cancel.error', { message: cancelError })}
+                  </p>
+                ) : null}
+                {visibleTasks.map((task) => (
+                  <DagView
+                    key={task.id}
+                    task={task}
+                    loadTask={loadTaskForDag}
+                    onCancel={(taskId) => void stopTask(taskId)}
+                    cancelling={cancellingTaskId === task.id}
+                  />
+                ))}
+              </>
             )}
           </div>
         )}

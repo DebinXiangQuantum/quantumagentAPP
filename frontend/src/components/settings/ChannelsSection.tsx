@@ -25,6 +25,23 @@ import {
 
 const PROVIDERS = ['openai', 'anthropic', 'mock'] as const;
 
+/** 常见服务商一键预设（provider + base_url + 起步 model；密钥仍需另填）。
+ *  GLM / DeepSeek / Qwen 均走 OpenAI 兼容 wire format（provider=openai）。 */
+const PROVIDER_PRESETS: Array<{
+  id: string;
+  label: string;
+  provider?: 'openai' | 'anthropic';
+  base_url?: string;
+  model?: string;
+}> = [
+  { id: '', label: '—' },
+  { id: 'glm', label: 'GLM（智谱）', provider: 'openai', base_url: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4.6' },
+  { id: 'openai', label: 'OpenAI', provider: 'openai', base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  { id: 'deepseek', label: 'DeepSeek', provider: 'openai', base_url: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  { id: 'qwen', label: 'Qwen（DashScope）', provider: 'openai', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  { id: 'anthropic', label: 'Anthropic', provider: 'anthropic', base_url: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5' },
+];
+
 /** 表单草稿（api_key_inline 独立字段，编辑态永不为渠道已有密钥回填）。 */
 interface ChannelDraft {
   ref: string;
@@ -218,6 +235,33 @@ export function ChannelsSection(props: { adminBadge?: boolean }): JSX.Element {
             void save();
           }}
         >
+          <div className="settings-row">
+            <div className="settings-field">
+              <label className="settings-field__label" htmlFor="channel-preset">{t('form.preset')}</label>
+              <select
+                id="channel-preset"
+                className="select"
+                data-testid="channel-form-preset"
+                defaultValue=""
+                onChange={(e) => {
+                  const preset = PROVIDER_PRESETS.find((x) => x.id === e.target.value);
+                  if (preset && preset.provider) {
+                    setEditing({
+                      ...editing,
+                      provider: preset.provider,
+                      base_url: preset.base_url ?? editing.base_url,
+                      model: preset.model ?? editing.model,
+                    });
+                  }
+                }}
+              >
+                {PROVIDER_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+              <span className="settings-hint">{t('form.presetHint')}</span>
+            </div>
+          </div>
           <div className="settings-row">
             <div className="settings-field">
               <label className="settings-field__label" htmlFor="channel-ref">{t('form.ref')}</label>

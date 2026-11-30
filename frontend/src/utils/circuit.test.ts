@@ -91,4 +91,41 @@ describe('gateShape / angleLabelOf（v1.5 符号分类）', () => {
     // 负角度（UCCSD 的 RX(-θ/2) 常见）原样显示——集成走查修订
     expect(angleLabelOf({ id: 'e', gate: 'RX', targets: [0], params: [-0.25] })).toBe('-0.25');
   });
+
+  it('params 畸形但旧 theta 有效时回退显示 theta', () => {
+    expect(
+      angleLabelOf({ id: 'a', gate: 'RX', targets: [0], params: [Number.NaN], theta: 0.75 }),
+    ).toBe('0.75');
+  });
+});
+
+describe('layoutCircuit 旧数据兼容', () => {
+  it('缺少/重复 id 时生成唯一 key，并保留全部操作', () => {
+    const layout = layoutCircuit({
+      qubits: 2,
+      operations: [
+        { gate: 'h', targets: [0] },
+        { id: 'dup', gate: 'X', targets: [0] },
+        { id: 'dup', gate: 'Z', targets: [1] },
+      ],
+    });
+    expect(layout.ok).toBe(true);
+    expect(layout.placed).toHaveLength(3);
+    const ids = layout.placed.map((p) => p.op.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(layout.placed[0].op.gate).toBe('H');
+  });
+
+  it('theta 兼容为 params，CNOT 双 target 推断控制位', () => {
+    const layout = layoutCircuit({
+      qubits: 2,
+      operations: [
+        { id: 'r', gate: 'rx', targets: [0], theta: -0.25 },
+        { id: 'c', gate: 'cnot', targets: [0, 1] },
+      ],
+    });
+    expect(layout.placed[0].op.params).toEqual([-0.25]);
+    expect(layout.placed[1].op.controls).toEqual([0]);
+    expect(layout.placed[1].op.targets).toEqual([1]);
+  });
 });

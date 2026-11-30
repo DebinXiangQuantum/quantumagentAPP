@@ -26,9 +26,11 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from time import perf_counter
 from typing import Any, Awaitable, Callable
 
+from qap.domain.artifacts import normalize_circuit_payload
 from qap.domain.models import Step, Task
 from qap.events.bus import EventBus
 from qap.hardware.registry import NodeRegistry
@@ -37,6 +39,33 @@ from qap.orchestrator.step_context import current_running_task
 
 #: 契约 §9 v1.4：submit_task 步规格 shots 缺省值
 DEFAULT_CLOUD_SHOTS = 1024
+
+_QUOTED_RE = re.compile(r"预估费用\s*¥\s*([0-9]+(?:\.[0-9]+)?)")
+_BALANCE_RE = re.compile(r"当前可用\s*¥\s*([0-9]+(?:\.[0-9]+)?)")
+_SHOTS_RE = re.compile(r"shots\s*=\s*(\d+)")
+
+
+def _describe_submit_error(exc: Exception, backend_name: str, shots: int) -> str:
+    """把真机提交异常整理成非空、可读的 detail（402 余额不足带报价/余额）。"""
+    raw = str(exc).strip()
+    if not raw:
+        raw = " ".join(str(a) for a in getattr(exc, "args", ())).strip() or repr(exc)
+    is_402 = ("402" in raw) or ("余额不足" in raw) or (
+        getattr(getattr(exc, "response", None), "status_code", None) == 402
+    )
+    if is_402:
+        q = _QUOTED_RE.search(raw)
+        b = _BALANCE_RE.search(raw)
+        sh = _SHOTS_RE.search(raw)
+        parts = [f"真机提交被拒（HTTP 402 余额不足，QPU '{backend_name}'）"]
+        parts.append(f"预估 ¥{float(q.group(1)):.2f}" if q else "预估费用未知")
+        parts.append(f"shots={int(sh.group(1)) if sh else shots}")
+        parts.append(f"当前余额 ¥{float(b.group(1)):.2f}" if b else "当前余额未知")
+        parts.append("充值后可重试")
+        return "：".join([parts[0], "，".join(parts[1:])])
+    return f"真机提交失败：{type(exc).__name__}: {raw}"
+
+
 
 #: counts artifact 发射器签名：(task, step, type, title, payload) → 任意记录
 ArtifactEmitter = Callable[[Task, Step, str, str, dict], Any]
@@ -82,6 +111,16 @@ class CloudStepRunner:
                 "v1.6 契约禁止无线路量子步静默本地模拟——请为该步提供 "
                 "circuit 载荷（或切换 hardware.provider=simulated 做初步验证）"
             )
+        if self._adapter is not None and step.kind == "quantum" and step.circuit:
+            circuit = normalize_circuit_payload(step.circuit)
+            if not any(
+                str(op.get("gate", "")).upper() == "MEASURE"
+                for op in circuit["operations"]
+            ):
+                raise RuntimeError(
+                    "真机执行需要线路包含至少一个 MEASURE：当前线路没有测量门，"
+                    "无法生成 counts；请在线路末尾测量要读取的比特"
+                )
         if self._adapter is None or step.kind != "quantum" or not step.circuit:
             return await self._fallback(step)
         return await self._run_cloud(step)
@@ -99,9 +138,14 @@ class CloudStepRunner:
         note_prefix = step.detail if step.detail else ""
         step.node_id = node_id
         submitted_at = perf_counter()
-        job = await asyncio.to_thread(
-            self._adapter.submit, circuit, shots, backend_name
-        )
+        try:
+            job = await asyncio.to_thread(
+                self._adapter.submit, circuit, shots, backend_name
+            )
+        except Exception as exc:  # noqa: BLE001 - 归因：写入 detail 并上抛落 step.error
+            msg = _describe_submit_error(exc, backend_name, shots)
+            step.detail = f"{note_prefix}{msg}" if note_prefix else msg
+            raise
         step.cloud_job_id = str(getattr(job, "job_id", "") or "")
         # lqmap 路由编译报告（物理比特/SWAP/估计保真度）并入 detail——
         # 归因完整：逻辑线路经噪声自适应映射后落在哪些物理比特
@@ -277,6 +321,7 @@ class CloudStepRunner:
                 "steps": [s.model_dump() for s in task.steps],
             },
             conversation_id=task.conversation_id,
+            tenant_id=task.tenant_id,
         )
 
 

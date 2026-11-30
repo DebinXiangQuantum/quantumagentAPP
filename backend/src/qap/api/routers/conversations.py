@@ -11,14 +11,14 @@ from typing import Any
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qap.api.deps import get_state, require_tenant
 from qap.api.sse import event_stream
 from qap.api.state import AppState
-from qap.core.errors import ValidationFailed
+from qap.core.errors import ConflictError, ValidationFailed
 from qap.tenancy.service import TenantContext
 
 router = APIRouter(tags=["conversations"], dependencies=[Depends(require_tenant)])
@@ -79,6 +79,30 @@ async def create_conversation(
     return conversation.model_dump()
 
 
+@router.delete("/conversations/{conversation_id}", status_code=204)
+async def delete_conversation(
+    conversation_id: str,
+    tenant: TenantContext = Depends(require_tenant),
+    state: AppState = Depends(get_state),
+) -> Response:
+    """删除会话及其聊天上下文、任务、消息与附件；运行中任务拒绝删除。"""
+    state.conversations.get(conversation_id, tenant.tenant_id)  # 先做租户 404
+    tasks = state.tasks.list_for_tenant(tenant.tenant_id, conversation_id)
+    active = [task for task in tasks if task.status in {"pending", "running"}]
+    if active:
+        raise ConflictError(
+            f"conversation {conversation_id!r} still has {len(active)} active task(s); "
+            "wait for them to finish or cancel them before deleting"
+        )
+
+    # 先删派生数据，最后删会话本身；任一步失败时不会留下“空壳会话”。
+    state.tasks.delete_for_conversation(conversation_id, tenant.tenant_id)
+    state.messages.delete_for_conversation(conversation_id)
+    state.attachments.delete_for_conversation(conversation_id, tenant.tenant_id)
+    state.conversations.delete(conversation_id, tenant.tenant_id)
+    return Response(status_code=204)
+
+
 @router.get("/conversations/{conversation_id}")
 async def get_conversation(
     conversation_id: str,
@@ -118,6 +142,8 @@ async def post_message(
         )
         for attachment_id in payload.attachment_ids
     ]
+    # 积分准入：余额不足 → 402（对话按 token/算力/真机综合扣分，见 billing）。
+    state.billing.require_positive(tenant.tenant_id, action="对话")
     state.tenants.check_message_quota(tenant.tenant_id)
     state.tenants.record_message(tenant.tenant_id)
 
@@ -145,6 +171,17 @@ async def post_message(
             thinking_level=payload.thinking_level,
         )
         state.messages.update(assistant)  # content/reasoning/artifacts 落库
+        # 对话计费：prompt=历史字符和，completion=assistant 正文字符数（估算 token）。
+        try:
+            prompt_chars = sum(len(m.content or "") for m in history)
+            completion_chars = len(assistant.content or "")
+            model_ref = payload.model_ref or conversation.agent_id
+            state.billing.charge_chat(
+                tenant.tenant_id, model_ref, prompt_chars, completion_chars
+            )
+        except Exception:  # 计费失败不应中断消息落库
+            import logging
+            logging.getLogger("qap.billing").exception("charge_chat failed")
 
     state.spawn_run(run_id, _run_and_persist())
     return {"message_id": assistant.id, "run_id": run_id}

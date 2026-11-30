@@ -77,6 +77,12 @@ export interface UiState {
   inspectorTab: InspectorTab;
   /** §5 v1.1 设置页（覆盖侧栏+对话区，检查器保留） */
   settingsOpen: boolean;
+  /** ChemFlow 运行轨迹浏览页（覆盖侧栏+对话区，检查器保留） */
+  trajectoriesOpen: boolean;
+  /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
+  focusRunId: string | null;
+  /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
+  trajSidebarOpen: boolean;
   theme: ThemeId;
   language: Language;
   /** §5 设置页「模型与思考」：本地偏好（null = 未设置，随渠道默认） */
@@ -89,6 +95,9 @@ export interface UiState {
   selectInspectorTab: (tab: InspectorTab) => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openTrajectories: (runId?: string) => void;
+  closeTrajectories: () => void;
+  toggleTrajSidebar: () => void;
   setTheme: (theme: ThemeId) => void;
   setLanguage: (language: Language) => void;
   setDefaultModelRef: (ref: string | null) => void;
@@ -102,6 +111,9 @@ export const useUiStore = create<UiState>((set) => ({
   inspectorOpen: true,
   inspectorTab: 'hardware',
   settingsOpen: false,
+  trajectoriesOpen: false,
+  focusRunId: null,
+  trajSidebarOpen: false,
   theme: parseTheme(readStored(THEME_STORAGE)),
   language: parseLanguage(readStored(LANG_STORAGE)),
   defaultModelRef: readStored(PREF_MODEL_STORAGE),
@@ -117,6 +129,11 @@ export const useUiStore = create<UiState>((set) => ({
   selectInspectorTab: (tab) => set({ inspectorTab: tab }),
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
+  openTrajectories: (runId?: string) =>
+    set({ trajectoriesOpen: true, focusRunId: runId ?? null }),
+  closeTrajectories: () =>
+    set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }),
+  toggleTrajSidebar: () => set((s) => ({ trajSidebarOpen: !s.trajSidebarOpen })),
   setTheme: (theme) => {
     writeStored(THEME_STORAGE, theme);
     applyThemeToDocument(theme);
@@ -165,6 +182,9 @@ export const useUiStore = create<UiState>((set) => ({
       inspectorOpen: true,
       inspectorTab: 'hardware',
       settingsOpen: false,
+      trajectoriesOpen: false,
+      focusRunId: null,
+      trajSidebarOpen: false,
       theme: 'dark',
       language: 'zh',
       defaultModelRef: null,

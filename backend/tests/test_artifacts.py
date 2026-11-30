@@ -11,7 +11,7 @@ import math
 import pytest
 
 from qap.core.errors import ValidationFailed
-from qap.domain.artifacts import validate_artifact_payload
+from qap.domain.artifacts import normalize_circuit_payload, validate_artifact_payload
 
 
 def circuit(**overrides) -> dict:
@@ -125,6 +125,27 @@ class TestCircuit:
         with pytest.raises(ValidationFailed, match="non-empty"):
             validate_artifact_payload("circuit", payload)
 
+    def test_missing_operation_ids_are_generated_and_rendered_safely(self) -> None:
+        """模型常省略 operation.id：归一化必须补稳定唯一 id，而不是提交失败。"""
+        payload = circuit(
+            operations=[
+                {"gate": "h", "targets": [0]},
+                {"gate": "cnot", "targets": [0, 1]},
+            ]
+        )
+        normalized = normalize_circuit_payload(payload)
+        ops = normalized["operations"]
+        assert [op["id"] for op in ops] == ["op-0", "op-1"]
+        assert [op["gate"] for op in ops] == ["H", "CNOT"]
+        assert ops[1]["controls"] == [0] and ops[1]["targets"] == [1]
+
+    def test_theta_is_normalized_to_params_for_rendering(self) -> None:
+        payload = circuit(
+            operations=[{"gate": "rx", "targets": [0], "theta": 0.25}]
+        )
+        normalized = normalize_circuit_payload(payload)
+        assert normalized["operations"][0]["params"] == [0.25]
+
 
 class TestCounts:
     def test_valid_counts_pass(self) -> None:
@@ -233,6 +254,20 @@ class TestCircuitV15ParamsRzzMeasureGuard:
             {"id": "b", "gate": "RX", "targets": [0], "params": []},
             {"id": "c", "gate": "RX", "targets": [0], "params": ["0.1"]},
             {"id": "d", "gate": "RZ", "targets": [0], "theta": float("nan")},
+        ):
+            with pytest.raises(Exception):
+                validate_artifact_payload("circuit", self._circ([bad_op]))
+
+    def test_phase_and_universal_gate_params(self) -> None:
+        """P 需单个有限角度；U 需三个有限角度，缺失/畸形在生成侧拒绝。"""
+        validate_artifact_payload("circuit", self._circ([
+            {"id": "op-0", "gate": "P", "targets": [0], "params": [0.5]},
+            {"id": "op-1", "gate": "U", "targets": [1], "params": [0.1, 0.2, 0.3]},
+        ]))
+        for bad_op in (
+            {"id": "a", "gate": "P", "targets": [0]},
+            {"id": "b", "gate": "U", "targets": [0], "params": [0.1, 0.2]},
+            {"id": "c", "gate": "U", "targets": [0], "params": [0.1, float("nan"), 0.3]},
         ):
             with pytest.raises(Exception):
                 validate_artifact_payload("circuit", self._circ([bad_op]))

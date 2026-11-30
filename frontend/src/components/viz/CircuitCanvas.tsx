@@ -42,6 +42,18 @@ function gateLabel(op: CircuitOperation): string {
   return name.slice(0, 4);
 }
 
+/** 12px 等宽字体下 8 字符约 58px；更长标签按可用宽度水平压缩，绝不出框。 */
+const MAX_UNSCALED_LABEL_CHARS = 8;
+
+function labelFit(label: string, cellW: number): {
+  textLength?: number;
+  lengthAdjust?: 'spacingAndGlyphs';
+} {
+  return label.length > MAX_UNSCALED_LABEL_CHARS
+    ? { textLength: cellW - 12, lengthAdjust: 'spacingAndGlyphs' }
+    : {};
+}
+
 /** tooltip 文案：gate(角度) · q 位号（含控制位）。 */
 function tooltipText(op: CircuitOperation): string {
   const targets = op.targets.map((t) => `q${t}`).join(' ');
@@ -183,6 +195,7 @@ export function CircuitCanvas(props: { payload: unknown }): JSX.Element {
               y={(top + bottom) / 2 + 4}
               textAnchor="middle"
               className="circuit-gate-label mono"
+              {...labelFit(gateLabel(op), cellW)}
             >
               {gateLabel(op)}
             </text>
@@ -261,6 +274,7 @@ export function CircuitCanvas(props: { payload: unknown }): JSX.Element {
               y={qY(op.targets[0]) + 4}
               textAnchor="middle"
               className="circuit-gate-label mono"
+              {...labelFit(gateLabel(op), cellW)}
             >
               {gateLabel(op)}
             </text>
@@ -287,6 +301,7 @@ export function CircuitCanvas(props: { payload: unknown }): JSX.Element {
               y={qY(op.targets[0]) + 4}
               textAnchor="middle"
               className="circuit-gate-label mono"
+              {...labelFit(gateLabel(op), cellW)}
             >
               {gateLabel(op)}
             </text>

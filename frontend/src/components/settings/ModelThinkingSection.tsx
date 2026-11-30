@@ -42,7 +42,7 @@ export function ModelThinkingSection(): JSX.Element {
             <option value="">{t('settings.model.followDefault')}</option>
             {channels.map((c) => (
               <option key={c.ref} value={c.ref}>
-                {c.ref} · {c.model}
+                {c.label ?? c.ref} · {c.model}
               </option>
             ))}
           </select>

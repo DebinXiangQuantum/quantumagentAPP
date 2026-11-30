@@ -74,6 +74,11 @@ class PluginManager:
         """卸载已安装插件：删目录 + 清持久化状态 + 注销运行时。"""
         if self._registry.is_builtin(plugin_id):
             raise ConflictError(f"builtin plugin {plugin_id!r} cannot be uninstalled")
+        if self._registry.is_bundled(plugin_id):
+            raise ConflictError(
+                f"bundled plugin {plugin_id!r} cannot be uninstalled; "
+                "disable it to hide its agent"
+            )
         install_dir = self._registry.external_dir(plugin_id)
         if install_dir is None:
             raise NotFoundError("plugin", plugin_id)

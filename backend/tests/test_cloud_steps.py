@@ -100,6 +100,25 @@ class TestStepSpecV14:
         with pytest.raises(ValidationError):  # 空白 node_id 提交期拒绝
             StepSpec(name="x", kind="quantum", node_id="  ")
 
+    def test_legacy_circuit_shape_is_normalized_at_submission(self) -> None:
+        """缺 id / 小写门名 / CNOT 双 target 均应归一化后可执行。"""
+        spec = StepSpec(
+            name="legacy",
+            kind="quantum",
+            circuit={
+                "qubits": 2,
+                "operations": [
+                    {"gate": "h", "targets": [0]},
+                    {"gate": "cnot", "targets": [0, 1]},
+                    {"gate": "measure", "targets": [0, 1]},
+                ],
+            },
+        )
+        ops = spec.circuit["operations"]
+        assert [op["id"] for op in ops] == ["op-0", "op-1", "op-2"]
+        assert ops[1]["controls"] == [0]
+        assert ops[1]["targets"] == [1]
+
 
 # ---------- 真实执行链（FakeCloudProvider 注入，零网络） ----------
 
@@ -238,6 +257,27 @@ class TestCloudQuantumExecution:
         step = task.steps[0]
         assert step.status == "failed"
         assert "真机执行需要线路" in (step.error or "")
+        assert rig.provider.submissions == []
+
+    async def test_quantum_circuit_without_measure_fails_before_submit(self, rig) -> None:
+        """真机线路缺 MEASURE → 提交前失败，绝不占用 QPU 或等待超时。"""
+        task = await rig.run_task([
+            StepSpec(
+                name="无测量 Bell",
+                kind="quantum",
+                circuit={
+                    "qubits": 2,
+                    "operations": [
+                        {"id": "op-0", "gate": "H", "targets": [0]},
+                        {"id": "op-1", "gate": "CX", "targets": [1], "controls": [0]},
+                    ],
+                },
+                shots=256,
+            ),
+        ])
+        step = task.steps[0]
+        assert step.status == "failed"
+        assert "MEASURE" in (step.error or "")
         assert rig.provider.submissions == []
 
     async def test_classical_step_unchanged_in_cloud_mode(self, rig) -> None:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -33,7 +34,7 @@ from qap.core.config import (
 )
 from qap.core.errors import NotFoundError, QapError
 from qap.core.ids import IdGenerator
-from qap.domain.models import Conversation, Message
+from qap.domain.models import Conversation, Message, Step, Task
 from qap.domain.store import ConversationStore, MessageStore, TaskStore
 from qap.events.bus import EventBus
 from qap.hardware.allocator import Allocator
@@ -42,12 +43,17 @@ from qap.orchestrator.scheduler import Scheduler
 from qap.tenancy.service import TenantService
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BUNDLED_PLUGINS = REPO_ROOT / "bundled_plugins"
+
+
 # ---------- 组装脚手架 ----------
 
 def make_config(**overrides) -> tuple[AgentsConfig, HardwareConfig, SchedulerConfig, TenancyConfig]:
     agents = overrides.pop("agents", None) or AgentsConfig(
         default_model_ref="default",
         plugins_dir="",
+        bundled_plugins_dir=str(BUNDLED_PLUGINS),
         builtin={
             "algorithm-designer": BuiltinAgentConfig(enabled=True, model_ref="default"),
             "calibration": BuiltinAgentConfig(enabled=True, model_ref="default"),
@@ -146,12 +152,13 @@ def rig() -> Rig:
 # ---------- 插件注册表 ----------
 
 class TestPluginRegistry:
-    def test_builtin_plugins_listed(self, rig: Rig) -> None:
+    def test_builtin_and_bundled_plugins_listed(self, rig: Rig) -> None:
         infos = rig.plugins.list()
         assert [i.id for i in infos] == [
-            "algorithm-designer", "calibration", "echo", "orchestrator",
+            "algorithm-designer", "calibration", "echo", "orchestrator", "chemflow",
         ]
-        assert all(i.builtin for i in infos)
+        assert all(i.builtin for i in infos[:-1])
+        assert infos[-1].builtin is False  # bundled ChemFlow 是 installed 插件
         assert "circuit-synthesis" in infos[0].capabilities
 
     def test_orchestrator_prompt_lists_experts_dynamically(self, rig: Rig) -> None:
@@ -186,7 +193,7 @@ class TestPluginRegistry:
             default_model_ref="default", plugins_dir=str(plugins_dir), builtin={},
         )
         registry = PluginRegistry(agents_cfg)
-        # 无外部插件加载（仅内置四件套），也不报错
+        # 无外部插件加载（仅内置插件），也不报错
         assert [i.id for i in registry.list()] == [
             "algorithm-designer", "calibration", "echo", "orchestrator",
         ]
@@ -452,6 +459,57 @@ class TestModelRefDefaultAlias:
 
 class TestQueryTaskResultsTool:
     """v1.5 query_task_results：提交→执行→真实计数闭环读回（反编造）。"""
+
+    async def test_returns_node_execution_stdout_and_metadata(self, rig: Rig) -> None:
+        """classical 节点输出必须可回读，而不是只返回执行摘要。"""
+        from qap.agents.tools import ToolContext
+
+        execution = {
+            "exit_code": 0,
+            "stdout": "R(A) HF CCSD FCI\n0.6 -1.101 -1.116 -1.116\n",
+            "stderr": "",
+            "duration_ms": 81.4,
+            "peak_rss_mb": 42.5,
+            "timed_out": False,
+            "installed_packages": [],
+        }
+        rig.tasks.add(
+            Task(
+                id="t-10",
+                conversation_id="c-1",
+                tenant_id="demo",
+                name="H2 benchmark",
+                status="succeeded",
+                steps=[
+                    Step(
+                        id="s-10",
+                        name="pyscf-benchmark",
+                        kind="classical",
+                        status="succeeded",
+                        node_id="cpu-0",
+                        workload={"result": execution, "node_exec": "cpu-0"},
+                    )
+                ],
+                created_at="2026-10-28T00:00:00Z",
+            )
+        )
+        ctx = ToolContext(
+            conversation_id="c-1",
+            tenant_id="demo",
+            agent_id="chemflow",
+            message_id="m-1",
+            run_key="c-1:m-1",
+        )
+
+        out = json.loads(
+            await rig.tools.execute(
+                ctx, "query_task_results", '{"task_id": "t-10"}'
+            )
+        )
+
+        step = out["steps"][0]
+        assert step["execution"] == execution
+        assert step["node_exec"] == "cpu-0"
 
     async def test_returns_real_counts_after_cloud_completion(self) -> None:
         import json as _json

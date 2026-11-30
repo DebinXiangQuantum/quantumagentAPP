@@ -46,9 +46,11 @@ import { parseThinkingLevel } from '../types/domain';
 import type {
   AgentActivityPhase,
   ConversationStreamEvent,
+  GpuCredentialRequiredData,
   GlobalStreamEvent,
   StreamHandle,
   StreamStatus,
+  TaskUpdatedData,
 } from '../types/events';
 
 /** 利用率滚动窗口：2s tick × 30 = 60s（design.md §6.4）。 */
@@ -106,6 +108,9 @@ export interface FailedDraft {
   attachments: AttachmentMeta[];
 }
 
+/** GPU 凭据弹窗上下文（仅内存；关闭或提交后清除，不写 localStorage）。 */
+export type GpuCredentialRequest = GpuCredentialRequiredData;
+
 export interface AppDataState {
   booted: boolean;
   bootError: string | null;
@@ -128,6 +133,10 @@ export interface AppDataState {
   utilHistoryByNode: Record<string, number[]>;
   connection: StreamStatus;
   streamError: string | null;
+  /** 等待用户输入 GPU 密码/访问密钥的请求；null = 当前无需输入。 */
+  gpuCredentialRequest: GpuCredentialRequest | null;
+  gpuCredentialSubmitting: boolean;
+  gpuCredentialError: string | null;
 
   /** v1.2 发送中态 + 失败内联重试（design.md §5） */
   sending: boolean;
@@ -145,6 +154,8 @@ export interface AppDataState {
   retryBootstrap: () => Promise<void>;
   selectConversation: (cid: string) => Promise<void>;
   createConversation: (title?: string) => Promise<Conversation>;
+  /** 删除会话及其消息/任务/附件；当前会话删除后自动切到下一条。 */
+  deleteConversation: (cid: string) => Promise<void>;
   /**
    * 确保存在活跃会话并返回 cid（无则自动新建，标题=seed 前 20 字）——
    * composer 附件上传前调用（§5.2：附件必须挂在会话下）。
@@ -166,6 +177,16 @@ export interface AppDataState {
   selectModel: (ref: string) => void;
   selectThinking: (level: ThinkingLevel) => void;
   clearStreamError: () => void;
+  /** 清空当前用户已结束的任务历史，并同步移除本地任务列表。 */
+  clearTaskHistory: () => Promise<number>;
+  /** 删除当前用户的一条已结束任务，并同步移除本地任务列表。 */
+  deleteTask: (taskId: string) => Promise<void>;
+  /** 停止 DAG 中运行中/等待中的任务（后端同时终止节点进程）。 */
+  cancelTask: (taskId: string) => Promise<void>;
+  /** 提交一次性 GPU 凭据，恢复等待中的计算步骤。 */
+  submitGpuCredential: (username: string, credential: string) => Promise<void>;
+  /** 关闭弹窗但保持任务等待（凭据不会写入任何存储）。 */
+  dismissGpuCredential: () => void;
   /** 仅供测试：复位全部状态并关闭流。 */
   resetForTest: () => void;
 }
@@ -176,6 +197,8 @@ let globalHandle: StreamHandle | null = null;
 let convStatus: StreamStatus = 'connecting';
 let globalStatus: StreamStatus = 'connecting';
 const lastSeqByCid = new Map<string, number>();
+/** 断线后标记：下一次看到序号回退时，视为服务端事件序号已重置。 */
+const resetSeqOnReconnectByCid = new Set<string>();
 
 function combineStatus(): StreamStatus {
   if (convStatus === 'offline' || globalStatus === 'offline') return 'offline';
@@ -184,25 +207,47 @@ function combineStatus(): StreamStatus {
 }
 
 export const useAppStore = create<AppDataState>((set, get) => {
+  /** SSE 错误事件畸形时也给出可读文案，绝不把 undefined 拼进 UI。 */
+  function formatStreamError(data: unknown): string {
+    if (typeof data === 'string' && data.trim()) return data;
+    if (data !== null && typeof data === 'object') {
+      const record = data as { code?: unknown; message?: unknown };
+      const code = typeof record.code === 'string' ? record.code.trim() : '';
+      const message = typeof record.message === 'string' ? record.message.trim() : '';
+      if (message) return code && code !== message ? `${code}: ${message}` : message;
+      if (code) return code;
+    }
+    return t('error.streamUnknown');
+  }
+
   function recomputeConnection(): void {
     set({ connection: combineStatus() });
   }
   /**
    * §7 seq 单调门控：携带 seq 的事件（delta/reasoning/agent.activity）
    * 若 seq ≤ 已见最大值（乱序/重复，如断线重放）则丢弃，不污染增量拼接。
-   * 返回 false = 丢弃。无 seq 字段或畸形 seq 的事件不门控（降级放行）。
+   * 例外：传输断线后的首个回退序号说明后端事件总线已重启（seq 从 1
+   * 重新计数），此时清掉旧游标并接受该事件，否则所有新回复都会被静默丢弃。
    */
-  function seqGate(cid: string, seq: unknown): boolean {
-    if (typeof seq !== 'number' || !Number.isFinite(seq)) return true;
+  function seqGate(cid: string, seq: unknown): 'accept' | 'drop' | 'reset' {
+    if (typeof seq !== 'number' || !Number.isFinite(seq)) return 'accept';
     const last = lastSeqByCid.get(cid) ?? 0;
-    if (seq <= last) return false;
+    if (seq <= last) {
+      if (resetSeqOnReconnectByCid.delete(cid)) {
+        lastSeqByCid.set(cid, seq);
+        return 'reset';
+      }
+      return 'drop';
+    }
+    resetSeqOnReconnectByCid.delete(cid);
     lastSeqByCid.set(cid, seq);
-    return true;
+    return 'accept';
   }
 
   /** v1.4 agent.activity 归并：按 message_id → agentId 聚合（见 SubagentActivity）。 */
   function mergeAgentActivity(cid: string, data: import('../types/events').AgentActivityData): void {
-    if (!seqGate(cid, data.seq)) return;
+    const gate = seqGate(cid, data.seq);
+    if (gate === 'drop') return;
     const { message_id: mid, agent_id: agentId, phase, delta, tool } = data;
     set((s) => {
       const list = s.subagentActivityByMessage[mid] ?? [];
@@ -281,14 +326,45 @@ export const useAppStore = create<AppDataState>((set, get) => {
     });
   }
 
+  /** 把 task.updated 事件落入任务列表（会话流与全局流共用）。
+   *  会话流同样会收到“本会话”的 task.updated（见 EventBus.matches）——
+   *  必须显式消费；否则会落到末尾的错误兜底分支，被误判成
+   *  “连接异常，未收到错误详情”（历史 bug）。 */
+  function applyTaskUpdated(data: TaskUpdatedData): void {
+    const { task_id: taskId, status, steps } = data;
+    set((s) => {
+      const idx = s.tasks.findIndex((tk) => tk.id === taskId);
+      if (idx >= 0) {
+        const tasks = [...s.tasks];
+        tasks[idx] = { ...tasks[idx], status, steps };
+        return { tasks };
+      }
+      // 未知任务：以事件包络合成占位（名称/会话关联待后续 listTasks 补全）
+      const synthetic: Task = {
+        id: taskId,
+        conversation_id: s.activeConversationId ?? '',
+        tenant_id: '',
+        name: t('task.syntheticName', { id: taskId }),
+        status,
+        steps,
+        created_at: new Date().toISOString(),
+      };
+      return { tasks: [...s.tasks, synthetic] };
+    });
+  }
+
   function handleConversationEvent(cid: string, evt: ConversationStreamEvent): void {
     if (evt.event === 'message.delta' || evt.event === 'message.reasoning') {
       const { message_id: mid, delta, seq } = evt.data;
-      if (!seqGate(cid, seq)) return;
+      const gate = seqGate(cid, seq);
+      if (gate === 'drop') return;
       const field = evt.event === 'message.delta' ? 'text' : 'reasoning';
       set((s) => {
         const prev = s.streamingByCid[cid];
         const base =
+          gate === 'reset'
+            ? { messageId: mid, text: '', reasoning: '' }
+            :
           prev && prev.messageId === mid
             ? prev
             : { messageId: mid, text: '', reasoning: '' };
@@ -310,15 +386,19 @@ export const useAppStore = create<AppDataState>((set, get) => {
       return;
     }
     if (evt.event === 'message.completed') {
-      const { message_id: mid, artifacts, reasoning } = evt.data;
+      const { message_id: mid, content, artifacts, reasoning } = evt.data;
       set((s) => {
         const streamed = s.streamingByCid[cid];
         const conv = s.conversations.find((c) => c.id === cid);
+        const streamedText = streamed?.messageId === mid ? streamed.text : '';
+        const completedText = typeof content === 'string' ? content : '';
         const full: Message = {
           id: mid,
           conversation_id: cid,
           role: 'assistant',
-          content: streamed?.messageId === mid ? streamed.text : '',
+          // 正常情况下用实时增量；若断线/服务重启导致增量被丢弃，
+          // 用完成帧全文兜底，不能再生成空消息等刷新后才出现。
+          content: streamedText || completedText,
           // completed 的 reasoning 为思考全文（契约 §7）；缺省回退流式缓冲
           reasoning:
             typeof reasoning === 'string'
@@ -331,49 +411,46 @@ export const useAppStore = create<AppDataState>((set, get) => {
           created_at: new Date().toISOString(),
         };
         const list = s.messagesByCid[cid] ?? [];
+        const existing = list.find((m) => m.id === mid);
         const nextStreaming = { ...s.streamingByCid };
         delete nextStreaming[cid];
         return {
           messagesByCid: {
             ...s.messagesByCid,
-            [cid]: list.some((m) => m.id === mid) ? list : [...list, full],
+            [cid]: existing
+              ? list.map((m) => (m.id === mid ? {
+                  ...full,
+                  created_at: m.created_at,
+                } : m))
+              : [...list, full],
           },
           streamingByCid: nextStreaming,
         };
       });
       return;
     }
-    // error 事件：展示但不中断订阅（SSE 仍保持）
-    set({ streamError: `${evt.data.code}: ${evt.data.message}` });
+    if (evt.event === 'task.updated') {
+      // 会话级任务进度：交给共享逻辑，绝不能落到错误兜底分支。
+      applyTaskUpdated(evt.data);
+      return;
+    }
+    if (evt.event === 'error') {
+      // 仅 error 事件才展示横幅，且不中断订阅（SSE 仍保持）。
+      set({ streamError: formatStreamError(evt.data) });
+    }
   }
 
   function handleGlobalEvent(evt: GlobalStreamEvent): void {
     if (evt.event === 'task.updated') {
-      const { task_id: taskId, status, steps } = evt.data;
-      set((s) => {
-        const idx = s.tasks.findIndex((tk) => tk.id === taskId);
-        if (idx >= 0) {
-          const tasks = [...s.tasks];
-          tasks[idx] = { ...tasks[idx], status, steps };
-          return { tasks };
-        }
-        // 未知任务：以事件包络合成占位（名称/会话关联待后续 listTasks 补全）
-        const synthetic: Task = {
-          id: taskId,
-          conversation_id: s.activeConversationId ?? '',
-          tenant_id: '',
-          name: t('task.syntheticName', { id: taskId }),
-          status,
-          steps,
-          created_at: new Date().toISOString(),
-        };
-        return { tasks: [...s.tasks, synthetic] };
-      });
+      applyTaskUpdated(evt.data);
       return;
     }
     if (evt.event === 'hardware.updated') {
-      const nodes = Array.isArray(evt.data.nodes) ? evt.data.nodes : [];
+      const allNodes = Array.isArray(evt.data.nodes) ? evt.data.nodes : [];
       set((s) => {
+        // v1.12 只显示全局节点 + 本租户私有节点（其它租户私有节点不进入 UI）
+        const tid = s.tenant?.id ?? null;
+        const nodes = allNodes.filter((n) => !n.owner || n.owner === tid);
         const history: Record<string, number[]> = { ...s.utilHistoryByNode };
         for (const node of nodes) {
           const capped = Number.isFinite(node.utilization)
@@ -387,7 +464,14 @@ export const useAppStore = create<AppDataState>((set, get) => {
       });
       return;
     }
-    set({ streamError: `${evt.data.code}: ${evt.data.message}` });
+    if (evt.event === 'gpu.credential_required') {
+      set({
+        gpuCredentialRequest: evt.data,
+        gpuCredentialError: null,
+      });
+      return;
+    }
+    set({ streamError: formatStreamError(evt.data) });
   }
 
   function openConversationStream(cid: string): void {
@@ -396,6 +480,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
     convHandle = getApi().openConversationStream(cid, lastSeqByCid.get(cid) ?? null, {
       onEvent: (evt) => handleConversationEvent(cid, evt),
       onStatus: (st) => {
+        if (st === 'offline') resetSeqOnReconnectByCid.add(cid);
         convStatus = st;
         recomputeConnection();
       },
@@ -453,13 +538,15 @@ export const useAppStore = create<AppDataState>((set, get) => {
         api.listSelectorModels().catch(() => ({ models: [] })),
       ]);
     const channels = Array.isArray(channelList?.models) ? channelList.models : [];
-    // 初始选择：本地偏好（若仍存在）> 渠道列表首项；思考跟随渠道 default_thinking
+    // 初始选择：可用的本地偏好 > 首个已配置密钥渠道 > 渠道列表首项。
+    // 后者保证演示环境不会默认落到缺密钥渠道（如未配置 ANTHROPIC_API_KEY）。
     const prefs = useUiStore.getState();
     const preferred =
       prefs.defaultModelRef !== null
-        ? channels.find((c) => c.ref === prefs.defaultModelRef)
+        ? channels.find((c) => c.ref === prefs.defaultModelRef && c.has_api_key)
         : undefined;
-    const initialChannel = preferred ?? channels[0] ?? null;
+    const initialChannel =
+      preferred ?? channels.find((c) => c.has_api_key) ?? channels[0] ?? null;
     const initialThinking =
       prefs.defaultThinking ??
       (initialChannel ? parseThinkingLevel(initialChannel.default_thinking) : null);
@@ -469,6 +556,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
       conversations,
       hardwareNodes: hardware.nodes,
       tasks,
+      gpuCredentialError: null,
       modelChannels: channels,
       currentModelRef: initialChannel?.ref ?? null,
       currentThinkingLevel: initialThinking,
@@ -508,6 +596,9 @@ export const useAppStore = create<AppDataState>((set, get) => {
     utilHistoryByNode: {},
     connection: 'connecting',
     streamError: null,
+    gpuCredentialRequest: null,
+    gpuCredentialSubmitting: false,
+    gpuCredentialError: null,
     sending: false,
     sendError: null,
     failedDraft: null,
@@ -569,6 +660,43 @@ export const useAppStore = create<AppDataState>((set, get) => {
       return conv;
     },
 
+    deleteConversation: async (cid) => {
+      await getApi().deleteConversation(cid);
+      const wasActive = get().activeConversationId === cid;
+      const remaining = get().conversations.filter((conv) => conv.id !== cid);
+      const nextId = wasActive ? remaining[0]?.id ?? null : get().activeConversationId;
+
+      if (wasActive) {
+        convHandle?.close();
+        convHandle = null;
+        lastSeqByCid.delete(cid);
+      }
+      set((s) => {
+        const messagesByCid = { ...s.messagesByCid };
+        const loadedCids = { ...s.loadedCids };
+        const streamingByCid = { ...s.streamingByCid };
+        delete messagesByCid[cid];
+        delete loadedCids[cid];
+        delete streamingByCid[cid];
+        return {
+          conversations: remaining,
+          activeConversationId: nextId,
+          messagesByCid,
+          loadedCids,
+          streamingByCid,
+          tasks: s.tasks.filter((task) => task.conversation_id !== cid),
+          ...(wasActive ? { streamError: null, sendError: null, failedDraft: null } : {}),
+        };
+      });
+
+      if (wasActive && nextId !== null) {
+        await get().selectConversation(nextId);
+      } else if (wasActive) {
+        convStatus = 'online';
+        recomputeConnection();
+      }
+    },
+
     ensureConversation: async (titleSeed) => ensureConversationInner(titleSeed),
 
     sendMessage: async (content, opts) => {
@@ -600,7 +728,18 @@ export const useAppStore = create<AppDataState>((set, get) => {
         // 消息** id（SSE 增量归属者），绝不能用作本地用户消息 id——否则
         // message.completed 的按 id 去重会把 assistant 消息连同 artifacts 吞掉。
         // 用户消息用本地临时 id 上屏；刷新后以后端落库的真实消息为准。
-        void ack;
+        // 202 返回即建立空流式占位：即使模型首个 token 尚未到达，气泡也会立即
+        // 显示动态思考指示器；若更早的事件已建立/完成真实消息则不覆盖。
+        set((s2) => {
+          const completed = (s2.messagesByCid[cid] ?? []).some((m) => m.id === ack.message_id);
+          if (s2.streamingByCid[cid] || completed) return s2;
+          return {
+            streamingByCid: {
+              ...s2.streamingByCid,
+              [cid]: { messageId: ack.message_id, text: '', reasoning: '' },
+            },
+          };
+        });
         const localUserId = `local-user-${nextLocalSeq()}`;
         // 会话标题自动生成（用户走查反馈）：自动建会话的标题可能因 seed
         // 为空而缺失——首条真实消息发出后，把侧栏标题同步为消息摘要
@@ -700,6 +839,54 @@ export const useAppStore = create<AppDataState>((set, get) => {
 
     clearStreamError: () => set({ streamError: null }),
 
+    clearTaskHistory: async () => {
+      const result = await getApi().clearTaskHistory();
+      const deleted = new Set(result.deleted_ids);
+      set((s) => ({
+        tasks: s.tasks.filter((task) => !deleted.has(task.id)),
+      }));
+      return result.deleted;
+    },
+
+    deleteTask: async (taskId) => {
+      await getApi().deleteTask(taskId);
+      set((s) => ({ tasks: s.tasks.filter((task) => task.id !== taskId) }));
+    },
+
+    cancelTask: async (taskId) => {
+      const updated = await getApi().cancelTask(taskId);
+      set((s) => ({
+        tasks: s.tasks.map((task) => (task.id === taskId ? updated : task)),
+      }));
+    },
+
+    submitGpuCredential: async (username, credential) => {
+      const request = get().gpuCredentialRequest;
+      if (
+        !request
+        || !username.trim()
+        || !credential.trim()
+        || get().gpuCredentialSubmitting
+      ) return;
+      set({ gpuCredentialSubmitting: true, gpuCredentialError: null });
+      try {
+        await getApi().submitGpuCredential(
+          request.task_id,
+          request.step_id,
+          username,
+          credential,
+        );
+        set({ gpuCredentialRequest: null, gpuCredentialSubmitting: false });
+      } catch (err) {
+        set({
+          gpuCredentialSubmitting: false,
+          gpuCredentialError: err instanceof Error ? err.message : t('gpuCredential.error'),
+        });
+      }
+    },
+
+    dismissGpuCredential: () => set({ gpuCredentialRequest: null, gpuCredentialError: null }),
+
     resetForTest: () => {
       convHandle?.close();
       convHandle = null;
@@ -708,6 +895,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
       convStatus = 'connecting';
       globalStatus = 'connecting';
       lastSeqByCid.clear();
+      resetSeqOnReconnectByCid.clear();
       set({
         booted: false,
         bootError: null,
@@ -724,6 +912,9 @@ export const useAppStore = create<AppDataState>((set, get) => {
         utilHistoryByNode: {},
         connection: 'connecting',
         streamError: null,
+        gpuCredentialRequest: null,
+        gpuCredentialSubmitting: false,
+        gpuCredentialError: null,
         sending: false,
         sendError: null,
         failedDraft: null,

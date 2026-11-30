@@ -35,33 +35,41 @@ class Allocator:
 
     # ---------- 查询 ----------
 
-    def _candidates(self, kind: NodeKind) -> list[HardwareNode]:
-        """该 kind 的**在线**节点，按负载比升序（同负载按配置顺序稳定排序）。"""
+    def _candidates(self, kind: NodeKind, tenant_id: str | None = None) -> list[HardwareNode]:
+        """该 kind 的**在线**节点，按负载比升序（同负载按配置顺序稳定排序）。
+
+        v1.12 租户隔离：私有节点（owner=某租户）只对其所有者可见——
+        ``tenant_id`` 给出时仅纳入 ``owner is None``（全局）或 ``owner == tenant_id``
+        的节点；``tenant_id`` 为 None（无租户上下文，如测试/内部）只纳入全局节点。
+        """
         nodes = [
             node
             for node_id in self._registry.all_ids()
-            if (node := self._registry.get(node_id)).kind == kind and node.status == "online"
+            if (node := self._registry.get(node_id)).kind == kind
+            and node.status == "online"
+            and (node.owner is None or (tenant_id is not None and node.owner == tenant_id))
         ]
         indexed = list(enumerate(nodes))  # 保留配置顺序作稳定次序
         indexed.sort(key=lambda pair: (len(pair[1].allocations) / pair[1].capacity, pair[0]))
         return [node for _, node in indexed]
 
-    def has_online_node(self, kind: NodeKind) -> bool:
+    def has_online_node(self, kind: NodeKind, tenant_id: str | None = None) -> bool:
         """是否存在该 kind 的在线节点（与容量无关）。
 
         返回 False 意味着等待无意义（硬件下线/缺失），调用方应失败步骤。
         """
         return any(
-            self._registry.get(node_id).kind == kind
-            and self._registry.get(node_id).status == "online"
-            for node_id in self._registry.all_ids()
+            node.kind == kind
+            and node.status == "online"
+            and (node.owner is None or (tenant_id is not None and node.owner == tenant_id))
+            for node in (self._registry.get(i) for i in self._registry.all_ids())
         )
 
-    def free_capacity(self, kind: NodeKind) -> int:
+    def free_capacity(self, kind: NodeKind, tenant_id: str | None = None) -> int:
         """该 kind 在线节点剩余租约总数（调度器判断能否立刻开步）。"""
         return sum(
             node.capacity - len(node.allocations)
-            for node in self._candidates(kind)
+            for node in self._candidates(kind, tenant_id)
         )
 
     # ---------- 租约 ----------
@@ -73,13 +81,14 @@ class Allocator:
         task_id: str,
         step_id: str,
         agent_id: str | None = None,
+        tenant_id: str | None = None,
     ) -> Allocation | None:
         """尝试获取一份租约；容量暂满返回 None（不抛错，便于调度器轮询）。
 
         :param agent_id: 记入 Allocation，支撑"哪个 Agent 在用哪块 GPU"
             （§10 演示第 4 条的可观察性）。
         """
-        for node in self._candidates(kind):
+        for node in self._candidates(kind, tenant_id):
             if len(node.allocations) < node.capacity:
                 allocation = Allocation(
                     task_id=task_id,
@@ -96,7 +105,7 @@ class Allocator:
         """同 :meth:`try_lease`，但容量暂满抛 :class:`LeaseDenied`。"""
         allocation = self.try_lease(kind, **kwargs)
         if allocation is None:
-            if not self.has_online_node(kind):
+            if not self.has_online_node(kind, kwargs.get("tenant_id")):
                 raise SchedulingError(
                     f"no online {kind!r} node available (node(s) offline or unregistered)"
                 )

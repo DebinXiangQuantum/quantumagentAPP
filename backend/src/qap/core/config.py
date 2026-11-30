@@ -47,6 +47,8 @@ KNOWN_NODE_KINDS = frozenset({"qpu", "gpu", "cpu"})
 ThinkingLevel = Literal["off", "low", "high", "max"]
 #: 合法思考程度集合（校验/文档共用）
 KNOWN_THINKING_LEVELS = ("off", "low", "high", "max")
+#: 积分使用倍率安全上限（防止误操作把账单放大到不可控量级）
+MAX_BILLING_MULTIPLIER = 1000.0
 
 
 class ConfigError(Exception):
@@ -131,13 +133,41 @@ class BuiltinAgentConfig(_StrictModel):
 
 
 class AgentsConfig(_StrictModel):
-    """``[agents]``：默认模型引用、外部插件目录、内置插件清单与插件状态。"""
+    """``[agents]``：默认模型引用、插件目录、内置插件清单与插件状态。
+
+    ``plugins_dir`` 是管理平台安装插件的可写运行时目录；``bundled_plugins_dir``
+    是随 App 分发的只读插件源目录。两者都按外部插件清单加载，因此 bundled
+    插件在管理 API 中显示为 installed，而不是 builtin。
+    """
 
     default_model_ref: str = Field(min_length=1)
     plugins_dir: str = ""
+    bundled_plugins_dir: str = ""
     builtin: dict[str, BuiltinAgentConfig] = Field(default_factory=dict)
     #: 插件启停状态（来自本地覆盖层；对内置与已安装插件统一生效）
     plugin_state: dict[str, PluginStateConfig] = Field(default_factory=dict)
+
+
+class ChemFlowConfig(_StrictModel):
+    """``[chemflow]``：App 内 ChemFlow CLI 子进程执行配置（v1.12）。
+
+    ``command`` 为空时按环境变量 ``QAP_CHEMFLOW_COMMAND`` 和
+    ``bundled_plugins/chemflow/.venv/bin/chemflow`` 顺序自动发现。发现失败
+    不会阻止平台启动，只会让 chemflow 子 Agent 的报告缺少执行工具。禁止
+    回退到 PATH 或相邻源码树，避免部署行为依赖仓库外代码。
+    """
+
+    enabled: bool = True
+    command: str = ""
+    output_dir: str = "data/chemflow"
+    timeout_seconds: float = Field(default=1800.0, gt=0)
+    max_output_chars: int = Field(default=200_000, ge=1_000)
+    # --- QCL 量子化学语言执行（v1.13）---
+    # qcl_python 为空时依次尝试环境变量 QAP_QCL_PYTHON 与 App 同级
+    # Qchemflow/.venv（已 maturin 安装 qcl-chemistry 的 Python 3.11 运行时）。
+    qcl_python: str = ""
+    qcl_workdir: str = "data/qcl"
+    qcl_timeout_seconds: float = Field(default=120.0, gt=0)
 
 
 class TopologyConfig(_StrictModel):
@@ -181,6 +211,11 @@ class HardwareNodeConfig(_StrictModel):
     model: str = Field(min_length=1)
     capacity: int = Field(ge=1)
     status: Literal["online", "offline"] = "online"
+    #: 所属服务器/主机分组（如 "A100"、"H100"、"EPYC"）——前端按服务器
+    #: 归组、把同一台机器的 GPU/CPU 节点收在一个服务器之下；缺省按 kind/model 派生。
+    host: str | None = Field(default=None, min_length=1)
+    #: SSH 私钥文件名（仅 cpu/gpu）；指向 secrets/ssh 下的密钥，绝不存密钥本体。
+    ssh_key: str | None = Field(default=None, min_length=1)
     topology: TopologyConfig | None = None
     vram_total_gb: float | None = Field(default=None, gt=0)
     cpu_cores: int | None = Field(default=None, ge=1)
@@ -212,6 +247,8 @@ class HardwareNodeConfig(_StrictModel):
             mismatches.append(f"cpu_cores/memory_total_gb are only allowed on kind='cpu' (got {kind!r})")
         if self.exec_url is not None and kind == "qpu":
             mismatches.append("exec_url is only allowed on kind='cpu'/'gpu' (compute nodes)")
+        if self.ssh_key is not None and kind == "qpu":
+            mismatches.append("ssh_key is only allowed on kind='cpu'/'gpu' (compute nodes)")
         if kind == "cpu" and (self.cpu_cores is None) != (self.memory_total_gb is None):
             mismatches.append("cpu metrics require both cpu_cores and memory_total_gb")
         if mismatches:
@@ -306,6 +343,9 @@ class TenantConfig(_StrictModel):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     api_key: str = Field(min_length=1)
+    #: 租户 Key 的环境变量名；启动器先从 secrets 文件加载值，再解析到
+    #: ``api_key``。仓库配置只登记变量名，不保存密钥本体。
+    api_key_env: str | None = Field(default=None, min_length=1)
     max_concurrent_tasks: int = Field(ge=1)
     max_messages_per_day: int = Field(ge=1)
     enabled: bool = True
@@ -331,12 +371,55 @@ class TenancyConfig(_StrictModel):
         return tenants
 
 
+class AuthConfig(_StrictModel):
+    """``[auth]``：账户安全与管理员邮箱白名单。
+
+    ``admin_emails`` 中的邮箱注册/登录后自动映射为 admin 租户角色；
+    不暴露给普通注册接口（公开注册永远是 user）。
+    """
+
+    admin_emails: list[str] = Field(default_factory=list)
+
+
+class BillingConfig(_StrictModel):
+    """``[billing]``：平台积分（点数）计费（模仿中转站按量计费的本地口径）。
+
+    计费口径（全部为可配置的积分单价，amount 一律折算成"积分"）：
+    - 对话：按 token 计费，``points_per_1k_tokens`` × (提示+补全 tokens)/1000；
+      token 由字符数估算（``chars_per_token``），provider 未回传精确 usage 时
+      用估算值（透明标注 source=estimated）。
+    - 算力：``points_per_cpu_second`` / ``points_per_gpu_second`` × 步骤墙钟秒数
+      （按步骤实际落到 cpu/gpu 节点的 duration_ms 计）。
+    - 真机：``points_per_qpu_shot`` × 量子步 shots，但每次真机运行至少收
+      ``min_qpu_charge`` 底价（≥ ¥5，不管 shot 多少都收，对应真机最低消费）。
+    - ``multiplier``：全局积分使用倍率（默认 1×），乘以以上所有实际扣费；
+      管理员可在设置页随时调整（0 = 暂停消耗，1.5 = 加价 50%）。
+    ``initial_balance``：新租户初始积分。
+    """
+
+    enabled: bool = True
+    currency: str = "积分"
+    initial_balance: float = Field(default=1000.0, ge=0)
+    #: 全局使用倍率；0 允许（免费使用），上限防误操作。运行时由 admin 调整。
+    multiplier: float = Field(default=1.0, ge=0, le=MAX_BILLING_MULTIPLIER)
+    points_per_1k_tokens: float = Field(default=1.0, ge=0)
+    points_per_cpu_second: float = Field(default=0.02, ge=0)
+    points_per_gpu_second: float = Field(default=0.2, ge=0)
+    points_per_qpu_shot: float = Field(default=0.1, ge=0)
+    #: 真机每次运行底价（≈¥5；1 积分≈¥0.1）。shots 计费不足底价时按底价收。
+    min_qpu_charge: float = Field(default=50.0, ge=0)
+    chars_per_token: float = Field(default=4.0, gt=0)
+
+
 class AppConfig(_StrictModel):
     """整份 config.toml 的已校验视图（契约 §3 键名契约的完备实现）。"""
 
     server: ServerConfig
     models: dict[str, ModelConfig] = Field(min_length=1)
     agents: AgentsConfig
+    auth: AuthConfig = AuthConfig()
+    chemflow: ChemFlowConfig = ChemFlowConfig()
+    billing: BillingConfig = BillingConfig()
     hardware: HardwareConfig
     storage: StorageConfig = StorageConfig()
     scheduler: SchedulerConfig
@@ -402,6 +485,29 @@ def _apply_demo_key_override(data: dict[str, Any]) -> None:
     for tenant in data.get("tenancy", {}).get("tenants", []):
         if tenant.get("api_key") == DEMO_API_KEY_PLACEHOLDER:
             tenant["api_key"] = override
+
+
+def _resolve_tenant_api_keys(data: dict[str, Any]) -> None:
+    """把租户 ``api_key_env`` 解析为运行时 Key；缺失时 fail-fast。
+
+    错误只包含租户索引和变量名，不回显凭据值。显式 ``api_key`` 保留给
+    测试/本地覆盖；两者同时存在时以显式值为准。
+    """
+    tenants = data.get("tenancy", {}).get("tenants", [])
+    if not isinstance(tenants, list):
+        return  # 结构错误交给 Pydantic 统一报告
+    for index, tenant in enumerate(tenants):
+        if not isinstance(tenant, dict) or tenant.get("api_key") is not None:
+            continue
+        env_name = tenant.get("api_key_env")
+        if not isinstance(env_name, str) or not env_name.strip():
+            continue
+        value = os.environ.get(env_name)
+        if not value or not value.strip():
+            raise ConfigError(
+                f"tenancy.tenants[{index}].api_key_env {env_name!r} is not set"
+            )
+        tenant["api_key"] = value.strip()
 
 
 def _cross_validate(config: AppConfig) -> None:
@@ -484,6 +590,7 @@ def _parse_toml(path: Path) -> dict[str, Any]:
 
 def _validate(data: dict[str, Any], source: Path) -> AppConfig:
     """结构 + 引用完整性校验；失败统一 :class:`ConfigError`。"""
+    _resolve_tenant_api_keys(data)
     _apply_demo_key_override(data)
     try:
         config = AppConfig.model_validate(data)

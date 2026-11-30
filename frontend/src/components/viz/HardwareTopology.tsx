@@ -14,7 +14,8 @@
  * Props 契约：
  *  - nodes: HardwareNode[]（畸形元素丢弃）；
  *  - tasks: Task[]（用于历史任务回溯）；
- *  - history: Record<nodeId, number[]>（利用率滚动窗口）。
+ *  - history: Record<nodeId, number[]>（利用率滚动窗口）；
+ *  - onDeleteTask?: (taskId) => Promise<void>（节点历史删除入口；缺省隐藏）。
  * 失败行为：空数组 → 插画式空态；全部防御式，不崩溃。
  */
 import { useState } from 'react';
@@ -35,6 +36,41 @@ import { QpuTopologyCanvas } from './QpuTopologyCanvas';
 
 const KIND_ORDER: NodeKind[] = ['qpu', 'gpu', 'cpu'];
 const KIND_LABELS: Record<NodeKind, string> = { qpu: 'QPU', gpu: 'GPU', cpu: 'CPU' };
+
+/** 节点所属服务器/主机分组：优先用后端 host 字段，缺省按 kind/name 派生。 */
+function hostOf(node: HardwareNode): string {
+  const explicit = typeof node.host === 'string' ? node.host.trim() : '';
+  if (explicit) return explicit;
+  if (node.kind === 'qpu') return isCloudQpu(node) ? 'LogicalQubit 云' : 'QPU 机群';
+  const base = node.name.includes(' #') ? node.name.split(' #')[0] : node.name;
+  if (node.kind === 'gpu') return base || 'GPU 服务器';
+  return base || 'CPU 服务器';
+}
+
+/** 分组 testid slug（空白转连字符，保留字母数字与中文；供测试定位）。 */
+function hostKey(host: string): string {
+  return host.replace(/\s+/g, '-') || 'host';
+}
+
+/** 按服务器分组（首次出现序），组内按 kind 序（qpu→gpu→cpu）稳定排序。 */
+function groupByHost(nodes: HardwareNode[]): Array<{ host: string; items: HardwareNode[] }> {
+  const order: string[] = [];
+  const map = new Map<string, HardwareNode[]>();
+  for (const node of nodes) {
+    const host = hostOf(node);
+    if (!map.has(host)) {
+      map.set(host, []);
+      order.push(host);
+    }
+    map.get(host)!.push(node);
+  }
+  return order.map((host) => ({
+    host,
+    items: [...map.get(host)!].sort(
+      (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind),
+    ),
+  }));
+}
 
 function isNode(v: unknown): v is HardwareNode {
   return v !== null && typeof v === 'object' && typeof (v as HardwareNode).id === 'string';
@@ -120,9 +156,13 @@ export function HardwareTopology(props: {
   nodes: HardwareNode[];
   tasks: Task[];
   history: Record<string, number[]>;
+  /** 删除历史记录所属任务；运行中任务由 UI 禁用、后端二次校验。 */
+  onDeleteTask?: (taskId: string) => Promise<void>;
 }): JSX.Element {
   const t = useTranslate();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const nodes = (Array.isArray(props.nodes) ? props.nodes : []).filter(isNode);
 
   if (nodes.length === 0) {
@@ -137,28 +177,30 @@ export function HardwareTopology(props: {
   }
 
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
+  const selectedHistory = selected ? nodeHistoryTasks(selected.id, props.tasks) : [];
 
-  return (
-    <div className="hw-topo">
-      {KIND_ORDER.map((kind) => {
-        const group = nodes.filter((n) => n.kind === kind);
-        if (group.length === 0) return null;
-        const online = group.filter((n) => n.status === 'online').length;
-        return (
-          <section key={kind} className="hw-group" data-kind={kind}>
-            <header className="hw-group__header" data-testid={`hw-group-header-${kind}`}>
-              <span className={`hw-group__kind hw-group__kind--${kind}`}>
-                {KIND_LABELS[kind]}
-                {kind === 'qpu' ? (
-                  <span className="hw-group__online mono">
-                    {t('hw.group.online', { online, total: group.length })}
-                  </span>
-                ) : null}
-              </span>
-              <span className="hw-group__count mono">{group.length}</span>
-            </header>
-            <div className="hw-group__grid">
-              {group.map((node) => {
+  /** 关闭详情时清除临时删除态，避免失败提示串到下一次打开的其他节点。 */
+  const closeDrawer = (): void => {
+    setSelectedId(null);
+    setDeletingTaskId(null);
+    setDeleteError(null);
+  };
+
+  /** 删除记录所属整条任务：历史列表按 step 派生，任务删除后该节点的相关行同时消失。 */
+  const deleteHistoryTask = async (taskId: string): Promise<void> => {
+    if (!props.onDeleteTask) return;
+    setDeletingTaskId(taskId);
+    setDeleteError(null);
+    try {
+      await props.onDeleteTask(taskId);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeletingTaskId(null);
+    }
+  };
+
+  const renderCard = (node: HardwareNode): JSX.Element => {
                 const leased = Array.isArray(node.allocations) ? node.allocations.length : 0;
                 const capacity = Number.isFinite(node.capacity) && node.capacity > 0
                   ? Math.floor(node.capacity)
@@ -271,15 +313,44 @@ export function HardwareTopology(props: {
                     ) : null}
                   </button>
                 );
-              })}
-            </div>
+  };
+
+  const hostGroups = groupByHost(nodes);
+
+  return (
+    <div className="hw-topo">
+      {hostGroups.map(({ host, items }) => {
+        const qpuItems = items.filter((n) => n.kind === 'qpu');
+        const onlineQpu = qpuItems.filter((n) => n.status === 'online').length;
+        return (
+          <section
+            key={host}
+            className="hw-host"
+            data-host={host}
+            data-testid={`hw-host-section-${hostKey(host)}`}
+          >
+            <header className="hw-host__header" data-testid={`hw-host-header-${hostKey(host)}`}>
+              <span className="hw-host__name">{host}</span>
+              {qpuItems.length > 0 ? (
+                <span className="hw-host__online mono">
+                  {t('hw.host.online', { online: onlineQpu, total: qpuItems.length })}
+                </span>
+              ) : null}
+              <span className="hw-host__kinds mono">
+                {KIND_ORDER.filter((k) => items.some((n) => n.kind === k))
+                  .map((k) => `${KIND_LABELS[k]}×${items.filter((n) => n.kind === k).length}`)
+                  .join(' · ')}
+              </span>
+              <span className="hw-host__count mono">{items.length}</span>
+            </header>
+            <div className="hw-host__grid">{items.map(renderCard)}</div>
           </section>
         );
       })}
 
       <Drawer
         open={selected !== null}
-        onClose={() => setSelectedId(null)}
+        onClose={closeDrawer}
         title={selected ? t('hw.drawer.title', { name: selected.name }) : ''}
       >
         {selected ? (
@@ -376,18 +447,55 @@ export function HardwareTopology(props: {
               </ul>
             )}
             <h4 className="hw-detail__section">{t('hw.detail.history')}</h4>
-            {nodeHistoryTasks(selected.id, props.tasks).length === 0 ? (
+            {selectedHistory.length === 0 ? (
               <p className="text-faint hw-detail__empty">{t('hw.detail.historyEmpty')}</p>
             ) : (
-              <ul className="hw-detail__history">
-                {nodeHistoryTasks(selected.id, props.tasks).map((h) => (
-                  <li key={`${h.task.id}-${h.stepId}`}>
-                    <span className="truncate">{h.stepName}</span>
-                    <span className="mono text-faint truncate">{h.task.name} · {h.stepId}</span>
-                    <StatusBadge status={h.status} />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="hw-detail__history">
+                  {selectedHistory.map((h) => {
+                    const active = h.task.status === 'pending' || h.task.status === 'running';
+                    const deleting = deletingTaskId === h.task.id;
+                    return (
+                      <li key={`${h.task.id}-${h.stepId}`}>
+                        <span className="hw-detail__history-head">
+                          <span className="truncate">{h.stepName}</span>
+                          <StatusBadge status={h.status} />
+                        </span>
+                        <span className="hw-detail__history-meta">
+                          <span className="mono text-faint truncate">
+                            {h.task.name} · {h.task.id}/{h.stepId}
+                          </span>
+                          {props.onDeleteTask ? (
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              data-testid={`hw-history-delete-${h.task.id}-${h.stepId}`}
+                              aria-label={t('hw.detail.deleteTaskAria', {
+                                name: h.task.name,
+                                id: h.task.id,
+                              })}
+                              title={
+                                active
+                                  ? t('hw.detail.deleteActive')
+                                  : t('hw.detail.deleteTask')
+                              }
+                              disabled={active || deletingTaskId !== null}
+                              onClick={() => void deleteHistoryTask(h.task.id)}
+                            >
+                              {deleting ? t('hw.detail.deletingTask') : t('hw.detail.deleteTask')}
+                            </button>
+                          ) : null}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {deleteError ? (
+                  <p className="hw-detail__error" role="alert">
+                    {t('hw.detail.deleteTaskError', { message: deleteError })}
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         ) : null}

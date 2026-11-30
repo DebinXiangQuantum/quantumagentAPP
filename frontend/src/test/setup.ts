@@ -10,6 +10,29 @@ import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { injectTokenStyles } from '../styles/tokens';
 
+// Node 22+ 在无 --localstorage-file 时把全局 localStorage 置为不可用，
+// jsdom 也未覆盖它，导致依赖 localStorage 的用例报 "Cannot read properties of undefined"。
+// 这里在测试环境补一个内存版 Storage（生产浏览器天然具备，不受影响）。
+function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (k) => map.get(k) ?? null,
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (k) => map.delete(k),
+    setItem: (k, v) => map.set(k, String(v)),
+  } as Storage;
+}
+if (typeof globalThis.localStorage === 'undefined' || globalThis.localStorage === null) {
+  Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true });
+}
+if (typeof globalThis.sessionStorage === 'undefined' || globalThis.sessionStorage === null) {
+  Object.defineProperty(globalThis, 'sessionStorage', { value: memoryStorage(), configurable: true });
+}
+
 injectTokenStyles(document);
 
 // RTL 自动卸载：避免用例间 DOM 泄漏（jsdom 无真实导航）。

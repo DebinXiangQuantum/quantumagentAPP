@@ -68,6 +68,108 @@ describe('useAppStore（fakeApi 驱动）', () => {
     expect(useAppStore.getState().booted).toBe(true);
   });
 
+  it('bootstrap 不恢复 GPU 凭据弹窗（连接沿用预配置密钥链路）', async () => {
+    const tasks = await api.listTasks();
+    setApi({
+      ...api,
+      async listTasks() {
+        return [
+          {
+            ...tasks[0],
+            gpu_credential_pending: [
+              {
+                step_id: 's-gpu',
+                node_id: 'gpu-a100-0',
+                node_name: 'A100 #0',
+                reason: '请输入 GPU 账号和密码',
+              },
+            ],
+          },
+        ];
+      },
+    });
+    await useAppStore.getState().bootstrap();
+    expect(useAppStore.getState().gpuCredentialRequest).toBeNull();
+  });
+
+  it('deleteTask 成功后移除本地任务；失败时保留任务并向上抛错', async () => {
+    await useAppStore.getState().bootstrap();
+    expect(useAppStore.getState().tasks.some((task) => task.id === 't-1')).toBe(true);
+
+    await useAppStore.getState().deleteTask('t-1');
+    expect(useAppStore.getState().tasks.some((task) => task.id === 't-1')).toBe(false);
+
+    setApi({
+      ...api,
+      async deleteTask() {
+        throw new ApiError(409, '任务 t-2 尚未结束', null);
+      },
+    });
+    await expect(useAppStore.getState().deleteTask('t-2')).rejects.toThrow('尚未结束');
+    expect(useAppStore.getState().tasks.some((task) => task.id === 't-2')).toBe(true);
+  });
+
+  it('cancelTask 停止运行中任务并替换为取消态', async () => {
+    await useAppStore.getState().bootstrap();
+    expect(useAppStore.getState().tasks.find((task) => task.id === 't-2')?.status).toBe('running');
+    await useAppStore.getState().cancelTask('t-2');
+    const cancelled = useAppStore.getState().tasks.find((task) => task.id === 't-2');
+    expect(cancelled?.status).toBe('cancelled');
+    expect(cancelled?.steps.find((step) => step.id === 's-4')?.status).toBe('cancelled');
+  });
+
+  it('deleteConversation 清理该会话的消息、任务与缓存并切到下一条', async () => {
+    await useAppStore.getState().bootstrap();
+    await useAppStore.getState().selectConversation('c-2');
+    const templateTask = useAppStore.getState().tasks[0];
+    useAppStore.setState((state) => ({
+      tasks: [
+        ...state.tasks,
+        { ...templateTask, id: 't-900', conversation_id: 'c-2' },
+      ],
+    }));
+    expect(useAppStore.getState().activeConversationId).toBe('c-2');
+    expect(useAppStore.getState().tasks.some((task) => task.conversation_id === 'c-2')).toBe(true);
+
+    await useAppStore.getState().deleteConversation('c-2');
+
+    const state = useAppStore.getState();
+    expect(state.conversations.some((conv) => conv.id === 'c-2')).toBe(false);
+    expect(state.messagesByCid['c-2']).toBeUndefined();
+    expect(state.tasks.some((task) => task.conversation_id === 'c-2')).toBe(false);
+    expect(state.activeConversationId).toBe('c-1');
+  });
+
+  it('bootstrap 默认跳过无密钥渠道，优先选择已配置密钥的模型', async () => {
+    setApi({
+      ...api,
+      async listSelectorModels() {
+        return {
+          models: [
+            {
+              ref: 'claude',
+              provider: 'anthropic',
+              model: 'claude-sonnet-4-5',
+              default_thinking: 'off',
+              has_api_key: false,
+            },
+            {
+              ref: 'glm-5.3-flash',
+              provider: 'openai',
+              model: 'glm-5.3-flash',
+              default_thinking: 'low',
+              has_api_key: true,
+            },
+          ],
+        };
+      },
+    });
+
+    await useAppStore.getState().bootstrap();
+
+    expect(useAppStore.getState().currentModelRef).toBe('glm-5.3-flash');
+  });
+
   it('sendMessage 全链路：用户消息上屏 → 流式累积 → completed 落库', async () => {
     api.setSendScript(() => [
       {
@@ -134,6 +236,17 @@ describe('useAppStore（fakeApi 驱动）', () => {
     await sendP;
   });
 
+  it('202 返回后立即创建空流式占位：首帧到达前即可显示思考动画', async () => {
+    useAppStore.getState().resetForTest();
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    await useAppStore.getState().sendMessage('延迟回答测试');
+    const streaming = useAppStore.getState().streamingByCid[cid];
+    expect(streaming).toBeDefined();
+    expect(streaming?.text).toBe('');
+    expect(streaming?.reasoning).toBe('');
+  });
+
   it('task.updated upsert 新任务；hardware.updated 更新节点与利用率历史（cap）', async () => {
     await useAppStore.getState().bootstrap();
     const nodes = useAppStore.getState().hardwareNodes;
@@ -163,6 +276,28 @@ describe('useAppStore（fakeApi 驱动）', () => {
     expect(history[history.length - 1]).toBeCloseTo(0.2 + (UTIL_HISTORY_CAP + 9) * 0.001, 5);
     // 节点本身被事件数据替换
     expect(useAppStore.getState().hardwareNodes.length).toBe(1);
+  });
+
+  it('GPU 凭据请求来自全局事件；提交后清空且不写本地存储', async () => {
+    await useAppStore.getState().bootstrap();
+    api.emitGlobal({
+      event: 'gpu.credential_required',
+      data: {
+        task_id: 't-1',
+        step_id: 's-0',
+        node_id: 'gpu-a100-0',
+        node_name: 'A100 #0',
+        reason: 'GPU connection requires credentials',
+      },
+    });
+    expect(useAppStore.getState().gpuCredentialRequest?.step_id).toBe('s-0');
+    const spy = vi.spyOn(api, 'submitGpuCredential');
+    await useAppStore.getState().submitGpuCredential('zhenyusen', 'gpu-secret');
+    expect(spy).toHaveBeenCalledWith('t-1', 's-0', 'zhenyusen', 'gpu-secret');
+    expect(useAppStore.getState().gpuCredentialRequest).toBeNull();
+    if (typeof localStorage !== 'undefined') {
+      expect(JSON.stringify(localStorage)).not.toContain('gpu-secret');
+    }
   });
 });
 
@@ -344,6 +479,7 @@ describe('sendMessage 附件参数（v1.3）', () => {
  */
 describe('v1.4 agent.activity / artifact.created 归并', () => {
   let emit: ((e: ConversationStreamEvent) => void) | null = null;
+  let emitStatus: ((status: 'online' | 'connecting' | 'offline') => void) | null = null;
 
   beforeEach(() => {
     const base = createFakeApi();
@@ -353,9 +489,13 @@ describe('v1.4 agent.activity / artifact.created 归并', () => {
       openConversationStream: (
         _cid: string,
         _after: number | null,
-        cb: { onEvent: (e: ConversationStreamEvent) => void },
+        cb: {
+          onEvent: (e: ConversationStreamEvent) => void;
+          onStatus?: (status: 'online' | 'connecting' | 'offline') => void;
+        },
       ) => {
         emit = cb.onEvent;
+        emitStatus = cb.onStatus ?? null;
         return { close: () => undefined };
       },
       openGlobalStream: () => ({ close: () => undefined }),
@@ -380,6 +520,7 @@ describe('v1.4 agent.activity / artifact.created 归并', () => {
   });
   afterEach(() => {
     emit = null;
+    emitStatus = null;
   });
 
   const activity = (seq: number, phase: string, extra: Record<string, unknown> = {}): void => {
@@ -395,6 +536,25 @@ describe('v1.4 agent.activity / artifact.created 归并', () => {
       } as never,
     });
   };
+
+  it('error 事件缺 code/message 时显示可读兜底，不出现 undefined', () => {
+    emit?.({ event: 'error', data: {} } as never);
+    const message = useAppStore.getState().streamError ?? '';
+    expect(message).not.toContain('undefined');
+    expect(message.length).toBeGreaterThan(0);
+  });
+
+  it('会话流 task.updated 不应被误判为“连接异常”（回归：之前落到错误兜底横幅）', () => {
+    useAppStore.setState({ streamError: null });
+    emit?.({
+      event: 'task.updated',
+      data: { task_id: 't-rt', status: 'running', steps: [] },
+    } as never);
+    expect(useAppStore.getState().streamError).toBeFalsy();
+    // 且任务应被 upsert 进任务列表
+    const task = useAppStore.getState().tasks.find((tk) => tk.id === 't-rt');
+    expect(task?.status).toBe('running');
+  });
 
   const lastMessage = (): Message => {
     const list = useAppStore.getState().messagesByCid['c-1'];
@@ -565,6 +725,41 @@ describe('v1.4 agent.activity / artifact.created 归并', () => {
       data: { conversation_id: 'c-1', message_id: 'm-a', delta: '旧包', seq: 9 },
     });
     expect(useAppStore.getState().streamingByCid['c-1']?.text).toBe('第一段');
+  });
+
+  it('completion 携带全文：实时增量全丢失时仍立即显示回答', () => {
+    emit?.({
+      event: 'message.completed',
+      data: {
+        conversation_id: 'c-1',
+        message_id: 'm-recovered',
+        content: '断线后从完成帧恢复的回答',
+        artifacts: [],
+        reasoning: '思考全文',
+      },
+    });
+    const s = useAppStore.getState();
+    expect(s.streamingByCid['c-1']).toBeUndefined();
+    const last = s.messagesByCid['c-1'][s.messagesByCid['c-1'].length - 1];
+    expect(last.id).toBe('m-recovered');
+    expect(last.content).toBe('断线后从完成帧恢复的回答');
+    expect(last.reasoning).toBe('思考全文');
+  });
+
+  it('断线后后端序号重置：新回答不再被旧 seq 游标丢弃', () => {
+    emit?.({
+      event: 'message.delta',
+      data: { conversation_id: 'c-1', message_id: 'm-old', delta: '旧回答', seq: 20 },
+    });
+    emitStatus?.('offline');
+    emitStatus?.('connecting');
+    emit?.({
+      event: 'message.delta',
+      data: { conversation_id: 'c-1', message_id: 'm-new', delta: '重启后的新回答', seq: 1 },
+    });
+    const streaming = useAppStore.getState().streamingByCid['c-1'];
+    expect(streaming?.messageId).toBe('m-new');
+    expect(streaming?.text).toBe('重启后的新回答');
   });
 });
 

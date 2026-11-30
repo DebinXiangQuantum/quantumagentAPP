@@ -4,7 +4,8 @@
  * 说明：
  *  - 传输层为 EventSource；本文件只定义事件名与 data 载荷形状；
  *  - 会话流事件按 seq 单调递增，客户端 `?after=<eventId>` 断线续传；
- *  - 全局流（/api/v1/events）只有 task.updated / hardware.updated / error。
+ *  - 全局流（/api/v1/events）为 task.updated / hardware.updated /
+ *    gpu.credential_required / error。
  */
 
 export interface MessageDeltaData {
@@ -25,6 +26,8 @@ export interface MessageReasoningData {
 export interface MessageCompletedData {
   conversation_id: string;
   message_id: string;
+  /** 助手回复全文；断线导致增量缺失时由前端用作兜底。 */
+  content?: string;
   artifacts: import('./domain').Artifact[];
   /** v1.1：思考全文（可为空串；畸形缺省按 '' 降级） */
   reasoning?: string;
@@ -38,6 +41,15 @@ export interface TaskUpdatedData {
 
 export interface HardwareUpdatedData {
   nodes: import('./domain').HardwareNode[];
+}
+
+/** GPU 代码步实际要连接计算节点时触发；前端弹出一次性凭据输入框。 */
+export interface GpuCredentialRequiredData {
+  task_id: string;
+  step_id: string;
+  node_id: string;
+  node_name: string;
+  reason: string;
 }
 
 export interface ErrorEventData {
@@ -86,12 +98,15 @@ export type ConversationStreamEvent =
   | { event: 'message.completed'; data: MessageCompletedData }
   | { event: 'agent.activity'; data: AgentActivityData }
   | { event: 'artifact.created'; data: ArtifactCreatedData }
+  // 会话流也会收到本会话的 task.updated（bus.matches）——用于任务卡片实时刷新
+  | { event: 'task.updated'; data: TaskUpdatedData }
   | { event: 'error'; data: ErrorEventData };
 
 /** 全局流事件 */
 export type GlobalStreamEvent =
   | { event: 'task.updated'; data: TaskUpdatedData }
   | { event: 'hardware.updated'; data: HardwareUpdatedData }
+  | { event: 'gpu.credential_required'; data: GpuCredentialRequiredData }
   | { event: 'error'; data: ErrorEventData };
 
 /** 连接状态（顶栏状态灯语义） */

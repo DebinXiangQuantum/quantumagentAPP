@@ -67,14 +67,34 @@ class TestStreamFilters:
     async def test_global_stream_only_task_and_hardware(self) -> None:
         """全局流（/api/v1/events）只转发 task.updated / hardware.updated。"""
         bus = EventBus()
-        sub = bus.subscribe(None)
+        sub = bus.subscribe(None, tenant_id="demo")
         bus.publish("message.delta", {"delta": "x"}, conversation_id="c-1")
         bus.publish("message.completed", {}, conversation_id="c-1")
-        bus.publish("task.updated", {"task_id": "t-1"}, conversation_id="c-1")
+        bus.publish(
+            "task.updated", {"task_id": "t-1"}, conversation_id="c-1", tenant_id="demo"
+        )
         bus.publish("hardware.updated", {"nodes": []})
         bus.publish("error", {"code": "x", "message": "y"}, conversation_id="c-1")
         await asyncio.sleep(0)
         assert [e.name for e in drain(sub)] == ["task.updated", "hardware.updated"]
+
+    async def test_global_stream_isolated_by_tenant(self) -> None:
+        """不同租户的 task.updated 不得进入彼此的全局流。"""
+        bus = EventBus()
+        alice = bus.subscribe(None, tenant_id="alice")
+        bob = bus.subscribe(None, tenant_id="bob")
+        bus.publish("task.updated", {"task_id": "t-1"}, tenant_id="alice")
+        bus.publish("task.updated", {"task_id": "t-1"}, tenant_id="bob")
+        bus.publish("hardware.updated", {"nodes": []})
+        await asyncio.sleep(0)
+        assert [(e.name, e.tenant_id) for e in drain(alice)] == [
+            ("task.updated", "alice"),
+            ("hardware.updated", None),
+        ]
+        assert [(e.name, e.tenant_id) for e in drain(bob)] == [
+            ("task.updated", "bob"),
+            ("hardware.updated", None),
+        ]
 
     async def test_ordering_preserved_per_subscriber(self) -> None:
         bus = EventBus()
@@ -116,10 +136,11 @@ class TestReplay:
         bus = EventBus()
         bus.publish("message.delta", {}, conversation_id="c-1")
         bus.publish("message.delta", {}, conversation_id="c-2")
-        bus.publish("task.updated", {}, conversation_id="c-1")
+        bus.publish("task.updated", {}, conversation_id="c-1", tenant_id="demo")
         assert len(bus.replay(0, conversation_id="c-2")) == 1  # 只有自己的 delta
         assert len(bus.replay(0, conversation_id="c-1")) == 2  # delta + task.updated
-        assert len(bus.replay(0, conversation_id=None)) == 1  # 全局只见 task.updated
+        assert len(bus.replay(0, conversation_id=None, tenant_id="alice")) == 0
+        assert len(bus.replay(0, conversation_id=None, tenant_id="demo")) == 1
 
 
 class TestSubscriberLifecycle:

@@ -22,6 +22,12 @@
   justify-content: space-between;
   gap: var(--space-8);
 }
+
+.dag-view__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .dag-view__task-name {
   /* §5.1：flex 子项 min-width:0 + 截断，防止长标题把徽标挤出/自身不可见 */
   flex: 1;
@@ -141,6 +147,46 @@
   color: var(--text-faint);
 }
 .hw-group__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+  gap: var(--space-12);
+}
+
+/* v1.10：按服务器（host）分组的硬件区块 */
+.hw-host {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-12);
+  background: var(--bg-elevated, transparent);
+}
+.hw-host__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-bottom: var(--space-12);
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hw-host__name {
+  font-weight: 600;
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+}
+.hw-host__online {
+  font-weight: 400;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.hw-host__kinds {
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+}
+.hw-host__count {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+}
+.hw-host__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
   gap: var(--space-12);
@@ -389,6 +435,21 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
+}
+.hw-detail__history-head,
+.hw-detail__history-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.hw-detail__history-meta .btn {
+  flex-shrink: 0;
+}
+.hw-detail__error {
+  color: var(--danger);
+  font-size: var(--fs-caption);
 }
 
 /* ============ DAG v1.3：实测行 / 下钻角标 / 面包屑 / 时间线 ============ */

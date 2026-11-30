@@ -3,7 +3,8 @@
 不变量（本模块强制或配合校验）：
 - ``utilization ∈ [0,1]`` 且必须有限（NaN/±inf 拒绝）；
 - 所有带 ``-`` 前缀的 id 由 :class:`qap.core.ids.IdGenerator` 产生，
-  本模块只做形状校验（前缀正确性），全局唯一性由生成器保证；
+  本模块只做形状校验（前缀正确性）；任务 id 由租户任务库保证租户内唯一，
+  其余领域 id 的全局唯一性由生成器保证；
 - Artifact 载荷在**构造时**即校验（非法载荷生成侧拒绝，见 artifacts.py）。
 """
 
@@ -170,6 +171,17 @@ class Step(BaseModel):
         return value
 
 
+class GpuCredentialPending(BaseModel):
+    """任务序列化后可恢复的 GPU 凭据请求（只含定位信息，不含凭据）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step_id: str
+    node_id: str
+    node_name: str
+    reason: str
+
+
 class Task(BaseModel):
     """编排单位（契约 §4 Task）：步骤集合构成 DAG。"""
 
@@ -181,6 +193,8 @@ class Task(BaseModel):
     name: str = Field(min_length=1)
     status: TaskStatus = "pending"
     steps: list[Step] = Field(default_factory=list)
+    #: 等待用户输入 GPU 账号/密码的步骤；随 Task 持久化以便页面重载后恢复弹窗。
+    gpu_credential_pending: list[GpuCredentialPending] = Field(default_factory=list)
     created_at: str
 
     #: 该任务被提交时所处的工作深度（0=会话主运行；≥1=dispatch 子运行内，
@@ -191,6 +205,16 @@ class Task(BaseModel):
     #: counts artifact 以此为 SSE 锚点并回写消息产物列表）。运行时内部
     #: 字段，不序列化；非工具路径提交（测试直提）为 None。
     _message_id: str | None = PrivateAttr(default=None)
+
+    #: GPU 连接凭据（仅任务生命周期内的内存态；不序列化、不落库）。
+    _gpu_credential: str | None = PrivateAttr(default=None)
+
+    #: 与 ``_gpu_credential`` 配套的 GPU 账号；同样只存在于任务内存。
+    _gpu_username: str | None = PrivateAttr(default=None)
+
+    #: 已向用户发起凭据请求、当前不能再次启动的步骤 id。调度器轮询时据此
+    #: 保持步骤 pending，避免重复弹窗和空转。
+    _gpu_credential_waiting: dict[str, str] = PrivateAttr(default_factory=dict)
 
 
 class Allocation(BaseModel):
@@ -226,6 +250,10 @@ class HardwareNode(BaseModel):
     name: str
     model: str
     status: NodeStatus = "online"
+    #: v1.10 所属服务器/主机分组（前端按服务器归组 GPU/CPU 节点）；None=未分组。
+    host: str | None = None
+    #: v1.12 私有节点归属租户（None=全局/共享节点，任何租户可调度）。
+    owner: str | None = None
     utilization: float = 0.0
     capacity: int = Field(ge=1)
     metrics: dict[str, Any] | None = None

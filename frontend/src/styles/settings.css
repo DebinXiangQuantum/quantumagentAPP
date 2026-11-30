@@ -432,3 +432,61 @@
   font-size: var(--fs-caption);
   color: var(--text-secondary);
 }
+
+/* ============ v1.10 服务器与计算节点（节点管理） ============ */
+.settings-badge {
+  font-size: var(--fs-caption);
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--accent-cyan);
+  border: 1px solid var(--accent-cyan);
+  opacity: 0.85;
+}
+.settings-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  border: 1px solid var(--danger, #d66);
+  border-radius: var(--radius-md, 8px);
+  color: var(--danger, #d66);
+  font-size: var(--fs-body);
+}
+.settings-error-text { color: var(--danger, #d66); font-size: var(--fs-caption); }
+.nodes-host { margin-bottom: var(--space-16); }
+.nodes-host__title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  margin: 0 0 var(--space-8);
+  color: var(--text-primary);
+}
+.settings-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
+.settings-table th,
+.settings-table td {
+  text-align: left;
+  padding: var(--space-6, 6px) var(--space-8);
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+.settings-table th { color: var(--text-faint); font-weight: 500; font-size: var(--fs-caption); }
+.nodes-id { color: var(--text-faint); font-size: var(--fs-caption); }
+.nodes-actions { display: flex; gap: var(--space-6, 6px); white-space: nowrap; }
+.node-kind, .node-status {
+  font-size: var(--fs-caption);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+}
+.node-kind--gpu { color: var(--accent-cyan); }
+.node-kind--cpu { color: var(--text-secondary); }
+.node-status--online { color: var(--success, #4caf7d); }
+.node-status--offline { color: var(--text-faint); }
+.nodes-form { margin-top: var(--space-12); }
+.settings-form__title { font-size: var(--fs-body); font-weight: 600; margin: 0 0 var(--space-8); }
+.settings-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-12);
+}
+.settings-field--wide { grid-column: 1 / -1; }
+.settings-form__actions { display: flex; gap: var(--space-8); margin-top: var(--space-12); }

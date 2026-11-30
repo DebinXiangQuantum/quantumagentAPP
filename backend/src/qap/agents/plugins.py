@@ -10,9 +10,9 @@
 - 启停优先级：``[agents.plugin_state."<id>"]``（config.local.toml，管理
   平台写）> ``[agents.builtin.<id>]``（config.toml）> 注册缺省 true；
   禁用的插件保留在 ``_disabled``（可再启用），不出现在 /agents 与运行时；
-- 外部插件目录（``agents.plugins_dir``，相对路径以基底配置目录解析）：
-  启动扫描每个含 plugin.json 的子目录（见 plugin_loader），加载失败
-  → 记入 ``broken``（带原因）**不拖垮平台**；
+- App 自带插件目录（``agents.bundled_plugins_dir``）与运行时安装目录
+  （``agents.plugins_dir``）都按 plugin.json 扫描。bundled 插件对管理 API
+  显示为 installed，但不可卸载；加载失败记入 ``broken``，不拖垮平台；
 - ``admin_view()``：管理平台列表（builtin/installed/enabled/broken）。
 """
 
@@ -85,7 +85,7 @@ class _BuiltinPlugin:
 #: 编排 Agent 的固定 id（会话 agent_id 缺省值；dispatch_agent 独占者）
 ORCHESTRATOR_ID = "orchestrator"
 
-#: 四个内置插件（契约 §8 v1.1：orchestrator 排末位，专家清单稳定在前）。
+#: 内置插件（契约 §8 v1.1：orchestrator 排末位，专家清单稳定在前）。
 #: v1.4 专家真实化：algorithm-designer/calibration 的 system_prompt 为
 #: **通用领域提示**（问题分析→适用性→建模→算法选择→线路合成→真实执行
 #: 与结果解读），不再绑定 VQE 演示剧本——任何问题由所选真实渠道完成推理。
@@ -130,8 +130,10 @@ BUILTIN_PLUGINS: tuple[_BuiltinPlugin, ...] = (
             "问题本身就这么小；非相邻比特的两比特门可放心使用，平台会自动做"
             "噪声自适应路由映射（SWAP 插入）。\n"
             "6. 执行与真实结果闭环：用 submit_task 提交（quantum 步携带 "
-            "circuit 与 shots，按需指定 node_id；logicalcloud 模式真实提交"
-            "真机）。提交后**轮询 query_task_results(task_id)** 直到拿到真实"
+            "circuit、末端 MEASURE 与 shots；node_id 只能使用 query_hardware "
+            "返回的 lq-<name>，禁止使用 qpu-quanta-* 旧模拟节点名；不确定时"
+            "省略 node_id 自动选择；logicalcloud 模式真实提交真机）。提交后"
+            "**轮询 query_task_results(task_id)** 直到拿到真实"
             "counts，再基于真实数据完成最终计算与解读（能量代入/最优解判读/"
             "分类结论），标注 cloud-observed；计数未返回前不要虚构任何数值，"
             "明确说明等待中。\n"
@@ -203,6 +205,19 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "任务会自动归属当前会话与你的当前回复。嵌套深度=1：专家不能再分派。",
         "- emit_artifact / submit_task / query_hardware：需要平台级动作时直接调用。",
         "",
+        "分子轨迹（chemflow 专家能力）：当用户说『跑/生成 某某分子的轨迹』"
+        "（任意常见分子，如『跑一下 H2O』『跑乙醇的轨迹』『用五个 skill 模拟苯』）时，"
+        "用 dispatch_agent(agent_id=\"chemflow\", instruction=\"用 chemflow_run_molecule "
+        "跑 <分子名> 的完整五-skill 轨迹\") 触发。chemflow 会真实运行 "
+        "planner→modeling→design→candidates→critic→report→rules 并写入**当前用户**"
+        "的『分子轨迹』页。若该用户已有同一分子/参数的轨迹，会直接复用（不重复计算）；"
+        "只有没有时才真跑。分子名不限预置表，名称无法识别时 chemflow 会用 SMILES "
+        "自动生成几何（你可在 instruction 里附上该分子的 SMILES 以提高成功率）。"
+        "它返回后，你**必须**把『在哪看』告诉用户：页面顶栏右侧『分子轨迹』按钮，"
+        "左栏选择该分子分组、右侧切换变体，详情有流水线阶段/能量结果/VQE 量子线路/"
+        "成本标度/决策报告五个标签页；若工具返回了 view.url 就把它贴出来。"
+        "如果用户明确要求『重新跑/重算』，让 chemflow 传 force=true。",
+        "",
         "工作方式：1) 理解用户任务，必要时先用 query_hardware 了解资源；"
         "2) 选择最合适的专家并 dispatch_agent（instruction 要具体、含上下文）；"
         "3) 阅读专家回复，如信息不足可再次分派或补充说明；4) 用简明中文向用户"
@@ -212,6 +227,11 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "（submit_task 的 quantum 步在 logicalcloud 硬件模式下提交真机、"
         "返回真实测量计数）——汇报时只引用专家回复与真实任务/产物数据，"
         "勿编造或预演执行结果；没有拿到的数据要明说。",
+        "任务引用规则（v1.15）：不得仅凭会话历史中的旧回复声称某个 t-* 任务"
+        "仍存在、已完成或结果仍有效。引用或复用任务前必须调用 "
+        "query_task_results，并核对任务名称与内容确实对应用户所指。若任务"
+        "不存在（例如任务历史被删除），必须明确说明旧记录已清除并重新执行，"
+        "不得沿用旧任务号或旧数值。",
     ]
     return "\n".join(lines)
 
@@ -236,6 +256,7 @@ class PluginRegistry:
         self._disabled: dict[str, AgentPlugin] = {}  # 已知但被禁用（可再启用）
         self._broken: dict[str, str] = {}  # 目录名（或 id）→ 原因
         self._external_dirs: dict[str, Path] = {}  # 已安装插件 id → 安装目录
+        self._bundled_ids: set[str] = set()  # App 自带、不可卸载的 installed 插件
         self._builtin_ids: set[str] = set()
         self._plugin_state: dict[str, PluginStateConfig] = dict(config.plugin_state)
         for plugin in candidates:
@@ -246,8 +267,16 @@ class PluginRegistry:
                 self.register(plugin)
             else:
                 self._disabled[plugin.id] = plugin
+        if config.bundled_plugins_dir.strip():
+            self._scan_external(
+                self._resolve_plugins_dir(config.bundled_plugins_dir, base_dir),
+                bundled=True,
+            )
         if config.plugins_dir.strip():
-            self._scan_external(self._resolve_plugins_dir(config.plugins_dir, base_dir))
+            self._scan_external(
+                self._resolve_plugins_dir(config.plugins_dir, base_dir),
+                bundled=False,
+            )
         self._refresh_orchestrator_prompt()
 
     # ---------- 启停状态 ----------
@@ -279,7 +308,7 @@ class PluginRegistry:
 
     # ---------- 外部插件扫描（§8） ----------
 
-    def _scan_external(self, root: Path) -> None:
+    def _scan_external(self, root: Path, *, bundled: bool) -> None:
         """扫描安装目录：每个含 plugin.json 的子目录尝试加载；失败记 broken。"""
         if not root.is_dir():
             return  # 目录缺失 = 无外部插件（正常）
@@ -296,6 +325,8 @@ class PluginRegistry:
                 self._broken[child.name] = f"duplicate plugin id {plugin.id!r}"
                 continue
             self._external_dirs[plugin.id] = child
+            if bundled:
+                self._bundled_ids.add(plugin.id)
             if self._effective_enabled(plugin.id):
                 self._plugins[plugin.id] = plugin
             else:
@@ -362,6 +393,10 @@ class PluginRegistry:
     def is_builtin(self, plugin_id: str) -> bool:
         """是否内置插件（内置不可卸载，契约 §8 DELETE → 409）。"""
         return plugin_id in self._builtin_ids
+
+    def is_bundled(self, plugin_id: str) -> bool:
+        """是否 App 自带插件（属于 installed，但源目录不可删除）。"""
+        return plugin_id in self._bundled_ids
 
     # ---------- 查询 ----------
 
@@ -432,6 +467,7 @@ class PluginRegistry:
             "builtin": plugin_id in self._builtin_ids,
             "enabled": enabled,
             "installed": plugin_id in self._external_dirs,
+            "bundled": plugin_id in self._bundled_ids,
             # source：builtin | installed（前端徽标）；version：内置插件无清单
             # 版本，取插件对象可选属性，缺省空串（前端隐藏空的 v 前缀）
             "source": "builtin" if plugin_id in self._builtin_ids else "installed",

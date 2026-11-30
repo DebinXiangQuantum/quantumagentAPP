@@ -99,6 +99,15 @@ const SUBTASK: Task = {
 };
 
 describe('DagView（结构模式，v1.3 几何）', () => {
+  it('运行中任务显示停止按钮；结束时隐藏', () => {
+    const onCancel = vi.fn();
+    const { rerender } = render(<DagView task={TASK} onCancel={onCancel} />);
+    fireEvent.click(screen.getByTestId('dag-cancel-t-1'));
+    expect(onCancel).toHaveBeenCalledWith('t-1');
+    rerender(<DagView task={{ ...TASK, status: 'succeeded' }} onCancel={onCancel} />);
+    expect(screen.queryByTestId('dag-cancel-t-1')).toBeNull();
+  });
+
   it('每步一节点：等宽 id、kind 色类、状态徽标；节点 232×92', () => {
     render(<DagView task={TASK} />);
     const n0 = screen.getByTestId('dag-node-s-0');

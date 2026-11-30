@@ -1,8 +1,8 @@
 """B4 管理 API（渠道池）测试（契约 §5 v1.1：ModelChannel CRUD 脱敏）。
 
 四类场景映射：
-- 不变量：GET 绝不回传密钥明文（api_key_inline 只体现为 has_api_key）；
-  内联密钥只落 config.local.toml（gitignored），基底渠道不可删。
+- 不变量：GET 绝不回传密钥明文；管理 API 不接受明文凭据写盘，
+  基底渠道不可删。
 - 非法输入拒绝：provider/default_thinking 非法 → 422；缺 model → 422；
   openai 缺 base_url → 422。
 - 负样本：DELETE 基底渠道 → 409；DELETE 被 agents.default_model_ref 引用

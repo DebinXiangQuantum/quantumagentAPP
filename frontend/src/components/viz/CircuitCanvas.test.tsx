@@ -152,6 +152,25 @@ describe('CircuitCanvas v1.5 符号修订', () => {
     expect(rz.textContent).not.toContain('RZ(');
   });
 
+  it('宽角度标签限制在门框内：长标签使用 textLength，门框随格点加宽', () => {
+    render(
+      <CircuitCanvas
+        payload={{
+          qubits: 1,
+          operations: [{ id: 'op-wide', gate: 'RX', targets: [0], params: [-0.25] }],
+        }}
+      />,
+    );
+    const gate = screen.getByTestId('circuit-gate-op-wide');
+    const box = gate.querySelector('rect');
+    const label = gate.querySelector('text');
+    expect(Number(box?.getAttribute('width'))).toBeGreaterThan(56);
+    expect(Number(label?.getAttribute('textLength'))).toBeLessThanOrEqual(
+      Number(box?.getAttribute('width')),
+    );
+    expect(label?.getAttribute('lengthAdjust')).toBe('spacingAndGlyphs');
+  });
+
   it('tooltip 含角度：悬停 RX 显示 RX(0.11)', () => {
     render(<CircuitCanvas payload={V15_PAYLOAD} />);
     fireEvent.mouseEnter(screen.getByTestId('circuit-gate-op-0'));
@@ -196,5 +215,25 @@ describe('CircuitCanvas v1.5 符号修订', () => {
     const rzz = screen.getByTestId('circuit-gate-op-2');
     expect(rzz).toHaveTextContent('RZZ'); // 两点形状仍在，标签退化为门名
     expect(rzz.textContent).not.toContain('RZZ(');
+  });
+});
+
+describe('CircuitCanvas 旧数据兼容', () => {
+  it('缺 id / theta / 小写 CNOT 仍能渲染且 test id 唯一', () => {
+    render(
+      <CircuitCanvas
+        payload={{
+          qubits: 2,
+          operations: [
+            { gate: 'rx', targets: [0], theta: -0.25 },
+            { gate: 'cnot', targets: [0, 1] },
+          ],
+        }}
+      />,
+    );
+    const gates = document.querySelectorAll('[data-testid^="circuit-gate-"]');
+    expect(gates).toHaveLength(2);
+    expect(new Set(Array.from(gates).map((g) => g.getAttribute('data-testid'))).size).toBe(2);
+    expect(screen.getByText('RX(-0.25)')).toBeInTheDocument();
   });
 });

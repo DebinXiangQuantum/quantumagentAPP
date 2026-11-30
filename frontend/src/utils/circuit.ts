@@ -41,8 +41,20 @@ function isInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n);
 }
 
-/** 单个 op 的防御式校验（返回 null 表示丢弃）。params 仅保留有限数值。 */
-function parseOp(raw: unknown, displayQubits: number): CircuitOperation | null {
+/** 受控门：双 targets 且无 controls 的旧写法可确定推断首项为控制位。 */
+const CONTROL_INFER_GATES = new Set([
+  'CNOT', 'CX', 'CY', 'CZ', 'CRX', 'CRY', 'CRZ', 'CP',
+]);
+
+/**
+ * 单个 op 的防御式校验（返回 null 表示丢弃）。
+ * ``fallbackId`` 对应原始下标，用于修复缺失/重复 id 造成的 React key 冲突。
+ */
+function parseOp(
+  raw: unknown,
+  displayQubits: number,
+  fallbackId: string,
+): CircuitOperation | null {
   if (raw === null || typeof raw !== 'object') return null;
   const o = raw as Partial<CircuitOperation>;
   if (typeof o.gate !== 'string' || o.gate.length === 0) return null;
@@ -50,16 +62,26 @@ function parseOp(raw: unknown, displayQubits: number): CircuitOperation | null {
   // 截断后不可见的 qubit 同样丢弃（计入 dropped）
   const inRange = (v: unknown): boolean => isInt(v) && v >= 0 && v < displayQubits;
   if (!o.targets.every(inRange)) return null;
-  const controls = Array.isArray(o.controls) ? o.controls.filter(isInt) : [];
-  if (!controls.every((c) => c >= 0 && c < displayQubits)) return null;
+  if (o.controls !== undefined && !Array.isArray(o.controls)) return null;
+  const controls = Array.isArray(o.controls) ? [...o.controls] : [];
+  if (!controls.every((c) => inRange(c))) return null;
+  let gate = o.gate.trim().toUpperCase();
+  let targets = [...o.targets];
+  if (CONTROL_INFER_GATES.has(gate) && targets.length === 2 && controls.length === 0) {
+    controls.push(targets[0]);
+    targets = [targets[1]];
+  }
   // v1.5 params：非数组/全畸形 → undefined（调用方退化显示门名）
-  const finite = Array.isArray(o.params)
+  let finite = Array.isArray(o.params)
     ? o.params.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
     : [];
+  if (finite.length === 0 && typeof o.theta === 'number' && Number.isFinite(o.theta)) {
+    finite = [o.theta];
+  }
   return {
-    id: typeof o.id === 'string' ? o.id : '',
-    gate: o.gate,
-    targets: [...o.targets],
+    id: typeof o.id === 'string' && o.id.length > 0 ? o.id : fallbackId,
+    gate,
+    targets,
     controls,
     ...(finite.length > 0 ? { params: finite } : {}),
   };
@@ -83,15 +105,27 @@ export function layoutCircuit(payload: unknown): CircuitLayoutResult {
   let dropped = 0;
   let droppedAfterMeasure = 0;
   const columnMasks: number[] = [];
+  const usedIds = new Set<string>();
   // v1.5 测量后不变量：比特一旦 MEASURE，后续作用它的操作全部剔除
   const measuredQubits = new Set<number>();
 
-  for (const rawOp of p.operations) {
-    const op = parseOp(rawOp, displayQubits);
+  for (const [index, rawOp] of p.operations.entries()) {
+    let fallbackId = `op-${index}`;
+    let duplicate = 0;
+    while (usedIds.has(fallbackId)) {
+      duplicate += 1;
+      fallbackId = `op-${index}-${duplicate}`;
+    }
+    const op = parseOp(rawOp, displayQubits, fallbackId);
     if (!op) {
       dropped += 1;
       continue;
     }
+    // 显式 id 重复时同样重分配，保证 SVG/React key 唯一且稳定。
+    if (usedIds.has(op.id)) {
+      op.id = fallbackId;
+    }
+    usedIds.add(op.id);
     const touched = [...op.targets, ...(op.controls ?? [])];
     if (touched.some((q) => measuredQubits.has(q))) {
       dropped += 1;
@@ -140,15 +174,16 @@ export function gateShape(op: CircuitOperation): GateShape {
 }
 
 /**
- * v1.5 旋转门角度标签：params[0] 为有限**非负**值 → 两位小数字符串；
- * 缺失/畸形/负值 → null（调用方退化为仅门名，不崩溃）。
- * 负角度按畸形降级是渲染层约定（后端契约 θ 为有限角度，负值视为异常输入）。
+ * 旋转门角度标签：params[0] 优先，畸形时回退旧 theta；有限值显示两位小数。
+ * 缺失/非有限值 → null（调用方退化为仅门名）。负角度物理合法，必须原样显示。
  */
 export function angleLabelOf(op: CircuitOperation): string | null {
-  const v = op.params?.[0];
+  const param = op.params?.[0];
+  const raw = typeof param === 'number' && Number.isFinite(param) ? param : op.theta;
   // 仅畸形（非数/NaN/Inf）退化门名；**负角度物理合法**（如 UCCSD 的
   // RX(-θ/2)），必须原样显示——集成走查修订（原实现按提示词字面把负值
   // 一并退化，属实现错误）
+  const v = raw;
   if (typeof v !== 'number' || !Number.isFinite(v)) return null;
   return v.toFixed(2);
 }

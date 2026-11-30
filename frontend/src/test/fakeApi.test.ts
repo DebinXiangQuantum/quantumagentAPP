@@ -9,7 +9,7 @@
  *  3. 附件：kind 判定 / 8MB 上限 / 空文件 422；attachment_ids 落库与
  *     未知 id 422；lastSendCall 记录请求体；
  *  4. 管理端：PUT 校验（provider 仅 openai|anthropic、非法 thinking 422、
- *     api_key_inline 只体现 has_api_key）；DELETE 基底 409 / 本地覆盖可删 /
+ *     渠道不保存明文凭据）；DELETE 基底 409 / 本地覆盖可删 /
  *     未知 404；插件安装/启停/卸载（builtin 409）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

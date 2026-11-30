@@ -19,6 +19,10 @@ import { parseTenantRole } from '../../types/domain';
 import { ModelThinkingSection } from './ModelThinkingSection';
 import { ChannelsSection } from './ChannelsSection';
 import { PluginsSection } from './PluginsSection';
+import { NodesSection } from './NodesSection';
+import { MyChannelsSection } from './MyChannelsSection';
+import { MyNodesSection } from './MyNodesSection';
+import { CreditsSection } from './CreditsSection';
 
 export function SettingsPage(): JSX.Element {
   const t = useTranslate();
@@ -43,8 +47,10 @@ export function SettingsPage(): JSX.Element {
           </button>
         </header>
 
+        <CreditsSection admin={isAdmin} />
         <ModelThinkingSection />
-        {isAdmin ? <ChannelsSection adminBadge /> : null}
+        {isAdmin ? <ChannelsSection adminBadge /> : <MyChannelsSection />}
+        {isAdmin ? <NodesSection adminBadge /> : <MyNodesSection />}
         {isAdmin ? <PluginsSection adminBadge /> : null}
       </div>
     </section>

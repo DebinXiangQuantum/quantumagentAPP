@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import Request
 
 from qap.api.state import AppState
+from qap.auth.service import AuthPrincipal
 from qap.core.errors import AuthError, ForbiddenError
 from qap.tenancy.service import TenantContext
 
@@ -20,6 +21,26 @@ def get_state(request: Request) -> AppState:
     return state
 
 
+def extract_auth_token(request: Request) -> str:
+    """按契约提取 Bearer 令牌；SSE 无头时回退 ``?api_key=``。
+
+    存在 Authorization 头但方案不是 Bearer 时直接拒绝，避免双来源歧义。
+    """
+    header = request.headers.get("authorization", "")
+    if header.startswith(_BEARER_PREFIX):
+        api_key = header[len(_BEARER_PREFIX):].strip()
+    elif not header:
+        api_key = request.query_params.get("api_key", "")
+    else:
+        raise AuthError("Authorization header must be 'Bearer <api_key>'")
+    if not api_key:
+        raise AuthError(
+            "Missing API key: use 'Authorization: Bearer <api_key>' header"
+            " or '?api_key=' query parameter (SSE/EventSource)"
+        )
+    return api_key
+
+
 def require_tenant(request: Request) -> TenantContext:
     """API Key → TenantContext（401/403 语义在 TenantService）。
 
@@ -33,21 +54,23 @@ def require_tenant(request: Request) -> TenantContext:
     已知权衡（原型接受，待生产收紧）：查询参数可能进入访问日志；生产部署
     应换用一次性 ticket 或 Cookie 方案，见 docs/ARCHITECTURE.md §13。
     """
-    header = request.headers.get("authorization", "")
-    if header.startswith(_BEARER_PREFIX):
-        api_key = header[len(_BEARER_PREFIX):].strip()
-    elif not header:
-        api_key = request.query_params.get("api_key", "")
-    else:
-        # 存在 Authorization 头但非 Bearer 方案 → 直接拒绝
-        raise AuthError("Authorization header must be 'Bearer <api_key>'")
-    if not api_key:
-        raise AuthError(
-            "Missing API key: use 'Authorization: Bearer <api_key>' header"
-            " or '?api_key=' query parameter (SSE/EventSource)"
-        )
+    api_key = extract_auth_token(request)
     state = get_state(request)
+    # 先解析注册用户会话；未知令牌再回退配置中的 legacy demo/admin Key。
+    # 用户令牌对应的动态租户由 AuthService 在解析时幂等注册。
+    principal = state.auth.resolve_token(api_key)
+    if principal is not None:
+        return state.tenants.authenticated_context(principal.tenant_id)
     return state.tenants.authenticate(api_key)
+
+
+def require_principal(request: Request) -> AuthPrincipal:
+    """仅接受注册用户会话的端点依赖（/auth/me、/auth/logout）。"""
+    api_key = extract_auth_token(request)
+    principal = get_state(request).auth.resolve_token(api_key)
+    if principal is None:
+        raise AuthError("invalid or expired user session")
+    return principal
 
 
 def require_admin(request: Request) -> TenantContext:

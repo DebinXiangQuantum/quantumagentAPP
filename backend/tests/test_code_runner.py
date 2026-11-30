@@ -13,6 +13,7 @@ import httpx
 import pytest
 
 from qap.compute.node_worker import create_worker_app
+from qap.compute.gpu_auth import GpuCredential
 from qap.core.ids import IdGenerator
 from qap.domain.store import TaskStore
 from qap.events.bus import EventBus
@@ -148,6 +149,86 @@ class TestCodeDispatch:
         assert step.status == "failed"
         assert "exec_url" in (step.error or "")
 
+    async def test_explicit_gpu_without_endpoint_never_falls_back_to_cpu(self) -> None:
+        """指定 GPU 但未配 worker 时必须失败，不能静默改投 CPU。"""
+        config = HardwareConfig(
+            provider="simulated",
+            simulated=True,
+            tick_seconds=60.0,
+            nodes=[
+                HardwareNodeConfig(
+                    id="cpu-0", kind="cpu", name="CPU0", model="m", capacity=4,
+                    cpu_cores=8, memory_total_gb=16.0,
+                    exec_url="http://cpu-0-node",
+                ),
+                HardwareNodeConfig(
+                    id="gpu-a800-0", kind="gpu", name="A800", model="m",
+                    capacity=1, vram_total_gb=80.0,
+                ),
+            ],
+        )
+        registry = build_node_registry(config)
+        bus = EventBus()
+        scheduler = Scheduler(
+            SchedulerConfig(max_parallel_steps=2, step_timeout_seconds=30.0,
+                            retry_failed_steps=False),
+            Allocator(registry, bus), bus,
+            runner=CodeDispatchRunner(registry, _fake_fallback(),
+                                      client_factory=make_client_factory()),
+            poll_interval=0.01,
+        )
+        from qap.domain.models import Task
+
+        task = Task(
+            id="t-8", conversation_id="c-1", tenant_id="demo", name="GPU 严格",
+            steps=build_steps([StepSpec(
+                name="gpu-code", kind="classical",
+                workload={"node_id": "gpu-a800-0", "code": "print('must-not-run')"},
+            )], IdGenerator()),
+            created_at="2026-10-29T00:00:00Z",
+        )
+        done = await scheduler.submit(task, agent_id="a")
+        step = done.steps[0]
+        assert step.status == "failed"
+        assert "gpu-a800-0" in (step.error or "")
+        assert "exec_url" in (step.error or "")
+        assert not (step.workload or {}).get("node_exec")
+
+    async def test_unknown_explicit_compute_node_is_rejected(self) -> None:
+        """通用名 gpu-node-0 与配置 id 不一致时必须提示可用节点，而非降级。"""
+        registry = build_node_registry(make_config("http://cpu-0-node"))
+        runner = CodeDispatchRunner(
+            registry, _fake_fallback(), client_factory=make_client_factory()
+        )
+        step = _step_with_target("gpu-node-0")
+        with pytest.raises(RuntimeError, match="unknown compute node"):
+            await runner(step)
+
+    async def test_explicit_gpu_execution_updates_step_node_id(self) -> None:
+        """显式 GPU 分发成功后，Step.node_id 必须回填真实执行节点。"""
+        config = HardwareConfig(
+            provider="simulated", simulated=True, tick_seconds=60.0,
+            nodes=[
+                HardwareNodeConfig(
+                    id="cpu-0", kind="cpu", name="CPU0", model="m", capacity=4,
+                    cpu_cores=8, memory_total_gb=16.0, exec_url="http://cpu-0-node",
+                ),
+                HardwareNodeConfig(
+                    id="gpu-a100-0", kind="gpu", name="A100", model="m",
+                    capacity=1, vram_total_gb=80.0, exec_url="http://gpu-a100-node",
+                ),
+            ],
+        )
+        registry = build_node_registry(config)
+        runner = CodeDispatchRunner(
+            registry, _fake_fallback(), client_factory=make_client_factory()
+        )
+        step = _step_with_target("gpu-a100-0")
+        step.workload = {**step.workload, "node_id": "gpu-a100-0"}
+        await runner(step)
+        assert step.node_id == "gpu-a100-0"
+        assert (step.workload or {}).get("node_exec") == "gpu-a100-0"
+
     async def test_non_code_classical_falls_through(self) -> None:
         """无 code 的 classical 步 → fallback 既有负载（zlib），互不干扰。"""
         from qap.orchestrator.runners import simulate_step
@@ -196,8 +277,14 @@ class TestClassicalGpuFallback:
             SchedulerConfig(max_parallel_steps=2, step_timeout_seconds=60.0,
                             retry_failed_steps=False),
             Allocator(registry, bus), bus,
-            runner=CodeDispatchRunner(registry, _fake_fallback(),
-                                      client_factory=make_client_factory()),
+            runner=CodeDispatchRunner(
+                registry,
+                _fake_fallback(),
+                client_factory=make_client_factory(),
+                credential_lookup=lambda _tenant, _node: GpuCredential(
+                    "gpu-user", "gpu-password"
+                ),
+            ),
             poll_interval=0.01,
         )
         from qap.domain.models import Task
@@ -214,3 +301,14 @@ class TestClassicalGpuFallback:
         step = done.steps[0]
         assert step.status == "succeeded"
         assert step.node_id == "gpu-only"  # 回退到 gpu 池真实执行
+
+
+def _step_with_target(node_id: str):
+    from qap.domain.models import Step
+
+    return Step(
+        id="s-8", name="strict", kind="classical", status="running",
+        node_id=None, depends_on=[], started_at=None, finished_at=None,
+        detail="", error=None,
+        workload={"node_id": node_id, "code": "print('must-not-run')"},
+    )

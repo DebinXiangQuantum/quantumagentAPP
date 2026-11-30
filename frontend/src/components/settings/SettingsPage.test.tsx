@@ -6,7 +6,7 @@
  *     语言三选即时生效（分区标题重渲染）；
  *  2. 模型与思考：默认模型/默认思考写入本地偏好并持久化；
  *  3. 提供商渠道：列表展示（密钥√/default_thinking）；表单校验（必填/
- *     非法值内联错误）；api_key 仅写入不回显（编辑态输入框为空 + password）；
+ *     非法值内联错误）；表单不提供密钥写盘入口（凭据调用时临时输入）；
  *     保存调 PUT 并刷新；删除两段式确认；
  *  4. 插件管理：列表（来源徽标/broken 原因）；启停开关调 PUT；
  *     安装（source_path）；卸载两段式确认；
@@ -124,7 +124,6 @@ describe('SettingsPage 四分区', () => {
         expect.objectContaining({ ref: 'glm-5.3-flash', api_key_inline: 'sk-inline-secret' }),
       );
     });
-    // 保存后：渠道表 has_api_key 变为 √；表单已收起
     await waitFor(() => {
       expect(screen.getByTestId('channel-row-glm-5.3-flash').textContent).toContain(
         '密钥已设置',

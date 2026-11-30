@@ -6,8 +6,8 @@
  *    组首带头像，角色切换处细分隔线）+ 流式消息（带闪烁光标）；
  *  - 流式期间：思考增量先于正文（契约 §7）——正文未到时显示
  *    「思考中…」微光标态；思考折叠块（ReasoningBlock）实时累加摘要；
- *    v1.4：专家工作区（SubagentWorkspace）在流式气泡与已完成气泡内嵌
- *    渐进渲染（agent.activity 聚合数据驱动）；
+ *    v1.13：主线程只渲染紧凑子代理调用行；完整子 Agent 轨迹经独立
+ *    SubagentThreadDrawer 查看（agent.activity 聚合数据驱动）；
  *  - 新内容自动滚动到底部（用户主动上滚超过阈值时暂停跟随）；
  *  - 空态：无会话 / 无消息两种插画式文案（i18n）；
  *  - SSE error 事件 → 内联警示条（可清除；流自动重连无需手动重试）。
@@ -23,8 +23,10 @@ import { MarkdownContent } from './MarkdownContent';
 import { MessageInput } from './MessageInput';
 import { StreamingCursor } from './StreamingCursor';
 import { ReasoningBlock } from './ReasoningBlock';
+import { ThinkingIndicator } from './ThinkingIndicator';
 import { SubagentWorkspace } from './SubagentWorkspace';
 import { SubagentThreadDrawer } from './SubagentThreadDrawer';
+import { GpuCredentialDialog } from './GpuCredentialDialog';
 import type { SubagentActivity } from '../../store/appStore';
 import { MessageListSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
@@ -141,6 +143,7 @@ export function ChatPanel(): JSX.Element {
                   message={message}
                   activities={activitiesOf(message.id)}
                   agentNameOf={agentNameOf}
+                  onOpenThread={(activity) => setOpenThread(activity)}
                   showAvatar={
                     message.role === 'assistant' && messages[i - 1]?.role !== 'assistant'
                   }
@@ -173,7 +176,7 @@ export function ChatPanel(): JSX.Element {
                         // 由 MarkdownContent 边界兜底，不得崩溃
                         <MarkdownContent content={streaming.text} />
                       ) : (
-                        <span className="message__thinking">{t('reasoning.thinking')}</span>
+                        <ThinkingIndicator label={t('reasoning.thinking')} />
                       )}
                       <StreamingCursor />
                     </div>
@@ -216,6 +219,7 @@ export function ChatPanel(): JSX.Element {
         agentName={openThread ? agentNameOf(openThread.agentId) : ''}
         onClose={() => setOpenThread(null)}
       />
+      <GpuCredentialDialog />
     </section>
   );
 }

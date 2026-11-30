@@ -87,11 +87,47 @@ class TestOrchestratorDefault:
         """编排提示必须描述可用专家（注册表动态合成）。"""
         plugin = bundle.state.plugins.get("orchestrator")
         assert "algorithm-designer" in plugin.system_prompt
+        assert "chemflow" in plugin.system_prompt
         assert "calibration" in plugin.system_prompt
         assert "dispatch_agent" in plugin.system_prompt
 
 
 class TestDispatchEndToEnd:
+    async def test_dispatch_chemflow_subagent(self, bundle: ClientBundle) -> None:
+        """Qchemflow 插件适配后的 chemflow 专家可由 orchestrator 实际分派。"""
+        scripts = {
+            "orchestrator": [
+                [
+                    ("tool", "dispatch_agent", {
+                        "agent_id": "chemflow",
+                        "instruction": "评估 H2 基态能量；缺少签名任务时说明前置条件。",
+                    }),
+                ],
+                [("text", "ChemFlow 专家已返回接入与执行清单。")],
+            ],
+            "chemflow": [
+                [("text", "缺少签名任务与公钥，暂不能提交真实模拟。")],
+            ],
+        }
+        use_scripts(bundle, scripts)
+        conversation = (
+            await bundle.http.post(
+                "/api/v1/conversations",
+                json={"agent_id": "orchestrator"},
+                headers=DEMO_HEADERS,
+            )
+        ).json()
+        cid = conversation["id"]
+        posted = await bundle.http.post(
+            f"/api/v1/conversations/{cid}/messages",
+            json={"content": "帮我算 H2 基态能量"},
+            headers=DEMO_HEADERS,
+        )
+        assert posted.status_code == 202
+        await wait_completed(bundle, cid)
+        agent_ids = [row["agent_id"] for row in bundle.state.providers["default"].request_log]
+        assert "chemflow" in agent_ids
+
     async def test_dispatch_artifacts_and_task_land_on_orchestrator_message(
         self, bundle: ClientBundle
     ) -> None:

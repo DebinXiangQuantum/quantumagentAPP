@@ -10,7 +10,7 @@
  *  3. 畸形输入（空 text/tools）不崩溃——仅头部 + 运行徽标；
  *  4. agentId 回退：未提供 agentName 时头部显示原始 agent_id。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SubagentWorkspace } from './SubagentWorkspace';
 import type { SubagentActivity } from '../../store/appStore';
@@ -86,5 +86,24 @@ describe('SubagentWorkspace（v1.4 专家工作区）', () => {
     expect(ws.getAttribute('data-running')).toBe('true');
     expect(ws).toHaveTextContent('calibration');
     expect(screen.queryAllByTestId(/^subagent-tool-line-/)).toHaveLength(0);
+  });
+
+  it('提供 onOpenThread 时只渲染主线程子代理调用行，点击打开独立线程', () => {
+    const onOpenThread = vi.fn();
+    render(
+      <SubagentWorkspace
+        activity={RUNNING}
+        agentName="量子算法设计"
+        onOpenThread={onOpenThread}
+      />,
+    );
+    const ws = screen.getByTestId('subagent-workspace-algorithm-designer');
+    expect(ws.getAttribute('data-thread-mode')).toBe('true');
+    expect(ws).toHaveTextContent('子代理');
+    expect(ws).toHaveTextContent('量子算法设计');
+    expect(screen.queryByTestId('subagent-body-algorithm-designer')).toBeNull();
+    expect(screen.queryAllByTestId(/^subagent-tool-line-/)).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('subagent-toggle-algorithm-designer'));
+    expect(onOpenThread).toHaveBeenCalledTimes(1);
   });
 });

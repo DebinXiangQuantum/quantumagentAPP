@@ -13,14 +13,20 @@
 
 from __future__ import annotations
 
+import hmac
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from qap.core.secrets import load_secrets_environment, secret_from_env
 
 #: 单次执行输出截断上限（字节）——stdout/stderr 各自截断，防撑爆回包
 OUTPUT_LIMIT_BYTES = 64 * 1024
@@ -34,6 +40,7 @@ class ExecuteRequest(BaseModel):
     code: str = Field(min_length=1)
     packages: list[str] = Field(default_factory=list)
     timeout_s: float = Field(gt=0)
+    execution_id: str | None = Field(default=None, max_length=64)
 
     @field_validator("packages")
     @classmethod
@@ -56,7 +63,21 @@ class ExecuteResult(BaseModel):
     duration_ms: float
     peak_rss_mb: float | None = None
     timed_out: bool = False
+    cancelled: bool = False
     installed_packages: list[str] = Field(default_factory=list)
+
+
+def _terminate_process(proc: subprocess.Popen) -> None:
+    """终止子进程及其进程组（节点为 Linux；其它平台退化为单进程 kill）。"""
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
 
 
 def _truncate(text: str) -> str:
@@ -66,10 +87,27 @@ def _truncate(text: str) -> str:
     return "...[truncated]..." + text[-(OUTPUT_LIMIT_BYTES // 2):]
 
 
-def create_worker_app(node_name: str = "compute-node") -> FastAPI:
+def create_worker_app(
+    node_name: str = "compute-node",
+    *,
+    auth_token: str | None = None,
+    auth_user: str | None = None,
+) -> FastAPI:
     """构造节点 worker 应用（测试经 ASGITransport 直连；部署经 uvicorn）。"""
 
     app = FastAPI(title="QAP Node Worker", version="1.7.0")
+    running_processes: dict[str, subprocess.Popen] = {}
+    running_lock = threading.Lock()
+
+    def check_auth(credential: str | None, user: str | None) -> None:
+        """worker 配置访问 token 后校验请求头；未配置保持兼容。"""
+        if not auth_token:
+            return
+        supplied = credential or ""
+        supplied_user = user or ""
+        user_ok = not auth_user or hmac.compare_digest(supplied_user, auth_user)
+        if not supplied or not user_ok or not hmac.compare_digest(supplied, auth_token):
+            raise HTTPException(status_code=401, detail="invalid GPU credential")
 
     @app.get("/health")
     async def health() -> dict:
@@ -81,8 +119,13 @@ def create_worker_app(node_name: str = "compute-node") -> FastAPI:
         }
 
     @app.post("/execute", response_model=ExecuteResult)
-    async def execute(request: ExecuteRequest) -> ExecuteResult:
-        """在节点上真实执行代码（同步子进程；FastAPI 线程池承接）。"""
+    def execute(
+        request: ExecuteRequest,
+        gpu_credential: str | None = Header(default=None, alias="X-QAP-GPU-Credential"),
+        gpu_user: str | None = Header(default=None, alias="X-QAP-GPU-User"),
+    ) -> ExecuteResult:
+        """在节点上真实执行代码（同步函数由 FastAPI 线程池承接，可并发取消）。"""
+        check_auth(gpu_credential, gpu_user)
         timeout = min(request.timeout_s, MAX_TIMEOUT_SECONDS)
         installed: list[str] = []
         # 可选装包：节点环境幂等安装（已装即跳过；失败原样上抛为 5xx，
@@ -113,25 +156,45 @@ def create_worker_app(node_name: str = "compute-node") -> FastAPI:
 
         rss_before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         started = time.perf_counter()
+        cancelled = False
+        proc: subprocess.Popen | None = None
         try:
-            proc = subprocess.run(
+            proc = subprocess.Popen(
                 [sys.executable, str(script)],
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=timeout,
                 cwd=str(workdir),
+                start_new_session=True,
             )
+            if request.execution_id:
+                with running_lock:
+                    running_processes[request.execution_id] = proc
+            stdout, stderr = proc.communicate(timeout=timeout)
             timed_out = False
             exit_code = proc.returncode
-            stdout, stderr = proc.stdout, proc.stderr
+            cancelled = exit_code < 0 and proc.poll() is not None and not getattr(
+                proc, "_qap_timed_out", False
+            )
         except subprocess.TimeoutExpired as exc:
+            if proc is not None:
+                proc._qap_timed_out = True  # type: ignore[attr-defined]
+                _terminate_process(proc)
             timed_out = True
             exit_code = -1
-            stdout = exc.stdout.decode("utf-8", "replace") if exc.stdout else ""
+            stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
             stderr = (
                 f"timeout after {timeout}s (killed)"
-                + (exc.stderr.decode("utf-8", "replace") if exc.stderr else "")
+                + (
+                    exc.stderr.decode("utf-8", "replace")
+                    if isinstance(exc.stderr, bytes)
+                    else (exc.stderr or "")
+                )
             )
+        finally:
+            if request.execution_id:
+                with running_lock:
+                    running_processes.pop(request.execution_id, None)
         duration_ms = (time.perf_counter() - started) * 1000.0
         # 峰值 RSS：RUSAGE_CHILDREN 的 ru_maxrss 为累计最大值（KB，macOS/Linux
         # 语义一致）——取与本次执行的较大者，无法归因时退化为该累计值
@@ -144,11 +207,37 @@ def create_worker_app(node_name: str = "compute-node") -> FastAPI:
             duration_ms=round(duration_ms, 1),
             peak_rss_mb=peak_mb,
             timed_out=timed_out,
+            cancelled=cancelled,
             installed_packages=installed,
         )
+
+    @app.post("/execute/{execution_id}/cancel")
+    def cancel_execution(
+        execution_id: str,
+        gpu_credential: str | None = Header(default=None, alias="X-QAP-GPU-Credential"),
+        gpu_user: str | None = Header(default=None, alias="X-QAP-GPU-User"),
+    ) -> dict:
+        """终止指定执行 id 的进程组；幂等（已结束返回 cancelled=false）。"""
+        check_auth(gpu_credential, gpu_user)
+        with running_lock:
+            proc = running_processes.get(execution_id)
+        if proc is None or proc.poll() is not None:
+            return {"execution_id": execution_id, "cancelled": False}
+        _terminate_process(proc)
+        return {"execution_id": execution_id, "cancelled": True}
 
     return app
 
 
-#: uvicorn 部署入口（PYTHONPATH=src uvicorn qap.compute.node_worker:app）
-app = create_worker_app()
+#: uvicorn 部署入口（PYTHONPATH=src uvicorn qap.compute.node_worker:app）。
+#: 与主应用一致采用惰性构造：测试导入工厂函数时不触碰开发机 secrets；真实
+#: uvicorn 访问 ``app`` 时先从 secrets 目录加载凭据，再实例化 worker。
+def __getattr__(name: str):
+    if name == "app":
+        load_secrets_environment()
+        return create_worker_app(
+            node_name=os.environ.get("QAP_NODE_NAME", "compute-node"),
+            auth_token=secret_from_env("QAP_NODE_AUTH_TOKEN"),
+            auth_user=secret_from_env("QAP_NODE_AUTH_USER"),
+        )
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
