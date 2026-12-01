@@ -1,3 +1,29 @@
+## 2026-12-01 `feat(auth,billing): 注册真实 SMTP 邮箱验证码 + 用户自带 API/服务器不计积分`
+
+### Added
+- **真实 SMTP 邮箱验证码**（注册）：`POST /api/v1/auth/email/send-code` 经
+  `SmtpEmailSender` 真实发信（465 SSL / 其它 STARTTLS）；`auth/verification.py`、
+  `EmailVerificationConfig`（`[auth.email_verification]`）、`AppState.email_verification` 回归。
+  验证码 6 位、绑定邮箱+用途、10 分钟有效、60 秒冷却（429）、错 5 次作废（422）。
+  SMTP 密码只经 `QAP_SMTP_PASSWORD`（`secrets/smtp.env`，gitignore）注入。
+- **自带资源不计费**：`billing/ownership.py` + `billing/breakdown.py`；
+  对话用用户私有渠道（`user:<tenant>:<ref>`）→ 不扣积分；步骤落用户私有节点
+  （`owner==tenant`）→ 不计算力积分；平台渠道/共享节点/真机照常计费。
+
+### Changed
+- 注册邮箱账号需提交真实邮件验证码（`RegisterRequest.verification_code`）；登录仍只需邮箱+密码。
+- 前端登录页注册模式恢复「发送验证码 / 验证码输入」；登录模式无验证码。
+  `authSendCode`、`fakeApi` 注册验证码校验、i18n 同步。
+
+### Validation
+- 后端 `pytest -q`：**726 passed**（新增 `test_ownership_helpers`、`test_breakdown_skips_user_owned_nodes`；
+  注册验证码/登录免码用例）。
+- 前端 `vitest run`：**294 passed**；`tsc -b`、`npm run build` 通过。
+- SMTP 实测：向 `qagent@aaswitch.com` 真实发送成功（465 SSL）。
+
+### Known defects
+- 无（注意：注册依赖外部 SMTP 可用；网络不可达时发码失败返回 500 provider_error）。
+
 ## 2026-12-01 `feat(credits): 新增用户「我的积分」子页面 + 顶栏积分/设置入口`
 
 ### Added

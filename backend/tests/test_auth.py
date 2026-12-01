@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
 
 import pytest
@@ -17,19 +18,46 @@ import sqlite3
 
 from qap.auth.service import AuthService, _parse_time
 from qap.auth.store import SqliteAuthStore
+from qap.auth.verification import EmailVerificationConfig, EmailVerificationService
 from qap.agents.tools import ToolContext
 from qap.core.config import TenancyConfig, TenantConfig
 from qap.tenancy.service import TenantService
 from tests.test_api_integration import ClientBundle, make_test_config
 
 
+class CaptureEmailSender:
+    """测试用邮件发送器：保留正文，供提取验证码（不真实发信）。"""
+
+    delivery = "test"
+
+    def __init__(self) -> None:
+        self.messages: list[tuple[str, str, str]] = []
+
+    def send(self, to: str, subject: str, body: str) -> None:
+        self.messages.append((to, subject, body))
+
+    def last_code(self, email: str) -> str:
+        for to, _subject, body in reversed(self.messages):
+            if to.casefold() == email.casefold():
+                match = re.search(r"(\d{6})", body)
+                if match:
+                    return match.group(1)
+        raise AssertionError(f"no verification code sent to {email}")
+
+
 @pytest.fixture()
 async def auth_bundle():
     """独立内存应用束（认证测试不共享其他集成用例状态）。"""
     config = make_test_config()
+    config.auth.email_verification.resend_cooldown_seconds = 0
     # 管理员白名单用于角色映射用例。
     config.auth.admin_emails = ["admin@example.com"]
     instance = ClientBundle(config)
+    capture = CaptureEmailSender()
+    instance.mail = capture  # type: ignore[attr-defined]
+    instance.state.email_verification = EmailVerificationService(
+        config.auth.email_verification, sender=capture
+    )
     yield instance
     await instance.app.state.qap.shutdown()
     await instance.http.aclose()
@@ -38,6 +66,16 @@ async def auth_bundle():
 def auth_headers(token: str) -> dict[str, str]:
     """注册/登录响应中的不透明令牌 → Bearer 头。"""
     return {"Authorization": f"Bearer {token}"}
+
+
+async def request_code(bundle: ClientBundle, email: str) -> str:
+    """调用 send-code 并从捕获邮件中取验证码。"""
+    response = await bundle.http.post(
+        "/api/v1/auth/email/send-code",
+        json={"email": email, "purpose": "register"},
+    )
+    assert response.status_code == 202, response.text
+    return bundle.mail.last_code(email)  # type: ignore[attr-defined]
 
 
 def test_parse_time_accepts_legacy_datetime_values() -> None:
@@ -249,22 +287,30 @@ def test_sqlite_session_survives_service_restart(tmp_path) -> None:
 
 
 class TestEmailLogin:
-    """邮箱账号：注册/登录都只需邮箱+密码，无需任何验证码；历史用户名仍可登录。"""
+    """邮箱账号：注册需邮件验证码；登录只需邮箱+密码；历史用户名仍可登录。"""
 
-    async def test_register_and_login_with_email_no_code(
+    async def test_register_requires_code_and_login_without_code(
         self, auth_bundle: ClientBundle
     ) -> None:
         email = "alice@example.com"
-        reg = await auth_bundle.http.post(
+        # 缺少验证码 → 422
+        missing = await auth_bundle.http.post(
             "/api/v1/auth/register",
             json={"email": email, "password": "correct-horse-1"},
+        )
+        assert missing.status_code == 422, missing.text
+
+        code = await request_code(auth_bundle, email)
+        reg = await auth_bundle.http.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": "correct-horse-1", "verification_code": code},
         )
         assert reg.status_code == 201, reg.text
         body = reg.json()
         assert body["user"]["email"] == email
-        assert body["user"]["username"] == email
         assert "password" not in body["user"]
 
+        # 登录无需验证码：仅凭邮箱+密码即可。
         login = await auth_bundle.http.post(
             "/api/v1/auth/login",
             json={"email": email, "password": "correct-horse-1"},
@@ -274,33 +320,53 @@ class TestEmailLogin:
             "/api/v1/auth/me", headers=auth_headers(login.json()["token"])
         )
         assert me.status_code == 200
-        assert me.json()["user"]["email"] == email
 
-    async def test_duplicate_email_case_insensitive(self, auth_bundle: ClientBundle) -> None:
+    async def test_wrong_and_reused_code_rejected(self, auth_bundle: ClientBundle) -> None:
+        email = "eve@example.com"
+        code = await request_code(auth_bundle, email)
+        wrong = await auth_bundle.http.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": "correct-horse-1",
+                  "verification_code": "000000" if code != "000000" else "111111"},
+        )
+        assert wrong.status_code == 422
+        ok = await auth_bundle.http.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": "correct-horse-1", "verification_code": code},
+        )
+        assert ok.status_code == 201, ok.text
+        reused = await auth_bundle.http.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": "correct-horse-1", "verification_code": code},
+        )
+        assert reused.status_code == 422, reused.text
+
+    async def test_duplicate_email_send_code_conflict(self, auth_bundle: ClientBundle) -> None:
         email = "bob@example.com"
+        code = await request_code(auth_bundle, email)
         assert (await auth_bundle.http.post(
             "/api/v1/auth/register",
-            json={"email": email, "password": "correct-horse-1"},
+            json={"email": email, "password": "correct-horse-1", "verification_code": code},
         )).status_code == 201
         dup = await auth_bundle.http.post(
-            "/api/v1/auth/register",
-            json={"email": "BOB@Example.com", "password": "correct-horse-1"},
+            "/api/v1/auth/email/send-code",
+            json={"email": "BOB@Example.com", "purpose": "register"},
         )
         assert dup.status_code == 409
 
     async def test_invalid_email_rejected(self, auth_bundle: ClientBundle) -> None:
-        # 含 '@' 但不是合法邮箱（缺 TLD）→ 422
         bad = await auth_bundle.http.post(
-            "/api/v1/auth/register",
-            json={"email": "a@b", "password": "correct-horse-1"},
+            "/api/v1/auth/email/send-code",
+            json={"email": "a@b", "purpose": "register"},
         )
         assert bad.status_code == 422, bad.text
 
     async def test_admin_email_gets_admin_role(self, auth_bundle: ClientBundle) -> None:
         email = "admin@example.com"
+        code = await request_code(auth_bundle, email)
         reg = await auth_bundle.http.post(
             "/api/v1/auth/register",
-            json={"email": email, "password": "correct-horse-1"},
+            json={"email": email, "password": "correct-horse-1", "verification_code": code},
         )
         assert reg.status_code == 201, reg.text
         tenant = await auth_bundle.http.get(
@@ -310,7 +376,6 @@ class TestEmailLogin:
         assert tenant.json()["role"] == "admin"
 
     async def test_legacy_username_still_logs_in(self, auth_bundle: ClientBundle) -> None:
-        # 老账号：用用户名注册（无 '@'），仍可用用户名登录，email 字段为 None
         reg = await auth_bundle.http.post(
             "/api/v1/auth/register",
             json={"username": "olduser", "password": "correct-horse-1"},

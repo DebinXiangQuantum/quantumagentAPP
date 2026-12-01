@@ -54,6 +54,52 @@ def test_store_persists_across_instances(tmp_path: Path):
     assert reloaded.all_balances()["t1"] == 15.0
 
 
+# ---------- 资源归属（用户自带 API/服务器不计积分） ----------
+
+def test_ownership_helpers():
+    from qap.billing.ownership import is_user_owned_model_ref, is_user_owned_node
+
+    assert is_user_owned_model_ref("u1", "user:u1:mine") is True
+    assert is_user_owned_model_ref("u1", "user:u2:mine") is False
+    assert is_user_owned_model_ref("u1", None) is False
+    assert is_user_owned_model_ref("u1", "default") is False
+    assert is_user_owned_node("u1", "u1") is True
+    assert is_user_owned_node("u1", "u2") is False
+    assert is_user_owned_node("u1", None) is False
+
+
+def test_breakdown_skips_user_owned_nodes(tmp_path: Path):
+    from types import SimpleNamespace
+    from qap.billing.breakdown import build_breakdown
+
+    b = _billing(tmp_path, points_per_cpu_second=0.02,
+                 points_per_gpu_second=0.2, points_per_qpu_shot=0.1,
+                 min_qpu_charge=50.0)
+    nodes = {
+        "cpu-shared": SimpleNamespace(kind="cpu", owner=None),
+        "cpu-mine": SimpleNamespace(kind="cpu", owner="u1"),
+        "gpu-theirs": SimpleNamespace(kind="gpu", owner="u2"),
+        "qpu-1": SimpleNamespace(kind="qpu", owner=None),
+    }
+    class N:
+        def find(self, nid):
+            return nodes.get(nid)
+    steps = [
+        SimpleNamespace(id="s-1", kind="classical", node_id="cpu-shared", duration_ms=100000, workload=None),
+        SimpleNamespace(id="s-2", kind="classical", node_id="cpu-mine", duration_ms=100000, workload=None),
+        SimpleNamespace(id="s-3", kind="classical", node_id="gpu-theirs", duration_ms=100000, workload=None),
+        SimpleNamespace(id="s-4", kind="quantum", node_id="qpu-1", duration_ms=0, workload={"shots": 1024}),
+    ]
+    task = SimpleNamespace(id="t-1", tenant_id="u1", steps=steps)
+    rows = build_breakdown(task, b, N())
+    ids = [r["step"] for r in rows]
+    # 共享 CPU、他人 GPU（非本租户私有）、真机 → 计费；本租户私有节点 → 跳过
+    assert ids == ["s-1", "s-3", "s-4"]
+    assert rows[0]["kind"] == "cpu" and rows[0]["amount"] == 2.0      # 100s*0.02
+    assert rows[1]["kind"] == "gpu" and rows[1]["amount"] == 20.0     # 100s*0.2
+    assert rows[2]["kind"] == "qpu" and rows[2]["amount"] == 102.4    # 1024*0.1
+
+
 # ---------- Billing 估价 ----------
 
 def test_estimates(tmp_path: Path):

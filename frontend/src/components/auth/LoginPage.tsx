@@ -2,11 +2,12 @@
  * LoginPage.tsx —— 登录 / 注册入口。
  *
  * Props 契约：无 props；身份状态由 authStore 管理。
- * 交互：Tab 切换登录与注册；两者均只需邮箱（或历史用户名）+ 密码，无需验证码；
- *       提交中禁用按钮；成功后 App 自动进入主界面。
- * 失败行为：后端 401/409/422 的中文消息内联展示，不跳转、不丢失输入。
+ * 交互：Tab 切换登录与注册；注册时邮箱账号先「发送验证码」再提交，
+ *       登录只需邮箱+密码、无需验证码；提交中禁用按钮；成功后 App 自动进入主界面。
+ * 失败行为：后端 401/409/422/429 的中文消息内联展示，不跳转、不丢失输入。
  */
 import { useState, type FormEvent } from 'react';
+import { getApi } from '../../api';
 import { useTranslate } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 
@@ -18,15 +19,41 @@ export function LoginPage(): JSX.Element {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+  const [codeNotice, setCodeNotice] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const busy = useAuthStore((s) => s.busy);
   const error = useAuthStore((s) => s.error);
   const login = useAuthStore((s) => s.login);
   const register = useAuthStore((s) => s.register);
   const clearError = useAuthStore((s) => s.clearError);
+  const isEmail = email.includes('@');
 
   const switchMode = (next: Mode): void => {
     setMode(next);
     clearError();
+    setVerificationCode('');
+    setCodeNotice(null);
+    setCodeError(null);
+  };
+
+  const sendCode = async (): Promise<void> => {
+    if (!isEmail) {
+      setCodeError(t('auth.codeEmailRequired'));
+      return;
+    }
+    setSendingCode(true);
+    setCodeError(null);
+    setCodeNotice(null);
+    try {
+      const res = await getApi().authSendCode({ email: email.trim(), purpose: 'register' });
+      setCodeNotice(t('auth.codeSent', { delivery: res.delivery }));
+    } catch (e) {
+      setCodeError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSendingCode(false);
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
@@ -34,7 +61,7 @@ export function LoginPage(): JSX.Element {
     if (mode === 'login') {
       await login(email, password);
     } else {
-      await register(email, password, displayName);
+      await register(email, password, displayName, verificationCode);
     }
   };
 
@@ -118,7 +145,42 @@ export function LoginPage(): JSX.Element {
             />
           </label>
           {mode === 'register' ? (
-            <p className="auth-hint">{t('auth.passwordHint')}</p>
+            <>
+              <p className="auth-hint">{t('auth.passwordHint')}</p>
+              <div className="auth-code-row">
+                <label className="auth-field auth-code-field">
+                  <span>{t('auth.verificationCode')}</span>
+                  <input
+                    className="input mono"
+                    data-testid="auth-verification-code"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    placeholder={t('auth.codePlaceholder')}
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    maxLength={6}
+                    required={isEmail}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn--sm auth-code-send"
+                  data-testid="auth-send-code"
+                  onClick={() => void sendCode()}
+                  disabled={sendingCode || !isEmail}
+                >
+                  {sendingCode ? t('auth.sendingCode') : t('auth.sendCode')}
+                </button>
+              </div>
+              <p className="auth-hint">{t('auth.codeHint')}</p>
+              {codeNotice ? (
+                <p className="auth-hint" data-testid="auth-code-notice">{codeNotice}</p>
+              ) : null}
+              {codeError ? (
+                <p className="auth-error" role="alert" data-testid="auth-code-error">{codeError}</p>
+              ) : null}
+            </>
           ) : null}
           {error ? (
             <p className="auth-error" role="alert" data-testid="auth-error">

@@ -194,6 +194,8 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
   const tenant: TenantInfo = { ...clone(TEST_TENANT), role: options.tenantRole ?? TEST_TENANT.role };
   // 前端认证测试的最小身份表：产品 UI 仍走真实后端；此处仅验证状态机。
   const authUsers = new Map<string, { password: string; user: AuthUser }>();
+  /** 测试替身固定注册验证码；真实后端经 SMTP 发送随机 6 位。 */
+  const authCodes = new Map<string, string>();
   let currentAuthUser: AuthUser | null = null;
   const issueAuthSession = (user: AuthUser): AuthSession => {
     currentAuthUser = user;
@@ -285,12 +287,30 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
   }
 
   const client: FakeApiClient = {
+    async authSendCode(req): Promise<{
+      sent: boolean; delivery: string; expires_in_seconds: number; resend_after_seconds: number;
+    }> {
+      const email = req.email.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        throw new ApiError(422, '请输入有效邮箱', null);
+      }
+      if (authUsers.has(email.toLowerCase())) throw new ApiError(409, '该邮箱已注册', null);
+      authCodes.set(email.toLowerCase(), '123456');
+      return { sent: true, delivery: 'smtp', expires_in_seconds: 600, resend_after_seconds: 0 };
+    },
     async authRegister(req): Promise<AuthSession> {
       const identifier = (req.email ?? req.username ?? '').trim();
       const key = identifier.toLowerCase();
       if (authUsers.has(key)) throw new ApiError(409, '该邮箱已注册', null);
       if (identifier.includes('@') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) {
         throw new ApiError(422, '请输入有效邮箱', null);
+      }
+      if (identifier.includes('@')) {
+        const expected = authCodes.get(key);
+        if (!expected || expected !== req.verification_code) {
+          throw new ApiError(422, '验证码错误或已过期', null);
+        }
+        authCodes.delete(key);
       }
       if (req.password.length < 8) throw new ApiError(422, '密码至少 8 位', null);
       const user: AuthUser = {

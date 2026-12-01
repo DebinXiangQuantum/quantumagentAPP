@@ -1,6 +1,13 @@
-"""认证端点：注册、登录、当前用户与退出登录（邮箱账号无需邮箱验证码）。"""
+"""认证端点：邮箱验证码、注册、登录、当前用户与退出登录。
+
+邮箱账号注册需通过 ``POST /auth/email/send-code`` 获取并提交邮件验证码；
+登录只需邮箱（或历史用户名）+ 密码，无需验证码。
+"""
 
 from __future__ import annotations
+
+import asyncio
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
@@ -8,7 +15,7 @@ from pydantic import BaseModel, Field
 from qap.api.deps import extract_auth_token, get_state, require_principal
 from qap.api.state import AppState
 from qap.auth.service import AuthPrincipal, AuthResult
-from qap.core.errors import ValidationFailed
+from qap.core.errors import ConflictError, ValidationFailed
 
 router = APIRouter(tags=["auth"])
 
@@ -20,6 +27,8 @@ class RegisterRequest(BaseModel):
     username: str | None = Field(default=None, max_length=254)
     password: str = Field(min_length=1, max_length=128)
     display_name: str | None = Field(default=None, max_length=80)
+    #: 邮箱验证码（邮箱账号必填；历史用户名账号忽略）。
+    verification_code: str | None = Field(default=None, max_length=12)
 
     def identifier(self) -> str:
         """取登录标识：优先 email（邮箱登录），退回 username（历史兼容）。"""
@@ -27,7 +36,7 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    """登录请求（可用邮箱或历史用户名）。"""
+    """登录请求（可用邮箱或历史用户名；无需邮箱验证码）。"""
 
     email: str | None = Field(default=None, max_length=254)
     username: str | None = Field(default=None, max_length=254)
@@ -36,6 +45,13 @@ class LoginRequest(BaseModel):
     def identifier(self) -> str:
         """取登录标识：优先 email，退回 username。"""
         return (self.email or self.username or "").strip()
+
+
+class SendCodeRequest(BaseModel):
+    """POST /auth/email/send-code 请求体。"""
+
+    email: str = Field(min_length=3, max_length=254)
+    purpose: Literal["register"] = "register"
 
 
 def _result_payload(result: AuthResult) -> dict:
@@ -53,14 +69,46 @@ def _clear_gpu_credentials(state: AppState, tenant_id: str) -> None:
         state.gpu_credentials.pop(key, None)
 
 
+@router.post("/auth/email/send-code", status_code=status.HTTP_202_ACCEPTED)
+async def send_email_code(
+    payload: SendCodeRequest, state: AppState = Depends(get_state)
+) -> dict:
+    """发送注册邮箱验证码（真实 SMTP 投递）。
+
+    - 邮箱已注册 → 409，避免收码后才发现重复；
+    - 60 秒内重复请求 → 429（Retry-After），验证码 10 分钟有效。
+    """
+    email = payload.email.strip()
+    state.auth.validate_email(email)
+    if state.auth.identifier_exists(email):
+        raise ConflictError(f"email {email!r} is already registered")
+    await asyncio.to_thread(state.email_verification.issue, email, payload.purpose)
+    return {
+        "sent": True,
+        "delivery": state.email_verification.delivery,
+        "expires_in_seconds": state.email_verification.ttl_seconds,
+        "resend_after_seconds": state.email_verification.resend_cooldown_seconds,
+    }
+
+
 @router.post("/auth/register", status_code=201)
 async def register(payload: RegisterRequest, state: AppState = Depends(get_state)) -> dict:
-    """注册新用户并直接签发会话令牌（邮箱账号仅校验格式，无需验证码）。"""
+    """注册新用户并直接签发会话令牌。
+
+    邮箱账号必须先通过 ``/auth/email/send-code`` 获取并提交验证码；
+    历史纯用户名账号保留无验证码的兼容路径。
+    """
     identifier = payload.identifier()
     if not identifier:
         raise ValidationFailed("email is required")
     if "@" in identifier:
         state.auth.validate_email(identifier)
+        if state.email_verification.enabled:
+            if not (payload.verification_code or "").strip():
+                raise ValidationFailed("verification_code is required")
+            state.email_verification.verify(
+                identifier, "register", payload.verification_code or ""
+            )
     result = state.auth.register(identifier, payload.password, payload.display_name)
     _clear_gpu_credentials(state, result.principal.tenant_id)
     return _result_payload(result)

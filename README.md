@@ -203,8 +203,10 @@ QZ03），不再使用 simulated QPU。
 - 为保证账号可用性，注册/登录用标准邮箱格式校验（`local@domain.tld`，最长 254 字符）；
   **历史用户名账号无缝兼容**——不含 `@` 的旧账号仍可用用户名登录（其 `email` 字段为 `null`）。
   `POST /auth/register`、`POST /auth/login` 的请求体接受 `email` 或 `username`（优先 `email`）。
-- **注册/登录都无需邮箱验证码**：邮箱账号注册、登录都只需「邮箱 + 密码」，不做邮件验证码
-  校验；错误凭据统一 401，重复邮箱注册 409。
+- **注册需真实邮箱验证码**：邮箱账号注册须先「发送验证码」并从**真实邮件**取 6 位码再提交
+  （`POST /api/v1/auth/email/send-code` → 真实 SMTP 投递）；验证码绑定邮箱、10 分钟有效、
+  60 秒重发冷却（429）、错 5 次作废（422），已存在邮箱 409。
+- **登录无需验证码**：登录只需「邮箱 + 密码」（`POST /api/v1/auth/login`）；错误凭据统一 401。
 - 密码仅以 PBKDF2-HMAC-SHA256 加盐散列保存，登录令牌只存 SHA-256 摘要；
   用户与令牌随 SQLite 持久化，重启不丢失。
 - 浏览器登录令牌持久化到 `localStorage`（`qap.authToken`，用户资料缓存于
@@ -228,8 +230,8 @@ QZ03），不再使用 simulated QPU。
   要让 Agent 不再从旧回答引用已删除的任务，应删除整个会话。
 - Agent 引用任何旧 `t-*` 任务前必须调用 `query_task_results` 核对任务名称
   与内容；任务已被删除时只能说明旧记录已清除，并重新执行。
-- 认证端点：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、
-  `GET /api/v1/auth/me`、`POST /api/v1/auth/logout`。
+- 认证端点：`POST /api/v1/auth/email/send-code`、`POST /api/v1/auth/register`、
+  `POST /api/v1/auth/login`、`GET /api/v1/auth/me`、`POST /api/v1/auth/logout`。
 
 ### 管理员账户
 
@@ -242,6 +244,9 @@ QZ03），不再使用 simulated QPU。
   `${QAP_SECRETS_DIR:-../secrets}/qap-admin-account.txt`（仓库根上一级 `secrets/`，权限 0600、
   已 `.gitignore`，**不要提交或外泄**）。轮换密码请重新生成并覆盖该文件。
 - **登录方式**：管理员账户与普通账户一致，仅用「邮箱 + 密码」登录，无需邮箱验证码。
+- **注册邮箱验证码（SMTP）**：`config.toml [auth.email_verification]` 已配置
+  `smtp_host=mail.agentsworkforyou.com`、`smtp_port=465`（SSL）、`smtp_username/smtp_from=qagent@aaswitch.com`；
+  密码只经环境变量 `QAP_SMTP_PASSWORD` 注入（放在 `secrets/smtp.env`，已 gitignore），绝不写入配置或仓库。
 
 ### 渠道密钥与服务器/节点管理
 
@@ -293,6 +298,9 @@ chars_per_token = 4.0             # token 估算口径（provider 无精确 usag
   量子步按 `shots`。任务级账目 `kind=task` 内含逐步明细。
 - **真机计费**：量子步 `max(shots × points_per_qpu_shot, min_qpu_charge)`——真机有
   最低消费（≈¥5），不论多少 shot 都按底价收；1 积分≈¥0.1。
+- **自带资源不计费**：模型渠道用的是**用户自己的私有 API**（ref 形如 `user:<租户>:<ref>`）
+  → 该次对话不扣积分；步骤落在**用户自己的私有计算节点**（`owner == 租户`）→ 该步不计算力
+  积分。平台全局渠道、共享节点、真机（云端 QPU）仍照常计费。
 - **使用倍率**：所有实际扣分 = 上述单价估算值 × 全局 `multiplier`（含真机底价）；
   管理员可在设置页随时调整（0 = 暂停扣费，1 = 原价，1.5 = 加价 50%）。改动先写入
   `config.local.toml [billing]` 持久化，再对运行时立即生效；下一笔对话/算力/真机

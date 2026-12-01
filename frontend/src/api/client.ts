@@ -111,12 +111,23 @@ export function buildGlobalStreamUrl(base: string, apiKey?: string): string {
 
 /** 平台统一 API 面（真实后端与 Mock 实现同一契约）。 */
 export interface ApiClient {
-  /** 注册并登录（邮箱或历史用户名 + 密码，无需验证码）。 */
+  /** 发送注册邮箱验证码（真实 SMTP 投递）。 */
+  authSendCode(req: {
+    email: string;
+    purpose: 'register';
+  }): Promise<{
+    sent: boolean;
+    delivery: string;
+    expires_in_seconds: number;
+    resend_after_seconds: number;
+  }>;
+  /** 注册并登录（邮箱账号必须带 verification_code）。 */
   authRegister(req: {
     email?: string;
     username?: string;
     password: string;
     display_name?: string;
+    verification_code?: string;
   }): Promise<AuthSession>;
   /** 邮箱（或历史用户名）+ 密码登录。 */
   authLogin(req: {
@@ -392,11 +403,28 @@ export class RestClient implements ApiClient {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  async authSendCode(req: {
+    email: string;
+    purpose: 'register';
+  }): Promise<{
+    sent: boolean;
+    delivery: string;
+    expires_in_seconds: number;
+    resend_after_seconds: number;
+  }> {
+    return this.request(
+      '/api/v1/auth/email/send-code',
+      { method: 'POST', body: JSON.stringify(req) },
+      false,
+    );
+  }
+
   async authRegister(req: {
     email?: string;
     username?: string;
     password: string;
     display_name?: string;
+    verification_code?: string;
   }): Promise<AuthSession> {
     return this.request<AuthSession>(
       '/api/v1/auth/register',

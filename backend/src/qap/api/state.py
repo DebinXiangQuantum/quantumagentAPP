@@ -23,8 +23,10 @@ from qap.agents.runtime import AgentRuntime
 from qap.agents.tools import PlatformTools
 from qap.auth.service import AuthService
 from qap.billing.service import Billing
+from qap.billing.breakdown import build_breakdown
 from qap.billing.store import PointsStore
 from qap.auth.store import MemoryAuthStore, SqliteAuthStore
+from qap.auth.verification import EmailVerificationService
 from qap.core.config import AppConfig, LoadedConfig
 from qap.core.errors import NotFoundError, SchedulingError
 from qap.core.ids import IdGenerator
@@ -111,6 +113,8 @@ class AppState:
     chemflow_qpu: ChemFlowQpu | None = None
     #: 平台积分（点数）计费：对话/算力/真机三类消费扣分、账本与充值。
     billing: Billing = None  # type: ignore[assignment]
+    #: 邮箱验证码签发/校验（注册验证；SMTP 或本地 outbox 投递）。
+    email_verification: EmailVerificationService = None  # type: ignore[assignment]
 
     def spawn_run(self, run_id: str, coroutine) -> None:
         """登记并启动一次后台 Agent 运行。"""
@@ -213,6 +217,10 @@ def build_app_state(
     billing = Billing(
         app_config.billing,
         PointsStore(Path(base_dir) / "data" / "tenant_credits.json"),
+    )
+    # 邮箱验证码：配置 SMTP 时真实发信；否则本地 .eml outbox（开发回退）。
+    email_verification = EmailVerificationService(
+        app_config.auth.email_verification, base_dir=Path(base_dir)
     )
     # v1.9 持久化：config.storage.backend = "sqlite" → SQLite Store（重启
     # 不丢）；"memory" → 内存版（开发/测试）。接口签名一致（duck-typing）。
@@ -330,31 +338,11 @@ def build_app_state(
         return artifact
 
     def _billing_breakdown(task) -> list[dict]:
-        """按步骤汇总账单：cpu/gpu 按墙面秒、quantum 按 shots（真机）。"""
-        rows: list[dict] = []
-        for step in getattr(task, "steps", []) or []:
-            kind = getattr(step, "kind", None)
-            node_id = getattr(step, "node_id", None)
-            node_kind = None
-            if node_id:
-                node = nodes.find(node_id)
-                node_kind = getattr(node, "kind", None) if node is not None else None
-            if kind == "quantum" or node_kind == "qpu":
-                shots = int((getattr(step, "workload", None) or {}).get("shots", 0) or 0)
-                if shots <= 0:
-                    continue
-                amount = billing.qpu_cost(shots)
-                rows.append({"step": step.id, "kind": "qpu", "shots": shots,
-                             "seconds": 0.0, "amount": amount})
-                continue
-            seconds = round(float(getattr(step, "duration_ms", None) or 0.0) / 1000.0, 3)
-            if seconds <= 0:
-                continue
-            compute_kind = "gpu" if node_kind == "gpu" else "cpu"
-            amount = billing.compute_cost(compute_kind, seconds)
-            rows.append({"step": step.id, "kind": compute_kind, "seconds": seconds,
-                         "shots": 0, "amount": amount})
-        return rows
+        """按步骤汇总账单：cpu/gpu 按墙面秒、quantum 按 shots（真机）。
+
+        落在用户自带服务器（私有节点）上的步骤不计算力积分（见 billing.breakdown）。
+        """
+        return build_breakdown(task, billing, nodes)
 
     def on_task_finished(task) -> None:
         """任务终态 → 释放并发额度 + 按步骤汇总扣积分（对话另计）。"""
@@ -599,4 +587,5 @@ def build_app_state(
         chemflow_native=chemflow_native,
         chemflow_qpu=chemflow_qpu,
         billing=billing,
+        email_verification=email_verification,
     )

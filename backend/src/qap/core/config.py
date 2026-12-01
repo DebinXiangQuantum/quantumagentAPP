@@ -371,14 +371,39 @@ class TenancyConfig(_StrictModel):
         return tenants
 
 
+class EmailVerificationConfig(_StrictModel):
+    """``[auth.email_verification]``：注册邮箱验证码与 SMTP 投递配置。
+
+    注册邮箱账号必须通过邮件验证码验证邮箱归属；验证码只保存 SHA-256 摘要，
+    ``code_ttl_seconds`` 后失效。配置 ``smtp_host`` 后经标准 SMTP 真实发信
+    （465 用 SSL，其余端口用 STARTTLS）；否则回退本地 ``outbox_dir`` 的
+    ``.eml``（仅开发/内网，不算真实投递）。
+    """
+
+    enabled: bool = True
+    code_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    resend_cooldown_seconds: int = Field(default=60, ge=0, le=3600)
+    max_attempts: int = Field(default=5, ge=1, le=20)
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    #: SMTP 密码环境变量名（值由 secrets/*.env 提供，绝不写入配置）。
+    smtp_password_env: str = "QAP_SMTP_PASSWORD"
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    #: 本地投递目录（相对配置根目录；仅未配置 smtp_host 时使用）。
+    outbox_dir: str = "data/email_outbox"
+
+
 class AuthConfig(_StrictModel):
-    """``[auth]``：账户安全与管理员邮箱白名单。
+    """``[auth]``：账户安全、管理员邮箱白名单与邮箱验证码。
 
     ``admin_emails`` 中的邮箱注册/登录后自动映射为 admin 租户角色；
     不暴露给普通注册接口（公开注册永远是 user）。
     """
 
     admin_emails: list[str] = Field(default_factory=list)
+    email_verification: EmailVerificationConfig = EmailVerificationConfig()
 
 
 class BillingConfig(_StrictModel):

@@ -32,6 +32,7 @@ export interface AuthState {
     email: string,
     password: string,
     displayName?: string,
+    verificationCode?: string,
   ) => Promise<boolean>;
   logout: () => Promise<void>;
   clearError: () => void;
@@ -98,13 +99,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  register: async (email, password, displayName) => {
+  register: async (email, password, displayName, verificationCode) => {
     set({ busy: true, error: null });
     try {
       const session = await getApi().authRegister({
         email,
         password,
         ...(displayName?.trim() ? { display_name: displayName.trim() } : {}),
+        ...(verificationCode?.trim() ? { verification_code: verificationCode.trim() } : {}),
       });
       adoptSession(session.token, session.user);
       return true;

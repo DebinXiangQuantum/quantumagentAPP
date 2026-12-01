@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from qap.api.deps import get_state, require_tenant
 from qap.api.sse import event_stream
 from qap.api.state import AppState
+from qap.billing.ownership import is_user_owned_model_ref
 from qap.core.errors import ConflictError, ValidationFailed
 from qap.tenancy.service import TenantContext
 
@@ -172,6 +173,9 @@ async def post_message(
         )
         state.messages.update(assistant)  # content/reasoning/artifacts 落库
         # 对话计费：prompt=历史字符和，completion=assistant 正文字符数（估算 token）。
+        # 用户自带 API 渠道（私有渠道 ref=user:<tenant>:<ref>）不消耗平台积分。
+        if is_user_owned_model_ref(tenant.tenant_id, payload.model_ref):
+            return
         try:
             prompt_chars = sum(len(m.content or "") for m in history)
             completion_chars = len(assistant.content or "")
