@@ -31,6 +31,7 @@ from qap.core.config import AppConfig, LoadedConfig
 from qap.core.errors import NotFoundError, SchedulingError
 from qap.core.ids import IdGenerator
 from qap.core.local_store import LOCAL_CONFIG_FILENAME, LocalConfigStore
+from qap.core.paths import resolve_data_dir, resolve_under_data_root
 from qap.compute.gpu_auth import GpuCredential
 from qap.domain.attachments import (
     TEXT_INJECTION_CHAR_LIMIT,
@@ -213,14 +214,17 @@ def build_app_state(
         loaded = None
     idgen = IdGenerator()
     events = EventBus()
-    # 积分计费：账户/账本落盘 data/tenant_credits.json（按租户隔离）。
+    # 用户数据根目录：默认 <base_dir>/data；部署可用 QAP_DATA_DIR 指到应用
+    # 代码目录之外的私密目录（如 ~/qap-data，0700），避免用户数据进仓库。
+    data_dir = resolve_data_dir(base_dir)
+    # 积分计费：账户/账本落盘 tenant_credits.json（按租户隔离）。
     billing = Billing(
         app_config.billing,
-        PointsStore(Path(base_dir) / "data" / "tenant_credits.json"),
+        PointsStore(Path(data_dir) / "tenant_credits.json"),
     )
     # 邮箱验证码：配置 SMTP 时真实发信；否则本地 .eml outbox（开发回退）。
     email_verification = EmailVerificationService(
-        app_config.auth.email_verification, base_dir=Path(base_dir)
+        app_config.auth.email_verification, base_dir=Path(data_dir)
     )
     # v1.9 持久化：config.storage.backend = "sqlite" → SQLite Store（重启
     # 不丢）；"memory" → 内存版（开发/测试）。接口签名一致（duck-typing）。
@@ -229,12 +233,10 @@ def build_app_state(
         from qap.domain.db import build_sqlite_stores, seed_persistent_ids
         import pathlib as _pl
 
-        db_path = _pl.Path(storage_cfg.db_path)
-        if not db_path.is_absolute():
-            # 相对路径 → 相对 config 文件所在目录（仓库根），与积分账本/邮箱
-            # 验证码等其它落盘目录保持一致；避免从 backend/ 启动时误用
-            # backend/data/qap.db 而与仓库根 data/ 分裂成两个库。
-            db_path = _pl.Path(base_dir) / db_path
+        # 相对路径 → 挂到用户数据根目录下（默认 <base_dir>/data，设置了
+        # QAP_DATA_DIR 则落在该私密目录），与积分账本/邮箱验证码一致；
+        # 避免从 backend/ 启动时误用 backend/data/qap.db 而分裂成两个库。
+        db_path = resolve_under_data_root(storage_cfg.db_path, base_dir, data_dir)
         sqlite_stores = build_sqlite_stores(db_path)
         seed_persistent_ids(sqlite_stores, idgen)
         conversations = sqlite_stores["conversations"]
@@ -271,7 +273,7 @@ def build_app_state(
     from qap.core.config import HardwareNodeConfig as _NodeCfg
 
     base_node_ids = frozenset(n.id for n in app_config.hardware.nodes)
-    custom_node_store = CustomNodeStore(Path(base_dir) / "data" / "custom_hardware_nodes.json")
+    custom_node_store = CustomNodeStore(Path(data_dir) / "custom_hardware_nodes.json")
     _existing = {n.id: n for n in app_config.hardware.nodes}
     for _raw in custom_node_store.load():
         try:
@@ -288,7 +290,7 @@ def build_app_state(
     from qap.hardware.registry import derive_host as _derive_host
     import random as _rnd
 
-    tenant_node_store = TenantNodeStore(Path(base_dir) / "data" / "tenant_hardware_nodes.json")
+    tenant_node_store = TenantNodeStore(Path(data_dir) / "tenant_hardware_nodes.json")
     for _tid, _nodes_map in tenant_node_store.load_all().items():
         for _ref, _payload in _nodes_map.items():
             try:
@@ -384,7 +386,7 @@ def build_app_state(
     # ChemFlow 是 App 自带插件中的独立 Python 3.11 运行时；平台只经该插件
     # 的 CLI 子进程调用，不把其依赖混入 QAP 后端环境。未发现命令时保持
     # None，由 chemflow Agent 在工具调用时明确报告不可用。
-    chemflow_runtime = ChemFlowRuntime.discover(app_config.chemflow, base_dir)
+    chemflow_runtime = ChemFlowRuntime.discover(app_config.chemflow, base_dir, data_dir=data_dir)
     # ChemFlow 技能执行器：PySCF 在插件 py3.11 运行时内计算，真机采样复用
     # 启动期解析的 logicalcloud 适配器；缺失运行时则保持 None。
     chemflow_skills = ChemFlowSkills.discover(
@@ -392,6 +394,7 @@ def build_app_state(
         base_dir,
         cloud_adapter=cloud_adapter_resolved,
         node_registry=nodes,
+        data_dir=data_dir,
     )
     # ChemFlow 原生流水线：按分子跑 agent run（签名密钥仅存 secrets）。
     try:
@@ -401,7 +404,7 @@ def build_app_state(
     except Exception:
         _secrets_dir = None
     chemflow_native = ChemFlowNative.discover(
-        app_config.chemflow, base_dir, _secrets_dir, node_registry=nodes
+        app_config.chemflow, base_dir, _secrets_dir, node_registry=nodes, data_dir=data_dir
     )
     # 真机运行模块：仅当原生流水线与真机适配器都在时才可提交（否则端点如实报不可用）。
     chemflow_qpu = (
@@ -434,7 +437,7 @@ def build_app_state(
     from qap.tenancy.model_store import TenantModelStore
     from qap.core.config import ModelConfig as _ModelCfg
 
-    tenant_model_store = TenantModelStore(Path(base_dir) / "data" / "tenant_model_channels.json")
+    tenant_model_store = TenantModelStore(Path(data_dir) / "tenant_model_channels.json")
     tenant_models: dict[str, dict[str, _ModelCfg]] = {}
     for _tid, _channels in tenant_model_store.load_all().items():
         bucket: dict[str, _ModelCfg] = {}

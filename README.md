@@ -237,6 +237,27 @@ QZ03），不再使用 simulated QPU。
 - 认证端点：`POST /api/v1/auth/email/send-code`、`POST /api/v1/auth/register`、
   `POST /api/v1/auth/login`、`GET /api/v1/auth/me`、`POST /api/v1/auth/logout`。
 
+### 用户数据存放（私密目录，不进代码仓库）
+
+用户数据（SQLite 用户表/会话、积分账本、ChemFlow 运行记录、租户私有渠道与
+节点配置、邮箱验证码 outbox）属于**私密存储**，默认落盘位置由环境变量
+`QAP_DATA_DIR` 决定：
+
+- 未设置 → `<config.toml 所在目录>/data`（开发默认，行为同历史版本）；
+- 生产部署 → 指向应用目录之外的目录，例如 `~/qap-private-data`（`0700`），
+  `scripts/qap-start.sh` 已默认如此并自动 `chmod 700`。
+
+```bash
+export QAP_DATA_DIR="$HOME/qap-private-data"
+chmod 700 "$QAP_DATA_DIR"
+```
+
+配置里相对的落盘项（`[storage].db_path`、`[chemflow].output_dir`、
+`[auth.email_verification].outbox_dir`）在设置数据根目录后会改挂到该目录下
+（保留最后一段名字，如 `data/qap.db` → `<QAP_DATA_DIR>/qap.db`）。因此代码
+目录 `/data` 里不会再有用户数据；备份/迁移只需打包 `QAP_DATA_DIR` 一个目录
+（配合 `secrets/` 一起加密备份）。
+
 ### 管理员账户
 
 - **管理员判定**：`config.toml [auth].admin_emails`（默认 `["admin@quantumagent.local"]`）

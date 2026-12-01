@@ -3,6 +3,9 @@ set -euo pipefail
 umask 077
 
 APP="${QAP_APP_DIR:-$HOME/quantumagentAPP}"
+# 用户数据根目录：默认 $HOME/qap-private-data（应用目录之外，0700），可用 QAP_DATA_DIR 覆盖。
+# SQLite 库 / 积分账本 / ChemFlow 记录 / 租户渠道与节点配置都落在这里，不进代码目录。
+DATA="${QAP_DATA_DIR:-$HOME/qap-private-data}"
 LOGS="${QAP_LOG_DIR:-$HOME/qap-logs}"
 SECRETS="${QAP_SECRETS_DIR:-$HOME/secrets}"
 BACKEND="$APP/backend"
@@ -24,6 +27,9 @@ unset GLM_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY LQCLOUD_API_KEY \
   LQCLOUD_API_KEY_SECONDARY QAP_DEMO_API_KEY QAP_ADMIN_API_KEY \
   QAP_NODE_AUTH_TOKEN QAP_NODE_AUTH_USER
 
+mkdir -p "$DATA" && chmod 700 "$DATA"
+
+export QAP_DATA_DIR="$DATA"
 export QAP_SECRETS_DIR="$SECRETS"
 export QAP_CONFIG="$APP/config.toml"
 export QAP_FRONTEND_DIR="$APP/frontend/dist"

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from qap.core.config import ChemFlowConfig
 from qap.core.errors import ValidationFailed
+from qap.core.paths import resolve_data_dir, resolve_under_data_root
 
 
 CHEMFLOW_AGENT_ID = "chemflow"
@@ -44,6 +45,12 @@ def _truncate(text: str, limit: int) -> str:
     return f"[truncated {len(text) - limit} chars]\n{text[-limit:]}"
 
 
+def _resolve_output_dir(raw: str, base_dir: Path, data_dir: Path | None) -> Path:
+    """配置里的相对 output_dir 挂到数据根目录下（默认 <base_dir>/data）。"""
+    root = Path(data_dir) if data_dir is not None else resolve_data_dir(base_dir)
+    return resolve_under_data_root(raw, base_dir, root)
+
+
 class ChemFlowRuntime:
     """Qchemflow CLI 的异步执行器（无内部可变状态）。"""
 
@@ -61,7 +68,9 @@ class ChemFlowRuntime:
         self.max_output_chars = max_output_chars
 
     @classmethod
-    def discover(cls, config: ChemFlowConfig, base_dir: Path) -> "ChemFlowRuntime | None":
+    def discover(
+        cls, config: ChemFlowConfig, base_dir: Path, *, data_dir: Path | None = None
+    ) -> "ChemFlowRuntime | None":
         """按配置/env/App 自带插件运行时顺序发现可执行命令。
 
         找不到命令时返回 None，而不是让整个平台启动失败；ChemFlow 子 Agent
@@ -78,9 +87,7 @@ class ChemFlowRuntime:
             command = _resolve_command(str(bundled))
         if command is None:
             return None
-        output_dir = Path(config.output_dir).expanduser()
-        if not output_dir.is_absolute():
-            output_dir = base_dir / output_dir
+        output_dir = _resolve_output_dir(config.output_dir, base_dir, data_dir)
         return cls(
             command,
             output_dir,

@@ -233,6 +233,7 @@ class ChemFlowSkills:
         cloud_adapter: Any | None = None,
         node_registry: Any | None = None,
         worker_client_factory: Any | None = None,
+        data_dir: Path | None = None,
     ) -> "ChemFlowSkills | None":
         """按 App 自带插件布局发现运行时；找不到则返回 None（不影响启动）。"""
         if not getattr(config, "enabled", False):
@@ -243,9 +244,10 @@ class ChemFlowSkills:
         skills_dir = bundled / "runtime/plugin/skills"
         if not (python.is_file() and driver.is_file() and skills_dir.is_dir()):
             return None
-        output_dir = Path(config.output_dir).expanduser()
-        if not output_dir.is_absolute():
-            output_dir = base_dir / output_dir
+        from qap.core.paths import resolve_data_dir, resolve_under_data_root
+
+        root = Path(data_dir) if data_dir is not None else resolve_data_dir(base_dir)
+        output_dir = resolve_under_data_root(config.output_dir, base_dir, root)
         return cls(
             python,
             driver,

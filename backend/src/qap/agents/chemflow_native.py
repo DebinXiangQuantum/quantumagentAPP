@@ -221,17 +221,19 @@ class ChemFlowNative:
         base_dir: Path,
         secrets_dir: Path | None,
         node_registry: Any | None = None,
+        data_dir: Path | None = None,
     ) -> "ChemFlowNative | None":
-        runtime = ChemFlowRuntime.discover(config, base_dir)
+        runtime = ChemFlowRuntime.discover(config, base_dir, data_dir=data_dir)
         if runtime is None:
             return None
         if secrets_dir is not None:
             key_dir = secrets_dir / "chemflow-keys"
         else:
             key_dir = base_dir / ".chemflow-keys"
-        output_dir = Path(config.output_dir).expanduser()
-        if not output_dir.is_absolute():
-            output_dir = base_dir / output_dir
+        from qap.core.paths import resolve_data_dir, resolve_under_data_root
+
+        root = Path(data_dir) if data_dir is not None else resolve_data_dir(base_dir)
+        output_dir = resolve_under_data_root(config.output_dir, base_dir, root)
         python = runtime.command.parent / "python"
         driver = base_dir / "bundled_plugins/chemflow/chemflow_plugin/skill_driver.py"
         return cls(runtime, key_dir, output_dir, python, driver, node_registry)

@@ -1,3 +1,23 @@
+## 2026-12-01 `feat(storage): 用户数据落盘支持 QAP_DATA_DIR（私密目录，不进代码目录）`
+
+### Added
+- `qap/core/paths.py`：`resolve_data_dir()` / `resolve_under_data_root()`；
+  `QAP_DATA_DIR` 指定用户数据根目录（绝对或相对 base_dir），未设置时行为不变（`<base_dir>/data`）。
+- `api/state.py`：SQLite 库、积分账本 `tenant_credits.json`、租户渠道/节点配置、
+  邮箱验证码 outbox、ChemFlow 输出目录统一挂到数据根目录。
+- `chemflow_runtime/skills/native.discover()` 新增 `data_dir` 参数（可选的输出目录重定位）。
+- `scripts/qap-start.sh`：默认 `QAP_DATA_DIR=$HOME/qap-private-data` 并 `chmod 700`。
+- 线上（36.139.114.84）：已把 `~/quantumagentAPP/data`、`~/quantumagentAPP/backend/data`
+  的用户数据迁到 `~/qap-private-data`（700），代码目录 data/ 已清空；重启后登录/积分/
+  轨迹接口全部 200，进程打开的 SQLite 路径确认为私密目录。
+
+### Validation
+- 新增 `tests/test_data_dir.py`（6 例：默认/绝对/相对/空白/路径重挂/AppState 落盘位置）。
+- 后端 `pytest -q`：**734 passed**。
+
+### Known defects
+- 无（历史 `data/` 备份文件若存在需手动清理）。
+
 ## 2026-12-01 `fix(chemflow): 分子轨迹/真机历史严格按用户隔离，取消示例数据注入`
 
 ### Fixed
