@@ -354,7 +354,7 @@ export const zh: Record<string, string> = {
   'trajectory.backToChat': '返回对话',
   'trajectory.subtitle': '共 {count} 个分子 · 每个分子跑完整原生流水线',
   'trajectory.refresh': '刷新',
-  'trajectory.empty': '还没有分子运行记录。先让 chemflow Agent 跑一次原生流水线，或使用预置数据。',
+  'trajectory.empty': '还没有分子运行记录。这里只显示你自己跑过的流水线——先让 chemflow Agent 跑一次原生流水线。',
   'trajectory.selectPrompt': '从左侧选择一个分子，查看其完整流水线',
   'trajectory.raw': '原始 JSON',
   'trajectory.noSteps': '暂无阶段',

@@ -1,3 +1,23 @@
+## 2026-12-01 `fix(chemflow): 分子轨迹/真机历史严格按用户隔离，取消示例数据注入`
+
+### Fixed
+- **不再把示例记录复制给每个新账户**（`chemflow_native._ensure_seed` / `chemflow_qpu._ensure_seed`
+  已删除，连同 `.seeded` 标记逻辑）：此前新账户首次打开「运行轨迹」页会把 `demo` 租户的
+  28 条示例分子流水线复制一份到自己的目录，导致**所有用户都看到同一批不是自己跑的轨迹**。
+  现在 `list_runs/list_jobs/get_run` 只读本租户目录，新账户为**空态**；示例数据仅属于 `demo` 租户。
+- 跨租户 `get_run` / `delete_run` / `clear_runs` 一律 404 或只影响自身（不泄漏存在性）。
+
+### Changed
+- 前端空态文案改为「只显示你自己跑过的流水线」（zh/en），去掉「使用预置数据」提示。
+
+### Validation
+- 新增 `tests/test_chemflow_native_isolation.py`（4 例）、`tests/test_chemflow_api_tenant_isolation.py`（2 例 HTTP 级），
+  改写 `test_chemflow_qpu.py` 的种子用例为严格隔离用例。
+- 后端 `pytest -q`：**728 passed**；前端 `vitest run`：**294 passed**。
+
+### Known defects
+- 无。
+
 ## 2026-12-01 `fix(storage): 相对 db_path 统一按 config 所在目录解析，修复双库分裂`
 
 ### Fixed

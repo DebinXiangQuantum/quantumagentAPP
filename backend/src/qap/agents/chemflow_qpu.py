@@ -491,43 +491,8 @@ class ChemFlowQpu:
         path = self._path(tenant_id, entry["job_id"])
         path.write_text(json.dumps(entry, ensure_ascii=False), encoding="utf-8")
 
-    #: 种子租户：示例分子的真机运行记录（``<output_dir>/qpu/demo/``）。
-    SEED_TENANT = "demo"
-
-    def _ensure_seed(self, tenant_id: str) -> int:
-        """首次访问时把示例真机运行记录复制给该租户（改写 tenant_id）。
-
-        与分子轨迹种子同理：新账户打开「真机运行」标签时至少能看到一条**真实
-        真机实测**记录（job_id / counts / 编译报告都是 cloud-observed），而不是
-        空白页；之后用户自己的提交只写自己的目录。写好 ``.seeded`` 后不再注入。
-        """
-        if not tenant_id or tenant_id == self.SEED_TENANT:
-            return 0
-        target = self._dir / tenant_id
-        marker = target / ".seeded"
-        if marker.is_file():
-            return 0
-        seed_dir = self._dir / self.SEED_TENANT
-        if not seed_dir.is_dir():
-            return 0
-        target.mkdir(parents=True, exist_ok=True)
-        copied = 0
-        for path in sorted(seed_dir.glob("*.json")):
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            data["tenant_id"] = tenant_id
-            data["seeded_from"] = self.SEED_TENANT
-            (target / path.name).write_text(
-                json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            copied += 1
-        marker.write_text("seeded\n", encoding="utf-8")
-        return copied
-
     def list_jobs(self, tenant_id: str) -> list[dict]:
         """按租户列出真机运行摘要（不含完整 counts，减小响应）。"""
-        self._ensure_seed(tenant_id)
         directory = self._dir / tenant_id
         if not directory.is_dir():
             return []
@@ -563,10 +528,6 @@ class ChemFlowQpu:
         directory = self._dir / tenant_id
         if not directory.is_dir():
             return 0
-        try:
-            (directory / ".seeded").write_text("cleared\n", encoding="utf-8")
-        except OSError:
-            pass
         removed = 0
         for path in directory.glob("*.json"):
             try:

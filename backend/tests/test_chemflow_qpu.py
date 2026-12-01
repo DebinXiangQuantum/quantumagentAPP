@@ -274,10 +274,8 @@ async def test_submit_writes_record_and_list_strips_counts(tmp_path):
     assert entry["counts"] == {"00": 3, "11": 1}
     rows = qpu.list_jobs("demo")
     assert len(rows) == 1 and "counts" not in rows[0]
-    # 其他租户拿到的是**副本**（tenant_id 改写、标 seeded_from），不是共享同一份
-    other = qpu.list_jobs("other")
-    assert len(other) == 1 and other[0]["tenant_id"] == "other"
-    assert other[0]["seeded_from"] == "demo"
+    # 其他租户看不到 demo 的记录（严格隔离，不做示例副本注入）
+    assert qpu.list_jobs("other") == []
     # 删除后不可再读
     qpu.delete_job("demo", entry["job_id"])
     with pytest.raises(NotFoundError):
@@ -316,21 +314,21 @@ async def test_bit_order_is_fixed_by_calibration_not_guessed(tmp_path):
     assert "标定" in entry["bit_order_basis"]
 
 
-def test_qpu_seed_cloned_once_per_tenant(tmp_path):
-    """示例真机记录首次访问复制给新租户，改写 tenant_id，且只复制一次。"""
+def test_qpu_jobs_are_strictly_tenant_isolated(tmp_path):
+    """真机运行历史严格按租户隔离：新租户不会看到 demo 的记录（不再注入示例副本）。"""
     seed = tmp_path / "qpu" / "demo"
     seed.mkdir(parents=True)
     (seed / "task_1.json").write_text(
         json.dumps({"job_id": "task_1", "tenant_id": "demo", "energy_hartree": -1.1}),
         encoding="utf-8")
     qpu = ChemFlowQpu(_FakeNative(_record()), _FakeSkills(_FakeAdapter()), tmp_path)
-    rows = qpu.list_jobs("u-new")
-    assert len(rows) == 1 and rows[0]["tenant_id"] == "u-new"
-    # demo 自己的记录不被改写
-    assert qpu.list_jobs("demo")[0]["tenant_id"] == "demo"
-    # 清空后不再自动注入
-    assert qpu.clear_jobs("u-new") == 1
     assert qpu.list_jobs("u-new") == []
+    assert not (tmp_path / "qpu/u-new/.seeded").exists()
+    # demo 自己的记录照常可见
+    assert qpu.list_jobs("demo")[0]["tenant_id"] == "demo"
+    # 清空只影响自己的租户
+    assert qpu.clear_jobs("demo") == 1
+    assert qpu.list_jobs("demo") == []
 
 
 @pytest.mark.asyncio

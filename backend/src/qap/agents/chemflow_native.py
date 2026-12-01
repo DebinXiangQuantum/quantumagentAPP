@@ -1068,48 +1068,8 @@ class ChemFlowNative:
             payload["atoms"] = atoms
         return await self._driver_call("geometry", payload, timeout=120)
 
-    #: 种子数据集目录名（``<output_dir>/native/<SEED_TENANT>/``，即页面示例的 6 个分子）。
-    SEED_TENANT = "demo"
-
-    def _ensure_seed(self, tenant_id: str) -> int:
-        """首次访问时把示例分子记录复制到该租户，返回复制条数。
-
-        为什么需要：每个账户的轨迹是**租户隔离**的（不同用户不混），新注册账户
-        没有历史记录，页面会空白；而示例分子（H₂/H₂O/N₂/CO₂/C₆H₆/乙醇）是
-        共享的演示数据。这里把它们各复制一份到该账户目录（改写 ``tenant_id``），
-        使任意账户一进「分子轨迹」页就有内容，且删除/新增只影响自己的副本。
-
-        幂等性：租户目录写 ``.seeded`` 标记后不再注入（用户「清空旧记录」也会
-        写该标记，避免删完又被塞回来）。种子缺失（未跑过示例）时静默跳过。
-        """
-        if not tenant_id or tenant_id == self.SEED_TENANT:
-            return 0
-        target = self._output_dir / "native" / tenant_id
-        marker = target / ".seeded"
-        if marker.is_file():
-            return 0
-        seed_dir = self._output_dir / "native" / self.SEED_TENANT
-        if not seed_dir.is_dir():
-            # 种子还没生成（示例分子没跑过）：不写标记，等种子出现后再注入。
-            return 0
-        target.mkdir(parents=True, exist_ok=True)
-        copied = 0
-        if True:
-            for path in sorted(seed_dir.glob("*.json")):
-                data = self._read_json(path)
-                if not data:
-                    continue
-                data["tenant_id"] = tenant_id
-                data["seeded_from"] = self.SEED_TENANT
-                (target / path.name).write_text(
-                    json.dumps(data, ensure_ascii=False), encoding="utf-8")
-                copied += 1
-        marker.write_text("seeded\n", encoding="utf-8")
-        return copied
-
     def find_run(self, tenant_id: str, run_id: str) -> dict | None:
         """按租户取已有轨迹记录（不存在返回 None）。用于「已有就不重跑」。"""
-        self._ensure_seed(tenant_id)
         path = self._output_dir / "native" / tenant_id / f"{run_id}.json"
         data = self._read_json(path)
         if data and data.get("tenant_id") == tenant_id:
@@ -1119,10 +1079,8 @@ class ChemFlowNative:
     # ---------- 查询（按租户隔离） ----------
 
     def list_runs(self, tenant_id: str) -> list[dict]:
-        # 首次访问的账户先落地一份「示例分子」种子（每个账户各一份副本），
-        # 之后都只读写自己的目录 —— 既保证新账户一进页面就能看到 6 个分子，
-        # 又不把不同用户的数据混在一起；用户清空记录后写 .seeded 标记，不再注入。
-        self._ensure_seed(tenant_id)
+        # 严格按租户隔离：只读本租户目录，**不再**把示例分子复制给新账户
+        # （用户诉求：每个人只应看到自己实际运行过的流水线轨迹）。
         directory = self._output_dir / "native" / tenant_id
         if not directory.is_dir():
             return []
@@ -1156,11 +1114,6 @@ class ChemFlowNative:
         directory = self._output_dir / "native" / tenant_id
         if not directory.is_dir():
             return 0
-        # 先落标记：清空后不再自动注入示例分子（否则删完又回来）。
-        try:
-            (directory / ".seeded").write_text("cleared\n", encoding="utf-8")
-        except OSError:
-            pass
         removed = 0
         for path in directory.glob("*.json"):
             data = self._read_json(path)
@@ -1187,7 +1140,6 @@ class ChemFlowNative:
             pass
 
     def get_run(self, tenant_id: str, run_id: str) -> dict:
-        self._ensure_seed(tenant_id)
         path = self._output_dir / "native" / tenant_id / f"{run_id}.json"
         data = self._read_json(path)
         if not data or data.get("tenant_id") != tenant_id:
