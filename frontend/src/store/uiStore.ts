@@ -77,6 +77,8 @@ export interface UiState {
   inspectorTab: InspectorTab;
   /** §5 v1.1 设置页（覆盖侧栏+对话区，检查器保留） */
   settingsOpen: boolean;
+  /** 用户「我的积分」子页面（覆盖侧栏+对话区，检查器保留） */
+  creditsOpen: boolean;
   /** ChemFlow 运行轨迹浏览页（覆盖侧栏+对话区，检查器保留） */
   trajectoriesOpen: boolean;
   /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
@@ -95,6 +97,8 @@ export interface UiState {
   selectInspectorTab: (tab: InspectorTab) => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openCredits: () => void;
+  closeCredits: () => void;
   openTrajectories: (runId?: string) => void;
   closeTrajectories: () => void;
   toggleTrajSidebar: () => void;
@@ -111,6 +115,7 @@ export const useUiStore = create<UiState>((set) => ({
   inspectorOpen: true,
   inspectorTab: 'hardware',
   settingsOpen: false,
+  creditsOpen: false,
   trajectoriesOpen: false,
   focusRunId: null,
   trajSidebarOpen: false,
@@ -127,8 +132,10 @@ export const useUiStore = create<UiState>((set) => ({
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
   selectInspectorTab: (tab) => set({ inspectorTab: tab }),
-  openSettings: () => set({ settingsOpen: true }),
+  openSettings: () => set({ settingsOpen: true, creditsOpen: false, trajectoriesOpen: false }),
   closeSettings: () => set({ settingsOpen: false }),
+  openCredits: () => set({ creditsOpen: true, settingsOpen: false, trajectoriesOpen: false }),
+  closeCredits: () => set({ creditsOpen: false }),
   openTrajectories: (runId?: string) =>
     set({ trajectoriesOpen: true, focusRunId: runId ?? null }),
   closeTrajectories: () =>
@@ -182,6 +189,7 @@ export const useUiStore = create<UiState>((set) => ({
       inspectorOpen: true,
       inspectorTab: 'hardware',
       settingsOpen: false,
+      creditsOpen: false,
       trajectoriesOpen: false,
       focusRunId: null,
       trajSidebarOpen: false,

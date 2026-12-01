@@ -18,6 +18,7 @@ import { ChatPanel } from '../chat/ChatPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { GlobalErrorBar } from '../common/GlobalErrorBar';
 import { SettingsPage } from '../settings/SettingsPage';
+import { CreditsPage } from '../settings/CreditsPage';
 import { TrajectoryPage } from '../chemflow/TrajectoryPage';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
@@ -26,6 +27,7 @@ export function AppShell(): JSX.Element {
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
   const inspectorOpen = useUiStore((s) => s.inspectorOpen);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const creditsOpen = useUiStore((s) => s.creditsOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const focusRunId = useUiStore((s) => s.focusRunId);
@@ -81,7 +83,11 @@ export function AppShell(): JSX.Element {
           .filter(Boolean)
           .join(' ')}
       >
-        {trajectoriesOpen ? (
+        {creditsOpen ? (
+          <CreditsPage />
+        ) : settingsOpen ? (
+          <SettingsPage />
+        ) : trajectoriesOpen ? (
           <>
             <TrajectoryPage />
             {trajSidebarOpen ? (
@@ -97,8 +103,6 @@ export function AppShell(): JSX.Element {
               </div>
             ) : null}
           </>
-        ) : settingsOpen ? (
-          <SettingsPage />
         ) : (
           <>
             <SessionSidebar />

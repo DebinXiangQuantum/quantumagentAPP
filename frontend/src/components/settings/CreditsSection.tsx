@@ -94,6 +94,12 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
   };
 
   const pricing = mine?.pricing;
+  const consumed = mine
+    ? mine.ledger.filter((e) => e.amount < 0).reduce((sum, e) => sum + Math.abs(e.amount), 0)
+    : 0;
+  const topped = mine
+    ? mine.ledger.filter((e) => e.amount > 0).reduce((sum, e) => sum + e.amount, 0)
+    : 0;
 
   return (
     <section className="settings-section" data-testid="credits-section">
@@ -110,6 +116,23 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
           <span className="credits-balance__amount mono">
             {fmt(mine.balance)} {pricing?.currency ?? '积分'}
           </span>
+        </div>
+      ) : null}
+
+      {mine ? (
+        <div className="credits-usage" data-testid="credits-usage">
+          <span className="credits-usage__title">{t('credits.usage.title')}</span>
+          <span className="credits-usage__item">
+            {t('credits.usage.consumed')}: <b className="mono credits-neg">{fmt(consumed)}</b>
+          </span>
+          <span className="credits-usage__item">
+            {t('credits.usage.topped')}: <b className="mono credits-pos">{fmt(topped)}</b>
+          </span>
+          {pricing ? (
+            <span className="credits-usage__item" data-testid="credits-multiplier-inline">
+              {t('credits.multiplier.label')}: <b className="mono">{fmt(pricing.multiplier)}×</b>
+            </span>
+          ) : null}
         </div>
       ) : null}
 

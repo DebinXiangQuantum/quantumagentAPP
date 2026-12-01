@@ -490,3 +490,24 @@
 }
 .settings-field--wide { grid-column: 1 / -1; }
 .settings-form__actions { display: flex; gap: var(--space-8); margin-top: var(--space-12); }
+
+/* 我的积分：使用情况概览行（v1.15） */
+.credits-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12) var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  margin: var(--space-8) 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  font-size: var(--fs-caption);
+}
+.credits-usage__title {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.credits-usage__item b { font-weight: 600; }
+.credits-neg { color: var(--danger); }
+.credits-pos { color: var(--accent-cyan); }

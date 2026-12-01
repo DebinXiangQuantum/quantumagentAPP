@@ -1,3 +1,24 @@
+## 2026-12-01 `feat(credits): 新增用户「我的积分」子页面 + 顶栏积分/设置入口`
+
+### Added
+- **用户积分子页面** `CreditsPage`：顶栏新增「积分」按钮（`uiStore.openCredits`），
+  任意登录用户可打开，独立展示**剩余积分余额 / 全局积分使用倍率 / 积分使用情况**
+  （累计消费、累计充值 + 最近账本）与按倍率折算后的生效单价；admin 额外见租户总览/充值/调倍率。
+- `CreditsSection` 新增「积分使用情况」概览行（`credits-usage`，含 `credits-multiplier-inline`），
+  对所有用户可见。
+- 顶栏新增「设置」齿轮按钮（`open-settings-topbar`），侧栏折叠/抽屉化时仍可进入设置。
+
+### Changed
+- `uiStore` 新增 `creditsOpen/openCredits/closeCredits`；`openSettings/openCredits` 打开时
+  自动关闭对方与轨迹页；`AppShell` 渲染顺序改为 积分页 > 设置页 > 轨迹页 > 默认。
+
+### Validation
+- 前端 `vitest run`：**294 passed**（新增 CreditsPage 3 例：顶栏积分入口、余额/倍率/使用情况可见、
+  返回对话、侧栏折叠仍可开设置）；`tsc -b`、`npm run build` 通过。
+
+### Known defects
+- 无。
+
 ## 2026-11-30 `feat(auth): 注册也取消验证码——注册/登录统一邮箱+密码`
 
 ### Changed
