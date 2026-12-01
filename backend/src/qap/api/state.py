@@ -231,9 +231,10 @@ def build_app_state(
 
         db_path = _pl.Path(storage_cfg.db_path)
         if not db_path.is_absolute():
-            # 相对路径 → 相对 config 文件所在目录（仓库根）
-            base = _pl.Path(app_config.__dict__.get("_base_dir", "."))
-            db_path = base / db_path
+            # 相对路径 → 相对 config 文件所在目录（仓库根），与积分账本/邮箱
+            # 验证码等其它落盘目录保持一致；避免从 backend/ 启动时误用
+            # backend/data/qap.db 而与仓库根 data/ 分裂成两个库。
+            db_path = _pl.Path(base_dir) / db_path
         sqlite_stores = build_sqlite_stores(db_path)
         seed_persistent_ids(sqlite_stores, idgen)
         conversations = sqlite_stores["conversations"]

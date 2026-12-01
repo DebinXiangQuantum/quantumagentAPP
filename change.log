@@ -1,3 +1,23 @@
+## 2026-12-01 `fix(storage): 相对 db_path 统一按 config 所在目录解析，修复双库分裂`
+
+### Fixed
+- `api/state.py`：`storage.db_path` 为相对路径时改为相对 **config 文件所在目录（仓库根）** 解析
+  （此前兜底 `Path.cwd()`，从 `backend/` 启动会把库落到 `backend/data/qap.db`，而
+  `create_admin_account.py` / 积分账本用的是仓库根 `data/`，导致管理员建在 A 库、应用读 B 库 → 登录 401）。
+- 服务端已把历史 `backend/data/qap.db`（含 16 会话/30 任务/17 用户）合并迁移到 `data/qap.db`，
+  并在正确库内重建 `admin@quantumagent.local` 管理员，登录/`/me/credits`/`/admin/credits` 均 200。
+
+### Changed
+- `scripts/create_admin_account.py` 新增 `--password`（默认仍随机），便于与服务端已有凭据对齐。
+
+### Validation
+- 后端 `pytest -q`：**726 passed**；前端 `vitest run`：**294 passed**。
+- 线上 `http://36.139.114.84:9000` 实测：管理员登录 200、`GET /api/v1/me/credits` 200、
+  `GET /api/v1/admin/credits` 200、真实 SMTP 发码 202（delivery=smtp）。
+
+### Known defects
+- 无。
+
 ## 2026-12-01 `feat(auth,billing): 注册真实 SMTP 邮箱验证码 + 用户自带 API/服务器不计积分`
 
 ### Added

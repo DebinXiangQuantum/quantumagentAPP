@@ -146,8 +146,12 @@ api_key_env = "GLM_API_KEY"
 
 [storage]
 backend = "sqlite"          # 或 "memory"（开发/测试）
-db_path = "data/qap.db"
+db_path = "data/qap.db"     # 相对路径按 config.toml 所在目录（仓库根）解析
 ```
+
+> 注意：`db_path` 的相对路径锚定在 **config.toml 所在目录（仓库根）**，与积分账本
+> `data/tenant_credits.json` 同级。无论从仓库根还是 `backend/` 启动，都会读写同一个库；
+> 请勿在 `backend/data/` 下另放 `qap.db`（历史版本可能误建，需迁移合并）。
 
 ### GPU 计算节点
 
@@ -239,7 +243,8 @@ QZ03），不再使用 simulated QPU。
   白名单内的邮箱注册/登录后自动获得 `role = "admin"`；其余用户为普通 `user`。
 - **创建管理员账户**：使用脚本（仅支持 SQLite 存储，邮箱必须在白名单内，已存在则拒绝覆盖）：
   `python scripts/create_admin_account.py --email admin@quantumagent.local --display-name 管理员`。
-  脚本会在服务端配置的 SQLite 库中写入账号。
+  脚本会在服务端配置的 SQLite 库中写入账号；可加 `--password '<明文>'` 指定固定密码（默认随机），
+  便于与服务端已有凭据保持一致。
 - **账号密码存放**：密码以 PBKDF2 散列入库；明文凭据另存于
   `${QAP_SECRETS_DIR:-../secrets}/qap-admin-account.txt`（仓库根上一级 `secrets/`，权限 0600、
   已 `.gitignore`，**不要提交或外泄**）。轮换密码请重新生成并覆盖该文件。

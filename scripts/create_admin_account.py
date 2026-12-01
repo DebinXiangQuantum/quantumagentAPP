@@ -34,6 +34,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--email", required=True, help="管理员邮箱（需在 [auth].admin_emails）")
     parser.add_argument("--display-name", default="管理员", help="显示名称")
     parser.add_argument(
+        "--password",
+        default=None,
+        help="指定密码（默认随机生成；用于与服务端已有凭据保持一致）",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=REPO_ROOT.parent / "secrets" / "qap-admin-account.txt",
@@ -66,7 +71,7 @@ def main() -> int:
 
     import secrets as pysecrets
 
-    password = pysecrets.token_urlsafe(18)
+    password = args.password or pysecrets.token_urlsafe(18)
     conn = sqlite3.connect(db_path)
     try:
         tenants = TenantService(config.tenancy)
