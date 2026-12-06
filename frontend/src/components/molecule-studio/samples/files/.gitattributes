@@ -1,0 +1,2 @@
+# PDB atom records reserve the last two columns for an optional charge.
+*.pdb whitespace=-blank-at-eol

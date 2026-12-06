@@ -1,0 +1,8 @@
+COMPND    water (O-H 0.9572 A, HOH 104.5 deg)
+HETATM    1  O1  HOH A   1       0.000   0.000   0.117  1.00  0.00           O  
+HETATM    2  H1  HOH A   1       0.000   0.757  -0.469  1.00  0.00           H  
+HETATM    3  H2  HOH A   1       0.000  -0.757  -0.469  1.00  0.00           H  
+CONECT    1    2    3
+CONECT    2    1
+CONECT    3    1
+END

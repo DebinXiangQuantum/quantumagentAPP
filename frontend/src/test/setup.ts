@@ -33,7 +33,7 @@ if (typeof globalThis.sessionStorage === 'undefined' || globalThis.sessionStorag
   Object.defineProperty(globalThis, 'sessionStorage', { value: memoryStorage(), configurable: true });
 }
 
-injectTokenStyles(document);
+if (typeof document !== 'undefined') injectTokenStyles(document);
 
 // RTL 自动卸载：避免用例间 DOM 泄漏（jsdom 无真实导航）。
 afterEach(() => {

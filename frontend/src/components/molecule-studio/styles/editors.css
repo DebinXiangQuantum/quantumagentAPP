@@ -1,0 +1,351 @@
+/* ---------------- 结构显示 ---------------- */
+
+.molecule-studio .viewer3d {
+  position: absolute;
+  inset: 0;
+}
+
+.molecule-studio .viewer3d canvas {
+  outline: none;
+}
+
+.molecule-studio .viewer-note {
+  position: absolute;
+  left: var(--space-12);
+  bottom: var(--space-12);
+  z-index: var(--z-sticky);
+  padding: 2px var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  pointer-events: none;
+}
+
+.molecule-studio .structure2d {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-16);
+  color: var(--text-primary);
+}
+
+.molecule-studio .structure2d svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+}
+
+.molecule-studio .ketcher-host {
+  position: absolute;
+  inset: 0;
+}
+
+/* Ketcher 只有浅色界面：深色主题下整体反相，再把色相转回来，保留元素颜色的辨识度 */
+.molecule-studio .ketcher-host[data-theme='dark'] {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+.molecule-studio .ketcher-host[data-theme='sepia'] {
+  filter: sepia(0.18);
+}
+
+/* ---------------- 上传 ---------------- */
+
+.molecule-studio .dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-24) var(--space-16);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+
+.molecule-studio .dropzone:hover {
+  border-color: var(--accent-cyan);
+}
+
+.molecule-studio .dropzone:focus-within {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.molecule-studio .dropzone[data-dragging='true'] {
+  border-style: solid;
+  border-color: var(--accent-cyan);
+  background: var(--accent-soft);
+}
+
+.molecule-studio .dropzone-title {
+  font-size: var(--fs-body-lg);
+  font-weight: 600;
+}
+
+.molecule-studio .dropzone .icon {
+  color: var(--accent-cyan);
+}
+
+.molecule-studio .kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-4) var(--space-16);
+  margin: 0;
+}
+
+.molecule-studio .kv dt {
+  color: var(--text-secondary);
+}
+
+.molecule-studio .kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------- QCL 参数与解析提示 ---------------- */
+
+.molecule-studio .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-8);
+}
+
+.molecule-studio .card-head .card-title {
+  margin: 0;
+}
+
+.molecule-studio .param-list {
+  display: grid;
+  gap: var(--space-12);
+  max-height: calc(var(--space-48) * 4);
+  overflow-y: auto;
+}
+
+.molecule-studio .param {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.molecule-studio .param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.molecule-studio .param-head label {
+  font-weight: 600;
+}
+
+.molecule-studio .param-value {
+  color: var(--accent-cyan);
+}
+
+.molecule-studio .range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+.molecule-studio .range:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.molecule-studio .range:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.molecule-studio .diag-card {
+  max-height: calc(var(--space-48) * 3.5);
+  overflow-y: auto;
+}
+
+.molecule-studio .diag-card .card-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+
+.molecule-studio .diag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.molecule-studio .diag {
+  display: flex;
+  gap: var(--space-8);
+  align-items: flex-start;
+  word-break: break-word;
+}
+
+.molecule-studio .diag svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.molecule-studio .diag-error svg {
+  color: var(--danger);
+}
+
+.molecule-studio .diag-warning svg {
+  color: var(--warning);
+}
+
+.molecule-studio .diag-info svg {
+  color: var(--info);
+}
+
+.molecule-studio .diag-info {
+  color: var(--text-secondary);
+}
+
+.molecule-studio .kv-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.molecule-studio .kv-inline dd {
+  margin: 0 var(--space-8) 0 0;
+  color: var(--text-primary);
+}
+
+.molecule-studio .area-header .select {
+  min-width: 0;
+  max-width: calc(var(--studio-side-width) * 0.9);
+}
+
+/* 分子信息（基组、电荷、spin、单位）单独占一行，放在标题与按钮下方 */
+.molecule-studio .area-header {
+  flex-wrap: wrap;
+  row-gap: var(--space-4);
+}
+
+.molecule-studio .area-header > .kv-inline {
+  order: 3;
+  flex-basis: 100%;
+}
+
+/* 代码出错时保留上一次结果的提示：沿用警告条配色，但只占一行小字，减少预览区跳动 */
+.molecule-studio .stale-note {
+  order: 4;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 2px var(--space-8);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+}
+
+.molecule-studio .stale-note svg {
+  flex: none;
+  color: var(--warning);
+}
+
+/* ---------------- 代码编辑器 ---------------- */
+
+.molecule-studio .code-editor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.molecule-studio .code-editor .cm-editor {
+  height: 100%;
+}
+
+.molecule-studio .param-empty {
+  color: var(--text-secondary);
+}
+
+/* ---------------- 对话框 ---------------- */
+
+.molecule-studio .dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--studio-backdrop);
+}
+
+.molecule-studio .dialog {
+  width: min(var(--studio-dialog-width), 90vw);
+  padding: var(--space-24);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2);
+}
+
+.molecule-studio .dialog h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+}
+
+.molecule-studio .dialog p {
+  margin: 0 0 var(--space-24);
+  color: var(--text-secondary);
+}
+
+.molecule-studio .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+.molecule-studio .toast {
+  position: fixed;
+  right: var(--space-24);
+  bottom: var(--space-24);
+  z-index: var(--z-toast);
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .molecule-studio *,
+  .molecule-studio *::before,
+  .molecule-studio *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

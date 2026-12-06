@@ -11,7 +11,7 @@
  * Props 契约：无 props（全部状态来自全局 store / 子组件自取）。
  * 交互行为：折叠按钮在 TopBar；data-collapsed 供测试与 CSS 断言。
  */
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { TopBar } from './TopBar';
 import { SessionSidebar } from './SessionSidebar';
 import { ChatPanel } from '../chat/ChatPanel';
@@ -22,37 +22,51 @@ import { CreditsPage } from '../settings/CreditsPage';
 import { TrajectoryPage } from '../chemflow/TrajectoryPage';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
+import { useTranslate } from '../../i18n';
+
+const STUDIO_HASH = '#/molecule-studio';
+const MoleculeStudio = lazy(() => import('../molecule-studio/MoleculeStudio'));
 
 export function AppShell(): JSX.Element {
+  const t = useTranslate();
+  const [studioOpen, setStudioOpen] = useState(() => window.location.hash === STUDIO_HASH);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
   const inspectorOpen = useUiStore((s) => s.inspectorOpen);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
+  const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const focusRunId = useUiStore((s) => s.focusRunId);
   const trajSidebarOpen = useUiStore((s) => s.trajSidebarOpen);
   const toggleTrajSidebar = useUiStore((s) => s.toggleTrajSidebar);
   const bootError = useAppStore((s) => s.bootError);
   const retryBootstrap = useAppStore((s) => s.retryBootstrap);
 
-  // 深链：#/trajectories?run=<run_id> 直接打开分子轨迹页并定位到该条。
+  // 画板只从精确的 hash 进入。离开轨迹时先清除旧状态，防止返回首页时写回旧 run。
   useEffect(() => {
     const parse = () => {
       if (typeof window === 'undefined') return;
+      const studio = window.location.hash === STUDIO_HASH;
+      setStudioOpen(studio);
+      if (studio) {
+        closeTrajectories();
+        return;
+      }
       const m = window.location.hash.match(/^#\/trajectories(?:\?run=([^&]+))?/);
       if (m) openTrajectories(m[1] ? decodeURIComponent(m[1]) : undefined);
     };
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories]);
+  }, [openTrajectories, closeTrajectories]);
 
   // 地址栏与轨迹页状态同步：打开写 hash（可分享/刷新保留），关闭清除 hash
   // （避免关闭后刷新又被深链拽回轨迹页、看不到对话）。
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hash = window.location.hash;
+    if (hash === STUDIO_HASH) return;
     const isTraj = hash.startsWith('#/trajectories');
     if (trajectoriesOpen) {
       const desired = focusRunId
@@ -67,6 +81,14 @@ export function AppShell(): JSX.Element {
       );
     }
   }, [trajectoriesOpen, focusRunId]);
+
+  if (studioOpen) {
+    return (
+      <Suspense fallback={<main className="auth-page" role="status">{t('studio.loading')}</main>}>
+        <MoleculeStudio />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="app-shell">

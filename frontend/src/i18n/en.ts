@@ -82,6 +82,7 @@ export const en: Record<string, string> = {
   'composer.demoTitle': 'Scripted demo channel, not real inference',
   'composer.thinking': 'Thinking',
   'composer.modelLoading': '(loading)',
+  'studio.loading': 'Opening the molecule editor…',
   'composer.attachAria': 'Add attachment',
   'attachment.remove': 'Remove attachment {name}',
   'attachment.imageAlt': 'Attachment image {name}',

@@ -82,6 +82,7 @@ export const ja: Record<string, string> = {
   'composer.demoTitle': 'スクリプトデモチャネル（実推論ではありません）',
   'composer.thinking': '思考度',
   'composer.modelLoading': '（読み込み中）',
+  'studio.loading': '分子エディターを開いています…',
   'composer.attachAria': '添付ファイルを追加',
   'attachment.remove': '添付ファイル {name} を削除',
   'attachment.imageAlt': '添付画像 {name}',

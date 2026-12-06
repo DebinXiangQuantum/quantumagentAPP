@@ -84,6 +84,7 @@ export const zh: Record<string, string> = {
   'composer.demoTitle': '演示脚本渠道，非真实推理',
   'composer.thinking': '思考',
   'composer.modelLoading': '（加载中）',
+  'studio.loading': '正在打开分子画板…',
   'composer.attachAria': '添加附件',
   'attachment.remove': '移除附件 {name}',
   'attachment.imageAlt': '附件图片 {name}',

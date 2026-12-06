@@ -254,6 +254,13 @@ export const CSS_VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ['sidebar-width', TOKENS.layout.sidebarWidth],
   ['inspector-width', TOKENS.layout.inspectorWidth],
   ['chat-max-width', TOKENS.layout.chatMaxWidth],
+  // 分子画板沿用平台色板和间距，以下为编辑器专用的布局尺寸。
+  ['studio-tabbar-height', '44px'],
+  ['studio-control-height', '32px'],
+  ['studio-min-width', '1280px'],
+  ['studio-side-width', '400px'],
+  ['studio-dialog-width', '440px'],
+  ['studio-backdrop', 'rgba(0, 0, 0, 0.45)'],
 ];
 
 /** 主题覆盖块内容：15 个颜色 + 阴影 2 个（§2.1：几何/字号/间距三主题共用）。 */

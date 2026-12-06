@@ -114,6 +114,13 @@ cd frontend
 npm install && npm run dev    # http://localhost:5173
 ```
 
+登录后打开 `/#/molecule-studio` 可进入分子画板。开发环境的完整地址为
+<http://localhost:5173/#/molecule-studio>。直接打开链接时会先检查登录状态，
+登录成功后回到画板。平台顶栏和菜单没有画板按钮。
+
+画板支持绘制二维分子、查看三维几何结构、导入结构文件，以及静态预览 QCL 代码
+中的分子。编辑器、化学计算 Worker 和 Indigo WASM 随画板按需加载。
+
 或构建后由后端同源托管：
 
 ```bash

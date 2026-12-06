@@ -12,10 +12,26 @@
  */
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: [{
+      find: /^@ocl-resources(\?.*)?$/,
+      replacement: `${fileURLToPath(new URL('./node_modules/openchemlib/dist/resources.json', import.meta.url))}$1`,
+    }],
+  },
+  // Ketcher 的浏览器依赖会读取 Node 的环境对象；只提供空对象，不注入主机环境。
+  define: { global: 'globalThis', 'process.env': {} },
+  optimizeDeps: {
+    // Indigo 的 Worker 和 WASM 使用相对资源地址，保留 standalone 模块的位置。
+    exclude: ['ketcher-standalone'],
+    include: ['ketcher-core', 'ketcher-react', 'ketcher-standalone > @babel/runtime/regenerator'],
+  },
+  worker: { format: 'es' },
   build: {
+    commonjsOptions: { transformMixedEsModules: true },
     rollupOptions: {
       output: {
         // v1.5：KaTeX/react-markdown 体积大且低频变化，独立分包利于缓存
