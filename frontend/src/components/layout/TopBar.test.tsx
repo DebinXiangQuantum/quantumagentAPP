@@ -87,4 +87,18 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
     expect(screen.getByText('QuantumAgent · 异构量子智能体平台')).toBeInTheDocument();
     expect(screen.getByTestId('conn-light')).toBeInTheDocument();
   });
+
+  it('主页面子功能按钮：分子画板跳转画板路由，设置打开设置页', () => {
+    render(<TopBar />);
+    window.location.hash = '';
+    act(() => {
+      fireEvent.click(screen.getByTestId('open-studio'));
+    });
+    expect(window.location.hash).toBe('#/molecule-studio');
+    act(() => {
+      fireEvent.click(screen.getByTestId('open-settings-topbar'));
+    });
+    expect(useUiStore.getState().settingsOpen).toBe(true);
+    window.location.hash = '';
+  });
 });

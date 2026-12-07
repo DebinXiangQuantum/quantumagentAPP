@@ -22,6 +22,7 @@ export const zh: Record<string, string> = {
   'topbar.tenantUnknown': '未知',
   'topbar.credits': '我的积分',
   'topbar.settings': '设置',
+  'topbar.studio': '分子画板',
   'conn.online': '已连接',
   'conn.connecting': '连接中',
   'conn.offline': '已断开',

@@ -20,6 +20,7 @@ export const ja: Record<string, string> = {
   'topbar.tenantUnknown': '不明',
   'topbar.credits': 'クレジット',
   'topbar.settings': '設定',
+  'topbar.studio': '分子ボード',
   'conn.online': '接続済み',
   'conn.connecting': '接続中',
   'conn.offline': '切断',

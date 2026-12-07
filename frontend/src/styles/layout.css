@@ -483,3 +483,46 @@
 .traj-drawer__panel .session-sidebar {
   height: 100%;
 }
+
+/* 主页面子功能按钮（v1.16）：分子画板 / 设置 —— 文字按钮，窄屏仅图标 */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.topbar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 32px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
+}
+.topbar-action:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+.topbar-action:active {
+  background: var(--bg-surface);
+}
+@media (max-width: 960px) {
+  .topbar-action {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .topbar-action span {
+    display: none;
+  }
+}

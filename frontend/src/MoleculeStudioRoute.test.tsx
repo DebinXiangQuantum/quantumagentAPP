@@ -70,13 +70,19 @@ describe('登录后的分子画板深链', () => {
     expect(screen.queryByRole('tab', { name: /画板/ })).toBeNull();
   });
 
-  it('工作台和近似地址都没有画板入口，切换画板、轨迹和首页时遵循地址', async () => {
+  it('工作台提供「分子画板」入口，近似地址无效，切换画板、轨迹和首页时遵循地址', async () => {
     useAuthStore.setState({ status: 'authenticated' });
     navigate('#/molecule-studio-other');
     render(<App />);
     expect(screen.getByTestId('chat-panel')).toBeVisible();
     expect(screen.queryByRole('link', { name: /画板/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /画板/ })).toBeNull();
+    const studioBtn = screen.getByTestId('open-studio');
+    expect(studioBtn).toBeVisible();
+    act(() => {
+      fireEvent.click(studioBtn);
+    });
+    expect(await boardTab()).toBeVisible();
+    expect(window.location.hash).toBe(studio);
     navigate(studio);
     expect(await boardTab()).toBeVisible();
     navigate('#/trajectories?run=demo');

@@ -20,6 +20,7 @@ export const en: Record<string, string> = {
   'topbar.tenantUnknown': 'unknown',
   'topbar.credits': 'Credits',
   'topbar.settings': 'Settings',
+  'topbar.studio': 'Molecule board',
   'conn.online': 'Connected',
   'conn.connecting': 'Connecting',
   'conn.offline': 'Disconnected',
