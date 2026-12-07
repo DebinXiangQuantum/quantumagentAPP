@@ -91,6 +91,15 @@ export interface ArtifactCreatedData {
   artifact: import('./domain').Artifact;
 }
 
+/** v1.17 studio.inject —— Agent 把结构/QCL 内容推送到前端分子画板。 */
+export interface StudioInjectData {
+  conversation_id: string;
+  message_id: string;
+  format: 'qcl' | 'molfile' | 'sdf' | 'xyz' | 'mol2' | 'pdb';
+  content: string;
+  label?: string | null;
+}
+
 /** 会话流事件（event name → data） */
 export type ConversationStreamEvent =
   | { event: 'message.delta'; data: MessageDeltaData }
@@ -98,6 +107,7 @@ export type ConversationStreamEvent =
   | { event: 'message.completed'; data: MessageCompletedData }
   | { event: 'agent.activity'; data: AgentActivityData }
   | { event: 'artifact.created'; data: ArtifactCreatedData }
+  | { event: 'studio.inject'; data: StudioInjectData }
   // 会话流也会收到本会话的 task.updated（bus.matches）——用于任务卡片实时刷新
   | { event: 'task.updated'; data: TaskUpdatedData }
   | { event: 'error'; data: ErrorEventData };

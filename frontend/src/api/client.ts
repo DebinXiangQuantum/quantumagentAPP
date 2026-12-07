@@ -888,7 +888,7 @@ class ConversationStream extends ReconnectingStream {
     super(
       (seq) => buildStreamUrl(base, cid, seq, apiKey),
       ['message.delta', 'message.reasoning', 'message.completed',
-       'agent.activity', 'artifact.created', 'task.updated', 'error'],
+       'agent.activity', 'artifact.created', 'studio.inject', 'task.updated', 'error'],
       cb as StreamCallbacks<never>,
       after,
     );

@@ -1,3 +1,23 @@
+## 2026-12-07 Agent ↔ 分子画板联动（open_molecule_board + studio.inject）
+
+### Added
+- 平台工具 `open_molecule_board(format, content, label)`：把结构文件（molfile/sdf/
+  xyz/mol2/pdb）或 QCL 代码推送到前端分子画板；校验格式与 200KB 上限，发布 SSE
+  `studio.inject`。
+- 前端 `studio.inject` 处理：自动打开 `#/molecule-studio`，QCL 进入代码标签，
+  结构文件解析 + 生成 3D 后送入画板。
+- 画板顶栏「发送到对话」：把当前结构（含 2D Molfile）发回 Agent；「返回对话」回到聊天。
+
+### Changed
+- 画板 store 增加 `injection` / `qclDraft` / `current` 快照；QCL 标签支持外部预填代码。
+
+### Validation
+- 后端 `pytest -q`：736 passed（新增 `tests/test_studio_tool.py` 2 例）。
+- 前端 `vitest run`：53 文件、401 项通过（新增画板 store 与顶栏发送用例）。
+
+### Known defects
+- 画板内容解析在浏览器完成；超大结构或特殊格式仍以画板现有解析能力为准。
+
 ## 2026-12-07 主页面新增「分子画板」「设置」入口按钮
 
 ### Added

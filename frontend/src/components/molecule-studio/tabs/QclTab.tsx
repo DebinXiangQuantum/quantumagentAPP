@@ -54,6 +54,7 @@ function toMolecule(m: QclMolecule): MoleculeData | null {
 export default function QclTab() {
   const ids = useId();
   const sendToBoard = useAppStore((s) => s.sendToBoard);
+  const qclDraft = useAppStore((s) => s.qclDraft);
   const [code, setCode] = useState('');
   const [source, setSource] = useState('');
   const [values, setValues] = useState<Record<string, number>>({});
@@ -63,6 +64,11 @@ export default function QclTab() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   /** 上一次成功解析并显示的结果：代码出错或暂时没有可显示的分子时继续显示它 */
   const [lastGood, setLastGood] = useState<ViewSnapshot | null>(null);
+
+  // Agent 推送的 QCL 代码：写入编辑器（nonce 变化时触发）。
+  useEffect(() => {
+    if (qclDraft) setCode(qclDraft.text);
+  }, [qclDraft?.nonce]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setSource(code), PARSE_DELAY_MS);

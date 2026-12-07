@@ -122,6 +122,13 @@ npm install && npm run dev    # http://localhost:5173
 画板支持绘制二维分子、查看三维几何结构、导入结构文件，以及静态预览 QCL 代码
 中的分子。编辑器、化学计算 Worker 和 Indigo WASM 随画板按需加载。
 
+Agent 与画板联动（v1.17）：平台工具 `open_molecule_board(format, content, label)`
+可把结构文件（molfile/sdf/xyz/mol2/pdb）或 QCL 代码推送到画板——后端发布
+SSE `studio.inject`，前端自动打开 `#/molecule-studio` 并载入内容（QCL 进入代码
+标签，结构文件解析后送入画板并生成 3D）。画板顶栏的「发送到对话」会把当前
+结构（含 2D Molfile）作为消息发回 Agent，便于继续计算或分析；「返回对话」
+回到聊天。
+
 或构建后由后端同源托管：
 
 ```bash

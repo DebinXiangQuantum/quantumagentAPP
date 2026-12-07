@@ -149,6 +149,38 @@ _SUBMIT_TASK_SPEC = {
     },
 }
 
+#: 分子画板可接收的内容格式与大小上限（浏览器端解析）。
+_STUDIO_FORMATS = {"qcl", "molfile", "sdf", "xyz", "mol2", "pdb"}
+_STUDIO_MAX_BYTES = 200_000
+
+_MOLECULE_BOARD_SPEC = {
+    "name": "open_molecule_board",
+    "description": (
+        "把结构文件或 QCL 代码送到前端「分子画板」并打开画板：用户可查看、"
+        "编辑、生成 3D 并把结果发回对话。format 支持 qcl/molfile/sdf/xyz/mol2/pdb；"
+        "content 为文件全文或 QCL 源码（≤200KB）。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "format": {
+                "type": "string",
+                "enum": ["qcl", "molfile", "sdf", "xyz", "mol2", "pdb"],
+                "description": "内容格式：qcl 代码或结构文件格式",
+            },
+            "content": {
+                "type": "string",
+                "description": "文件全文或 QCL 源码（不超过 200KB）",
+            },
+            "label": {
+                "type": "string",
+                "description": "在画板中显示的标题（如分子名），可省略",
+            },
+        },
+        "required": ["format", "content"],
+    },
+}
+
 _QUERY_HARDWARE_SPEC = {
     "name": "query_hardware",
     "description": "查询硬件节点与活动分配（谁在用哪块 GPU/QPU/CPU）",
@@ -425,6 +457,7 @@ class PlatformTools:
             _QUERY_HARDWARE_SPEC,
             _QUERY_TASK_RESULTS_SPEC,
             _DISPATCH_AGENT_SPEC,
+            _MOLECULE_BOARD_SPEC,
         ]
 
     @staticmethod
@@ -462,6 +495,7 @@ class PlatformTools:
             "query_hardware": self._query_hardware,
             "query_task_results": self._query_task_results,
             "dispatch_agent": self._dispatch_agent,
+            "open_molecule_board": self._open_molecule_board,
             "chemflow_catalog": self._chemflow_catalog,
             "chemflow_draft": self._chemflow_draft,
             "chemflow_run": self._chemflow_run,
@@ -514,6 +548,44 @@ class PlatformTools:
                 conversation_id=context.conversation_id,
             )
         return {"artifact_id": artifact.id, "type": artifact.type}
+
+    def _open_molecule_board(self, context: ToolContext, args: dict) -> dict:
+        """把结构/QCL 内容推给前端分子画板（SSE ``studio.inject``）。
+
+        仅做格式与大小校验；真正的解析在浏览器端（QCL 静态解析 / 结构文件
+        解析 + Ketcher），因此这里不产生计算、也不需要落库。
+        """
+        fmt = str(args.get("format") or "").strip().lower()
+        content = args.get("content")
+        if fmt not in _STUDIO_FORMATS:
+            raise ValidationFailed(
+                "open_molecule_board requires format in "
+                + "/".join(sorted(_STUDIO_FORMATS))
+            )
+        if not isinstance(content, str) or not content.strip():
+            raise ValidationFailed("open_molecule_board requires non-empty 'content'")
+        size = len(content.encode("utf-8"))
+        if size > _STUDIO_MAX_BYTES:
+            raise ValidationFailed(
+                f"open_molecule_board content too large ({size} bytes > {_STUDIO_MAX_BYTES})"
+            )
+        label = args.get("label")
+        label = str(label).strip() if isinstance(label, str) else ""
+        delivered = False
+        if self._events is not None:
+            self._events.publish(
+                "studio.inject",
+                {
+                    "conversation_id": context.conversation_id,
+                    "message_id": context.message_id,
+                    "format": fmt,
+                    "content": content,
+                    "label": label or None,
+                },
+                conversation_id=context.conversation_id,
+            )
+            delivered = True
+        return {"ok": True, "format": fmt, "bytes": size, "delivered": delivered}
 
     def _submit_task(self, context: ToolContext, args: dict) -> dict:
         """构建 DAG 任务：配额登记 → 入库 → 调度（QuotaError 结构化返回）。"""

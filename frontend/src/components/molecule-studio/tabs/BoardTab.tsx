@@ -81,6 +81,7 @@ export function BoardTab() {
 
   const handoff = useAppStore((s) => s.handoff);
   const clearHandoff = useAppStore((s) => s.clearHandoff);
+  const setCurrent = useAppStore((s) => s.setCurrent);
 
   const summary = molecule ? summarize(molecule) : null;
   const totalCharge = chargeOverride ?? summary?.formalCharge ?? 0;
@@ -115,11 +116,12 @@ export function BoardTab() {
       setBusy(false);
       if (!res) {
         setMolecule(null);
+        setCurrent(null);
         setChargeOverride(null);
         setMultOverride(null);
         return;
       }
-      setMolecule({
+      const next: MoleculeData = {
         name: '',
         atoms: res.molecule.atoms,
         bonds: res.molecule.bonds,
@@ -130,7 +132,9 @@ export function BoardTab() {
         bondsPerceived: false,
         geometryGenerated: true,
         warnings: [...res.warnings, ...scopeWarnings(res.molecule.atoms.map((a) => a.element), false)],
-      });
+      };
+      setMolecule(next);
+      setCurrent({ molecule: next, molfile2d: molfile, label: t('tabs.board') });
     } catch (e) {
       if (req !== requestRef.current) return;
       setBusy(false);
@@ -181,6 +185,7 @@ export function BoardTab() {
       requestRef.current++; // 作废进行中的生成
       pinnedRef.current = { idcode: h.idcode, molecule: h.molecule };
       setMolecule(h.molecule);
+      setCurrent({ molecule: h.molecule, molfile2d: h.molfile2d, label: h.label });
       setBusy(false);
       setError(null);
       setChargeOverride(h.molecule.totalCharge);
@@ -194,7 +199,7 @@ export function BoardTab() {
         setError(t('board.generateFailed', { message: sentence(errorMessage(e)) }));
       }
     },
-    [clearHandoff],
+    [clearHandoff, setCurrent],
   );
 
   useEffect(() => {

@@ -3,6 +3,10 @@ export const zh = {
   'app.name': '分子画板与预览',
   'app.nameNote': '暂定名',
   'app.stage': '第一阶段',
+  'topbar.backToChat': '返回对话',
+  'topbar.sendToChat': '发送到对话',
+  'topbar.sending': '发送中…',
+  'topbar.sendHint': '把当前画板结构发回 Agent 继续处理',
 
   'theme.label': '主题',
   'theme.dark': '深色',

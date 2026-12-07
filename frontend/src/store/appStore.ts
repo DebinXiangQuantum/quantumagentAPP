@@ -29,6 +29,7 @@ import { getApi } from '../api';
 import { ApiError } from '../api/client';
 import { t } from '../i18n';
 import { useUiStore } from './uiStore';
+import { useAppStore as useStudioStore } from '../components/molecule-studio/store/appStore';
 import type {
   AgentInfo,
   Artifact,
@@ -354,6 +355,18 @@ export const useAppStore = create<AppDataState>((set, get) => {
   }
 
   function handleConversationEvent(cid: string, evt: ConversationStreamEvent): void {
+    if (evt.event === 'studio.inject') {
+      const d = evt.data;
+      if (typeof window !== 'undefined') {
+        useStudioStore.getState().injectFromAgent({
+          format: d.format,
+          content: typeof d.content === 'string' ? d.content : '',
+          label: typeof d.label === 'string' ? d.label : '',
+        });
+        window.location.hash = '#/molecule-studio';
+      }
+      return;
+    }
     if (evt.event === 'message.delta' || evt.event === 'message.reasoning') {
       const { message_id: mid, delta, seq } = evt.data;
       const gate = seqGate(cid, seq);

@@ -353,3 +353,51 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
 }
+
+/* Agent ↔ 画板联动（v1.17） */
+.molecule-studio .studio-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8, 8px);
+  margin-left: auto;
+  margin-right: var(--space-12, 12px);
+}
+.molecule-studio .studio-btn {
+  height: 30px;
+  padding: 0 var(--space-12, 12px);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+.molecule-studio .studio-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+.molecule-studio .studio-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.molecule-studio .studio-btn--primary {
+  border-color: transparent;
+  background: var(--accent-cyan);
+  color: var(--bg-base);
+  font-weight: 600;
+}
+.molecule-studio .studio-actions__error {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--danger);
+  font-size: var(--fs-caption);
+}
+.molecule-studio .studio-banner {
+  padding: var(--space-8) var(--space-16);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-caption);
+  border-bottom: 1px solid var(--border-default);
+}
