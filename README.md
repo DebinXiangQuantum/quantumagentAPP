@@ -126,8 +126,8 @@ Agent 与画板联动（v1.17）：平台工具 `open_molecule_board(format, con
 可把结构文件（molfile/sdf/xyz/mol2/pdb）或 QCL 代码推送到画板——后端发布
 SSE `studio.inject`，前端自动打开 `#/molecule-studio` 并载入内容（QCL 进入代码
 标签，结构文件解析后送入画板并生成 3D）。画板顶栏的「发送到对话」会把当前
-结构（含 2D Molfile）作为消息发回 Agent，便于继续计算或分析；「返回对话」
-回到聊天。
+结构（含 2D Molfile）作为消息发回 Agent，便于继续计算或分析；顶栏左侧的
+「返回平台」和右侧的「返回对话」都会回到聊天主界面。
 
 或构建后由后端同源托管：
 

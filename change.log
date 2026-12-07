@@ -1,3 +1,18 @@
+## 2026-12-07 分子画板顶栏新增「返回平台」按钮
+
+### Added
+- 画板顶栏左侧新增常驻「← 返回平台」按钮（`studio-back-to-platform`），
+  任何宽度下都能直接回到工作台；右侧原有「返回对话」「发送到对话」保留。
+
+### Changed
+- 画板顶栏不再强制 1280px 最小宽度，窄屏时左右操作按钮不会被挤出可视区域。
+
+### Validation
+- 前端 `vitest run`：53 文件、402 项通过（新增顶栏返回平台用例）；生产构建通过。
+
+### Known defects
+- 无。
+
 ## 2026-12-07 Agent ↔ 分子画板联动（open_molecule_board + studio.inject）
 
 ### Added

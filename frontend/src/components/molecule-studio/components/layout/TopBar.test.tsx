@@ -41,4 +41,13 @@ describe('分子画板顶栏：返回对话 / 发送到对话', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
     expect(window.location.hash).toBe('');
   });
+
+  it('顶栏左侧有「返回平台」按钮，点击后回到平台', () => {
+    render(<TopBar />);
+    window.location.hash = '#/molecule-studio';
+    const back = screen.getByTestId('studio-back-to-platform');
+    expect(back).toHaveTextContent('返回平台');
+    fireEvent.click(back);
+    expect(window.location.hash).toBe('');
+  });
 });

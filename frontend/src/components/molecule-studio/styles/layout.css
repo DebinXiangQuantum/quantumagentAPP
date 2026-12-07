@@ -47,10 +47,25 @@
   background: var(--bg-base);
 }
 
-.molecule-studio > header,
 .molecule-studio > nav,
 .molecule-studio > main {
   min-width: var(--studio-min-width);
+}
+
+/* 顶栏不参与 1280px 最小宽度：窄屏也始终能看到左侧「返回平台」和右侧操作按钮。 */
+.molecule-studio > header {
+  min-width: 0;
+}
+
+.molecule-studio .topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.molecule-studio .studio-back {
+  flex: none;
 }
 
 .molecule-studio .topbar {

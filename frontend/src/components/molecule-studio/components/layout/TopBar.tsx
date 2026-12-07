@@ -15,7 +15,7 @@ export function TopBar() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const backToChat = () => {
+  const backToPlatform = () => {
     window.location.hash = '';
   };
 
@@ -26,7 +26,7 @@ export function TopBar() {
     setSending(true);
     try {
       await useChatStore.getState().sendMessage(message);
-      backToChat();
+      backToPlatform();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -36,14 +36,24 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <div className="brand">
-        <span className="brand-name">{t('app.name')}</span>
-        <span className="brand-note">（{t('app.nameNote')}）</span>
-        <span className="badge">{t('app.stage')}</span>
+      <div className="topbar-left">
+        <button
+          type="button"
+          className="studio-btn studio-back"
+          onClick={backToPlatform}
+          data-testid="studio-back-to-platform"
+        >
+          ← {t('topbar.backToPlatform')}
+        </button>
+        <div className="brand">
+          <span className="brand-name">{t('app.name')}</span>
+          <span className="brand-note">（{t('app.nameNote')}）</span>
+          <span className="badge">{t('app.stage')}</span>
+        </div>
       </div>
       <div className="studio-actions">
         {error ? <span className="studio-actions__error" role="alert">{error}</span> : null}
-        <button type="button" className="studio-btn" onClick={backToChat}>
+        <button type="button" className="studio-btn" onClick={backToPlatform}>
           {t('topbar.backToChat')}
         </button>
         <button
