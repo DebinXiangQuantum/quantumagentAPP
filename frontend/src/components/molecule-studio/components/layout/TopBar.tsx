@@ -53,9 +53,6 @@ export function TopBar() {
       </div>
       <div className="studio-actions">
         {error ? <span className="studio-actions__error" role="alert">{error}</span> : null}
-        <button type="button" className="studio-btn" onClick={backToPlatform}>
-          {t('topbar.backToChat')}
-        </button>
         <button
           type="button"
           className="studio-btn studio-btn--primary"

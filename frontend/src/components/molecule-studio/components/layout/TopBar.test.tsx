@@ -12,7 +12,7 @@ const MOL = {
   geometryGenerated: true, warnings: [],
 };
 
-describe('分子画板顶栏：返回对话 / 发送到对话', () => {
+describe('分子画板顶栏：返回平台 / 把结构发给 Agent', () => {
   beforeEach(() => {
     useStudioStore.setState({ current: null });
     window.location.hash = '#/molecule-studio';
@@ -36,10 +36,17 @@ describe('分子画板顶栏：返回对话 / 发送到对话', () => {
     spy.mockRestore();
   });
 
-  it('返回对话按钮清空画板地址', () => {
+  it('只保留一个返回入口，不再有重复的「返回对话」按钮', () => {
     render(<TopBar />);
-    fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
-    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('button', { name: '返回对话' })).toBeNull();
+    expect(screen.getAllByTestId('studio-back-to-platform')).toHaveLength(1);
+  });
+
+  it('发送按钮文案明确说明把结构发给 Agent', () => {
+    render(<TopBar />);
+    const btn = screen.getByTestId('studio-send-to-chat');
+    expect(btn).toHaveTextContent('把结构发给 Agent');
+    expect(btn).toHaveAttribute('title', expect.stringContaining('发给 Agent'));
   });
 
   it('顶栏左侧有「返回平台」按钮，点击后回到平台', () => {

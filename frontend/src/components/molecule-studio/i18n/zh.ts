@@ -4,10 +4,9 @@ export const zh = {
   'app.nameNote': '暂定名',
   'app.stage': '第一阶段',
   'topbar.backToPlatform': '返回平台',
-  'topbar.backToChat': '返回对话',
-  'topbar.sendToChat': '发送到对话',
+  'topbar.sendToChat': '把结构发给 Agent',
   'topbar.sending': '发送中…',
-  'topbar.sendHint': '把当前画板结构发回 Agent 继续处理',
+  'topbar.sendHint': '把当前画板上的结构作为一条消息发给 Agent，继续分析或计算',
 
   'theme.label': '主题',
   'theme.dark': '深色',

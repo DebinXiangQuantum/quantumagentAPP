@@ -51,7 +51,7 @@ export function draftFileName(i: Pick<StudioInjection, 'format' | 'label'>): str
   return safe.toLowerCase().endsWith(`.${ext}`) ? safe : `${safe}.${ext}`;
 }
 
-/** 当前画板上的结构快照（供「发送到对话」回传给 Agent）。 */
+/** 当前画板上的结构快照（供「把结构发给 Agent」回传给对话）。 */
 export interface BoardSnapshot {
   molecule: MoleculeData;
   /** 2D Molfile；画板尚未生成时为 null */
