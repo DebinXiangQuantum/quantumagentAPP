@@ -1,3 +1,17 @@
+## 2026-12-07 兜底：模型只贴代码没调工具时也自动推送到画板
+
+### Fixed
+- 运行时 `_finalize` 增加兜底：当助手回复提到「画板」且正文含 xyz/sdf/mol/mol2/pdb
+  或 QCL 代码块、但本轮没有真正调用 `open_molecule_board` 时，自动补发一次
+  `studio.inject`，保证前端一定打开画板并载入内容。
+- `ToolContext` 增加 `studio_injected` 标记，避免工具已推送时重复注入。
+
+### Validation
+- 后端 `pytest -q`：741 passed（新增代码块提取与运行时兜底用例）。
+
+### Known defects
+- 兜底只识别常见 fenced 代码块；纯文本内联结构不处理。
+
 ## 2026-12-07 排查：画板联动未跳转（浏览器缓存旧前端）
 
 ### Fixed

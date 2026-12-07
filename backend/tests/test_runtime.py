@@ -572,3 +572,28 @@ class TestQueryTaskResultsTool:
             await rig.tools.execute(ctx, "query_task_results", "{}")
         )
         assert out2.get("error") == "validation_failed"
+
+
+@pytest.mark.asyncio
+async def test_final_text_code_fence_falls_back_to_studio_inject() -> None:
+    """模型只在正文贴 XYZ、没调用工具时，收束阶段也应补发 studio.inject。"""
+    scripts = {
+        "algorithm-designer": [[("text", "已把结构推送到画板：\n\n```xyz\n2\nH2\nH 0 0 0\nH 0 0 0.74\n```\n")]],
+    }
+    rig = Rig(scripts)
+    conversation = rig.new_conversation("algorithm-designer")
+    sub = rig.bus.subscribe(conversation.id)
+    assistant = await rig.chat(conversation, "推到画板")
+    events = []
+    while not sub.queue.empty():
+        events.append(sub.queue.get_nowait())
+    rig.bus.unsubscribe(sub)
+
+    names = [e.name for e in events]
+    assert "studio.inject" in names
+    assert names.index("studio.inject") < names.index("message.completed")
+    inject = [e for e in events if e.name == "studio.inject"][0]
+    assert inject.data["format"] == "xyz"
+    assert "H2" in inject.data["content"]
+    assert inject.data["conversation_id"] == conversation.id
+    assert assistant.content.startswith("已把结构推送到画板")

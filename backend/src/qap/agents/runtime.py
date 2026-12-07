@@ -38,7 +38,7 @@ from qap.agents.providers.base import (
     ToolCallRecord,
     TurnCompleted,
 )
-from qap.agents.tools import PlatformTools, ToolContext
+from qap.agents.tools import PlatformTools, ToolContext, extract_board_payload
 from qap.core.errors import NotFoundError
 from qap.domain.models import Conversation, Message
 from qap.events.bus import EventBus
@@ -408,6 +408,25 @@ class AgentRuntime:
         assistant.artifacts = list(context.pending_artifacts)
         if not stream_to_sse:
             return
+        # 兜底：模型有时只在正文里贴结构/QCL 代码块，却没真正调用
+        # open_molecule_board。这里自动补发 studio.inject，保证画板能打开。
+        mentions_board = "画板" in assistant.content or "molecule board" in assistant.content.lower()
+        if not context.studio_injected and mentions_board:
+            payload = extract_board_payload(assistant.content)
+            if payload is not None:
+                fmt, body, label = payload
+                self._events.publish(
+                    "studio.inject",
+                    {
+                        "conversation_id": conversation.id,
+                        "message_id": assistant.id,
+                        "format": fmt,
+                        "content": body,
+                        "label": label or None,
+                    },
+                    conversation_id=conversation.id,
+                )
+                context.studio_injected = True
         self._events.publish(
             "message.completed",
             {

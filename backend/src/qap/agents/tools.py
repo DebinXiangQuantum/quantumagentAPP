@@ -55,6 +55,8 @@ class ToolContext:
     dispatch_depth: int = 0
     #: 本次运行累计的产物（Runtime 在 message.completed 时落库）
     pending_artifacts: list[Artifact] = field(default_factory=list)
+    #: 本次运行是否已经通过 open_molecule_board 推送过内容（防止重复注入）
+    studio_injected: bool = False
 
 
 class HardwareSnapshotFn(Protocol):
@@ -240,6 +242,46 @@ def normalize_pseudo_qcl(content: str) -> str | None:
         "import qcl\n\n"
         f"mol = qcl.Molecule(\"{coords}\", \"{basis}\"{suffix})\n"
     )
+
+_FENCE_RE = re.compile(r"```([A-Za-z0-9_.+-]*)\s*\n(.*?)```", re.DOTALL)
+_FENCE_FORMATS = {
+    "xyz": "xyz",
+    "sdf": "sdf",
+    "mol": "molfile",
+    "molfile": "molfile",
+    "mol2": "mol2",
+    "pdb": "pdb",
+}
+_FENCE_QCL = {"qcl", "python", "py"}
+
+
+def extract_board_payload(content: str) -> tuple[str, str, str] | None:
+    """从助手最终回复里提取可直接送画板的代码块（兜底用）。
+
+    模型有时只把结构/QCL 贴在回复里而没有真正调用 ``open_molecule_board``；
+    Runtime 在收束时用本函数兜底发布 ``studio.inject``，保证画板能打开。
+
+    :returns: ``(format, content, label)``；没有可用代码块时返回 None。
+    """
+    if not content:
+        return None
+    for match in _FENCE_RE.finditer(content):
+        lang = (match.group(1) or "").strip().lower()
+        body = match.group(2)
+        if not body.strip():
+            continue
+        if lang in _FENCE_FORMATS:
+            return _FENCE_FORMATS[lang], body, ""
+        if lang in _FENCE_QCL:
+            if "qcl.Molecule" in body:
+                return "qcl", body, ""
+            try:
+                normalized = normalize_pseudo_qcl(body)
+            except ValidationFailed:
+                normalized = None
+            if normalized is not None:
+                return "qcl", normalized, ""
+    return None
 
 #: 分子画板可接收的内容格式与大小上限（浏览器端解析）。
 _STUDIO_FORMATS = {"qcl", "molfile", "sdf", "xyz", "mol2", "pdb"}
@@ -695,6 +737,8 @@ class PlatformTools:
                 conversation_id=context.conversation_id,
             )
             delivered = True
+        if delivered:
+            context.studio_injected = True
         return {
             "ok": True,
             "format": fmt,

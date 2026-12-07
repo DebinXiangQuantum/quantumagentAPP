@@ -105,3 +105,40 @@ async def test_open_molecule_board_normalizes_pseudo_qcl() -> None:
     assert "qcl.Molecule" in code
     assert "C 0.0000 0.0000 0.0000; H 0.6293 0.6293 0.6293" in code
     assert '"sto-3g"' in code
+
+
+def test_extract_board_payload_from_xyz_fence() -> None:
+    from qap.agents.tools import extract_board_payload
+
+    content = """已把苯的 XYZ 推送到画板 ✅
+
+```xyz
+12
+Benzene (C6H6)
+C 1.3970 0.0000 0.0000
+H 2.4810 0.0000 0.0000
+```
+"""
+    payload = extract_board_payload(content)
+    assert payload is not None
+    fmt, body, _ = payload
+    assert fmt == "xyz"
+    assert "Benzene" in body
+
+
+def test_extract_board_payload_from_qcl_fence_and_pseudo() -> None:
+    from qap.agents.tools import extract_board_payload
+
+    real = "解释如下：\n\n```python\nimport qcl\nmol = qcl.Molecule('H 0 0 0; H 0 0 0.74', 'sto-3g')\n```\n"
+    payload = extract_board_payload(real)
+    assert payload is not None and payload[0] == "qcl" and "qcl.Molecule" in payload[1]
+
+    pseudo = "```qcl\nmolecule H2 {\n atoms {\n H 0 0 0\n H 0 0 0.74\n }\n basis sto-3g\n}\n```"
+    payload = extract_board_payload(pseudo)
+    assert payload is not None and payload[0] == "qcl" and "qcl.Molecule" in payload[1]
+
+
+def test_extract_board_payload_none_when_no_fence() -> None:
+    from qap.agents.tools import extract_board_payload
+
+    assert extract_board_payload("没有代码块，只有说明。") is None
