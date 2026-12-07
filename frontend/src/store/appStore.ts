@@ -198,6 +198,8 @@ let globalHandle: StreamHandle | null = null;
 let convStatus: StreamStatus = 'connecting';
 let globalStatus: StreamStatus = 'connecting';
 const lastSeqByCid = new Map<string, number>();
+/** 流式占位兜底轮询：SSE 漏掉 message.completed 时，用 REST 详情收束气泡。 */
+const streamingPollers = new Map<string, number>();
 /** 断线后标记：下一次看到序号回退时，视为服务端事件序号已重置。 */
 const resetSeqOnReconnectByCid = new Set<string>();
 
@@ -399,6 +401,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
       return;
     }
     if (evt.event === 'message.completed') {
+      stopStreamingPoller(cid);
       const { message_id: mid, content, artifacts, reasoning } = evt.data;
       set((s) => {
         const streamed = s.streamingByCid[cid];
@@ -487,6 +490,55 @@ export const useAppStore = create<AppDataState>((set, get) => {
     set({ streamError: formatStreamError(evt.data) });
   }
 
+  function stopStreamingPoller(cid: string): void {
+    const timer = streamingPollers.get(cid);
+    if (timer !== undefined && typeof window !== 'undefined') window.clearTimeout(timer);
+    streamingPollers.delete(cid);
+  }
+
+  function stopAllStreamingPollers(): void {
+    for (const cid of [...streamingPollers.keys()]) stopStreamingPoller(cid);
+  }
+
+  /** 若后端已落库当前流式消息，用 REST 详情收束并清除思考占位。 */
+  async function reconcileCompleted(cid: string): Promise<boolean> {
+    const mid = get().streamingByCid[cid]?.messageId;
+    if (!mid) return true;
+    try {
+      const detail = await getApi().getConversation(cid);
+      if (!detail.messages.some((m) => m.id === mid)) return false;
+      set((s) => {
+        const streamingByCid = { ...s.streamingByCid };
+        delete streamingByCid[cid];
+        return {
+          messagesByCid: { ...s.messagesByCid, [cid]: detail.messages },
+          loadedCids: { ...s.loadedCids, [cid]: true },
+          streamingByCid,
+        };
+      });
+      stopStreamingPoller(cid);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** SSE 丢帧兜底：每 3s 拉一次会话详情，最长约 5 分钟。 */
+  function startStreamingPoller(cid: string): void {
+    if (streamingPollers.has(cid) || typeof window === 'undefined') return;
+    let attempts = 0;
+    const tick = async () => {
+      streamingPollers.delete(cid);
+      if (!get().streamingByCid[cid]) return;
+      const done = await reconcileCompleted(cid);
+      if (done) return;
+      attempts += 1;
+      if (attempts >= 100) return;
+      streamingPollers.set(cid, window.setTimeout(() => void tick(), 3000));
+    };
+    streamingPollers.set(cid, window.setTimeout(() => void tick(), 3000));
+  }
+
   function openConversationStream(cid: string): void {
     convHandle?.close();
     convStatus = 'connecting';
@@ -494,6 +546,11 @@ export const useAppStore = create<AppDataState>((set, get) => {
       onEvent: (evt) => handleConversationEvent(cid, evt),
       onStatus: (st) => {
         if (st === 'offline') resetSeqOnReconnectByCid.add(cid);
+        if (st === 'online' && get().streamingByCid[cid]) {
+          void reconcileCompleted(cid).then((done) => {
+            if (!done) startStreamingPoller(cid);
+          });
+        }
         convStatus = st;
         recomputeConnection();
       },
@@ -753,6 +810,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
             },
           };
         });
+        if (get().streamingByCid[cid]) startStreamingPoller(cid);
         const localUserId = `local-user-${nextLocalSeq()}`;
         // 会话标题自动生成（用户走查反馈）：自动建会话的标题可能因 seed
         // 为空而缺失——首条真实消息发出后，把侧栏标题同步为消息摘要
@@ -901,6 +959,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
     dismissGpuCredential: () => set({ gpuCredentialRequest: null, gpuCredentialError: null }),
 
     resetForTest: () => {
+      stopAllStreamingPollers();
       convHandle?.close();
       convHandle = null;
       globalHandle?.close();

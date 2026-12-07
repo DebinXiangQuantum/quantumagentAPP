@@ -1,3 +1,19 @@
+## 2026-12-07 修复：Agent 回复已完成但页面卡在「思考中」
+
+### Fixed
+- 前端新增流式兜底轮询：发送消息后若 SSE 漏掉 `message.completed`，每 3 秒拉一次
+  `getConversation` 详情；后台已落库当前 assistant 消息时，立即用真实消息替换流式
+  占位并清除「思考中」，无需刷新页面。
+- SSE 重新连上（online）时立即对当前流式消息做一次 REST 对账；`message.completed`
+  到达时停止轮询；切换/重置会话时清理轮询定时器。
+
+### Validation
+- 前端 `vitest run`：53 文件、404 项通过（新增「漏收 completed 时轮询收束」用例）；
+  TypeScript 检查与生产构建通过。
+
+### Known defects
+- 轮询仅在存在流式占位时运行，最长约 5 分钟；后端详情接口异常时保持原样并下次重试。
+
 ## 2026-12-07 结构文件推送改为进入「上传文件」页并真实载入
 
 ### Changed
