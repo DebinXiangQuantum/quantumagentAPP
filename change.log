@@ -1,3 +1,20 @@
+## 2026-12-07 结构文件推送改为进入「上传文件」页并真实载入
+
+### Changed
+- `open_molecule_board` 推送结构文件（molfile/sdf/xyz/mol2/pdb）时，前端改为跳到
+  「上传文件」标签，并把内容作为真实文件载入（文件信息卡、原子数/分子式、2D/3D 预览、
+  「在画板中编辑」），不再直接进画板主页。
+- QCL 仍进入「QCL 代码」标签；两种推送共用同一套 `studio.inject`。
+- 新增画板 store `uploadDraft`（文件名由 label + 格式扩展名生成，非法字符清洗）。
+
+### Validation
+- 前端 `vitest run`：53 文件 403 项通过（新增「Agent 推送结构文件跳到上传页」用例）；
+  生产构建通过。
+- 后端 `pytest -q`：741 passed。
+
+### Known defects
+- 无。
+
 ## 2026-12-07 兜底：模型只贴代码没调工具时也自动推送到画板
 
 ### Fixed

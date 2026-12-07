@@ -1,8 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { buildMolecule } from './chem/build';
 import { disposeChemService, getChemService } from './chem/chemService';
-import { writeMolfile, parseStructureFile, FileParseError } from './chem/parsers';
-import { errorMessage, sentence } from './utils/format';
 import { StateBox } from './components/common/StateBox';
 import { TabBar } from './components/layout/TabBar';
 import { TopBar } from './components/layout/TopBar';
@@ -26,8 +23,6 @@ export default function MoleculeStudio(): JSX.Element {
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const injection = useAppStore((s) => s.injection);
   const clearInjection = useAppStore((s) => s.clearInjection);
-  const sendToBoard = useAppStore((s) => s.sendToBoard);
-  const [injectError, setInjectError] = useState<string | null>(null);
   // 标签切走后保留内容（不卸载）；QCL 标签首次打开时才加载编辑器代码
   const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set([active]));
 
@@ -44,69 +39,21 @@ export default function MoleculeStudio(): JSX.Element {
     return () => {
       window.clearTimeout(id);
       disposeChemService();
-      useAppStore.setState({ activeTab: 'board', handoff: null });
+      useAppStore.setState({ activeTab: 'board', handoff: null, uploadDraft: null });
     };
   }, []);
 
-  // Agent（open_molecule_board 工具）推送：QCL 直接进入代码标签；
-  // 结构文件在浏览器解析 + 生成 3D 后送入画板。
+  // Agent（open_molecule_board 工具）推送：QCL 进入代码标签；
+  // 结构文件进入「上传文件」标签，按真实文件载入并展示文件信息与预览。
   useEffect(() => {
     if (!injection) return;
-    const { format, content, label } = injection;
-    if (format === 'qcl') {
-      setActiveTab('qcl');
-      clearInjection();
-      return;
-    }
-    let cancelled = false;
-    setInjectError(null);
-    (async () => {
-      try {
-        const file = format === 'molfile' ? 'agent.mol' : `agent.${format}`;
-        const parsed = parseStructureFile(file, content);
-        const struct = parsed.structures[0];
-        if (!struct) throw new FileParseError('文件中没有可用的分子结构。');
-        let molecule = buildMolecule(struct, { sourceLabel: label || file });
-        const service = getChemService();
-        if (struct.is2D) {
-          const generated = await service.generate3D(writeMolfile(molecule, '2D'));
-          if (generated) {
-            molecule = {
-              ...molecule,
-              atoms: generated.molecule.atoms,
-              bonds: generated.molecule.bonds,
-              coords: generated.molecule.coords,
-              bondsPerceived: false,
-              geometryGenerated: true,
-            };
-          }
-        }
-        const two = await service.to2D(writeMolfile(molecule));
-        if (cancelled) return;
-        sendToBoard({
-          molfile2d: two.molfile,
-          idcode: two.idcode,
-          molecule,
-          label: label || file,
-        });
-        setActiveTab('board');
-      } catch (e) {
-        if (!cancelled) setInjectError(sentence(errorMessage(e)));
-      } finally {
-        if (!cancelled) clearInjection();
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [injection, clearInjection, sendToBoard, setActiveTab]);
+    setActiveTab(injection.format === 'qcl' ? 'qcl' : 'upload');
+    clearInjection();
+  }, [injection, clearInjection, setActiveTab]);
 
   return (
     <div className="molecule-studio">
       <TopBar />
-      {injectError ? (
-        <div className="studio-banner" role="alert">{injectError}</div>
-      ) : null}
       <TabBar />
       <main className="main">
         <section

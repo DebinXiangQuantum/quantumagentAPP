@@ -87,7 +87,7 @@ async function chooseSample(fileName: string) {
 describe('页面与标签', () => {
   beforeEach(() => {
     fake.reset();
-    useAppStore.setState({ activeTab: 'board', handoff: null });
+    useAppStore.setState({ activeTab: 'board', handoff: null, injection: null, qclDraft: null, uploadDraft: null });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -105,6 +105,18 @@ describe('页面与标签', () => {
     await user.click(screen.getByRole('tab', { name: /画板/ }));
     await user.click(screen.getByRole('tab', { name: /上传文件/ }));
     expect(within(panel('upload')).getByText('water.xyz', { selector: 'dd' })).toBeInTheDocument();
+  });
+
+  it('Agent 推送结构文件后跳到上传标签并真实载入文件', async () => {
+    render(<MoleculeStudio />);
+    const water = SAMPLE_FILES.find((s) => s.fileName === 'water.xyz')!.content;
+    act(() => {
+      useAppStore.getState().injectFromAgent({ format: 'xyz', content: water, label: '水分子' });
+    });
+    await waitFor(() => expect(screen.getByRole('tab', { name: /上传文件/ })).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(within(panel('upload')).getByText('文件信息')).toBeInTheDocument());
+    expect(within(panel('upload')).getByText('水分子.xyz', { selector: 'dd' })).toBeInTheDocument();
+    expect(within(panel('upload')).getByText('已从对话载入文件「水分子.xyz」')).toBeInTheDocument();
   });
 
   it('方向键切换标签', async () => {
@@ -142,7 +154,7 @@ describe('页面与标签', () => {
 describe('标签 3：上传文件', () => {
   beforeEach(() => {
     fake.reset();
-    useAppStore.setState({ activeTab: 'upload', handoff: null });
+    useAppStore.setState({ activeTab: 'upload', handoff: null, injection: null, uploadDraft: null, qclDraft: null });
   });
 
   it('选择示例 N₂：显示文件信息、2D 结构与 3D 预览', async () => {
@@ -225,7 +237,7 @@ describe('标签 3：上传文件', () => {
 describe('标签 1：画板', () => {
   beforeEach(() => {
     fake.reset();
-    useAppStore.setState({ activeTab: 'board', handoff: null });
+    useAppStore.setState({ activeTab: 'board', handoff: null, injection: null, qclDraft: null, uploadDraft: null });
   });
 
   it('画板变化后自动生成 3D（含补全的氢）', async () => {
@@ -265,7 +277,7 @@ describe('标签 1：画板', () => {
 describe('标签 2：QCL 代码', () => {
   beforeEach(() => {
     fake.reset();
-    useAppStore.setState({ activeTab: 'qcl', handoff: null });
+    useAppStore.setState({ activeTab: 'qcl', handoff: null, injection: null, uploadDraft: null, qclDraft: null });
   });
 
   const loadSample = async (fileName: string) => {

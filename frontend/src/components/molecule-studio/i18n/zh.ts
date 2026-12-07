@@ -60,6 +60,7 @@ export const zh = {
   'board.loadedFrom': '已载入「{label}」',
   'board.ketcherError': '画板提示：{message}',
 
+  'upload.fromAgent': '已从对话载入文件「{name}」',
   'upload.dropTitle': '拖拽文件到这里，或点击选择文件',
   'upload.dropHint': '支持 .xyz、.pdb、.mol2、.sdf、.mol，单个文件不超过 1 MB，一次一个文件',
   'upload.dropActive': '松开鼠标即可上传',

@@ -24,6 +24,32 @@ export interface StudioInjection {
 
 export type StudioFormat = StudioInjection['format'];
 
+/** Agent 推送的结构文件：上传标签直接按真实文件载入。 */
+export interface UploadDraft {
+  nonce: number;
+  fileName: string;
+  content: string;
+}
+
+const FILE_EXT: Record<Exclude<StudioFormat, 'qcl'>, string> = {
+  molfile: 'mol',
+  sdf: 'sdf',
+  xyz: 'xyz',
+  mol2: 'mol2',
+  pdb: 'pdb',
+};
+
+/** 由 label/格式生成一个有扩展名、可直接解析的文件名。 */
+export function draftFileName(i: Pick<StudioInjection, 'format' | 'label'>): string {
+  if (i.format === 'qcl') return 'agent.qcl';
+  const ext = FILE_EXT[i.format];
+  const base = (i.label || 'agent')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  return `${base || 'agent'}.${ext}`;
+}
+
 /** 当前画板上的结构快照（供「发送到对话」回传给 Agent）。 */
 export interface BoardSnapshot {
   molecule: MoleculeData;
@@ -44,6 +70,9 @@ interface AppState {
   clearInjection: () => void;
   /** QCL 标签的预填代码（Agent 推送时写入）。 */
   qclDraft: { text: string; nonce: number } | null;
+  /** Agent 推送的结构文件草稿（UploadTab 消费后清空）。 */
+  uploadDraft: UploadDraft | null;
+  clearUploadDraft: () => void;
   /** 画板当前结构快照。 */
   current: BoardSnapshot | null;
   setCurrent: (c: BoardSnapshot | null) => void;
@@ -64,10 +93,15 @@ export const useAppStore = create<AppState>((set) => ({
       if (i.format === 'qcl') {
         return { injection: { ...i, nonce: n }, qclDraft: { text: i.content, nonce: n } };
       }
-      return { injection: { ...i, nonce: n } };
+      return {
+        injection: { ...i, nonce: n },
+        uploadDraft: { nonce: n, fileName: draftFileName(i), content: i.content },
+      };
     }),
   clearInjection: () => set({ injection: null }),
   qclDraft: null,
+  uploadDraft: null,
+  clearUploadDraft: () => set({ uploadDraft: null }),
   current: null,
   setCurrent: (current) => set({ current }),
 }));

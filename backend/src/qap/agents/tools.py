@@ -290,9 +290,10 @@ _STUDIO_MAX_BYTES = 200_000
 _MOLECULE_BOARD_SPEC = {
     "name": "open_molecule_board",
     "description": (
-        "把结构文件或 QCL 代码送到前端「分子画板」并打开画板：用户可查看、"
-        "编辑、生成 3D 并把结果发回对话。format 支持 qcl/molfile/sdf/xyz/mol2/pdb；"
-        "content 为文件全文或 QCL 源码（≤200KB）。"
+        "把结构文件或 QCL 代码送到前端「分子画板」并打开对应页面：结构文件（"
+        "molfile/sdf/xyz/mol2/pdb）进入「上传文件」页并按真实文件载入（文件信息 + "
+        "2D/3D 预览）；QCL 进入「QCL 代码」页。用户可查看、编辑、生成 3D 并把结果"
+        "发回对话。content 为文件全文或 QCL 源码（≤200KB）。"
         "当 format='qcl' 时，content 必须是真实的 Qchemflow QCL 源码："
         "用 `qcl.Molecule('原子坐标字符串', '基组', charge=0, spin=0, unit='angstrom')` "
         "构造分子，坐标写成 PySCF 原子字符串，如 "

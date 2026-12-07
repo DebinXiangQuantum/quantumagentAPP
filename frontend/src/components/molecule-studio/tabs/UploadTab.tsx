@@ -40,6 +40,8 @@ interface Preview {
 export function UploadTab() {
   const ids = useId();
   const sendToBoard = useAppStore((s) => s.sendToBoard);
+  const uploadDraft = useAppStore((s) => s.uploadDraft);
+  const clearUploadDraft = useAppStore((s) => s.clearUploadDraft);
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [index, setIndex] = useState(0);
   const [chargeOverride, setChargeOverride] = useState<number | null>(null);
@@ -119,6 +121,14 @@ export function UploadTab() {
       setError(`${t('upload.parseFailed', { name, message: sentence(errorMessage(e)) })}${t('upload.keepPreview')}`);
     }
   }, []);
+
+  // Agent 推送的结构文件：按真实文件载入本标签（文件信息 + 2D/3D 预览）。
+  useEffect(() => {
+    if (!uploadDraft) return;
+    loadText(uploadDraft.fileName, uploadDraft.content);
+    setNotice(t('upload.fromAgent', { name: uploadDraft.fileName }));
+    clearUploadDraft();
+  }, [uploadDraft, clearUploadDraft, loadText]);
 
   const handleFiles = useCallback(
     async (files: FileList | null) => {
