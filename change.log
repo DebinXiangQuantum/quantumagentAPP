@@ -1,3 +1,16 @@
+## 2026-12-07 排查：画板联动未跳转（浏览器缓存旧前端）
+
+### Fixed
+- 前端入口 `index.html` 改为 `Cache-Control: no-cache, no-store`，避免部署后
+  浏览器继续使用旧版 JS（旧版没有 `studio.inject` 处理，所以推送成功但不跳画板）。
+- 已用真实 SSE 流验证 `open_molecule_board` 会发出 `studio.inject`，后端逻辑正常。
+
+### Validation
+- 后端 `pytest -q`：737 passed；SSE 实测收到 `event: studio.inject` 与 `message.completed`。
+
+### Known defects
+- 无。
+
 ## 2026-12-07 修复：Agent 生成的 QCL 伪语法在画板报错
 
 ### Fixed

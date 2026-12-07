@@ -115,9 +115,23 @@ def create_app(
     if frontend_dir and Path(frontend_dir).is_dir():
         from fastapi.staticfiles import StaticFiles
 
+        class _SPAStaticFiles(StaticFiles):
+            """HTML 强制 no-cache，避免部署后浏览器继续用旧 index.html/旧 JS。
+
+            带 hash 的 assets 仍按常规缓存；只有入口 HTML 每次回源校验。
+            """
+
+            async def get_response(self, path: str, scope):  # type: ignore[override]
+                response = await super().get_response(path, scope)
+                if response.headers.get("content-type", "").startswith("text/html"):
+                    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+                    response.headers["Pragma"] = "no-cache"
+                    response.headers["Expires"] = "0"
+                return response
+
         app.mount(
             "/",
-            StaticFiles(directory=frontend_dir, html=True),
+            _SPAStaticFiles(directory=frontend_dir, html=True),
             name="frontend",
         )
     return app
