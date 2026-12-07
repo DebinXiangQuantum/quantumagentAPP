@@ -47,7 +47,8 @@ export function draftFileName(i: Pick<StudioInjection, 'format' | 'label'>): str
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
     .trim()
     .replace(/\s+/g, ' ');
-  return `${base || 'agent'}.${ext}`;
+  const safe = base || 'agent';
+  return safe.toLowerCase().endsWith(`.${ext}`) ? safe : `${safe}.${ext}`;
 }
 
 /** 当前画板上的结构快照（供「发送到对话」回传给 Agent）。 */
