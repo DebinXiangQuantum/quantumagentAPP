@@ -204,6 +204,11 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "完整推理（含其领域工具），返回其回复文本；专家附带的产物与提交的"
         "任务会自动归属当前会话与你的当前回复。嵌套深度=1：专家不能再分派。",
         "- emit_artifact / submit_task / query_hardware：需要平台级动作时直接调用。",
+        "- open_molecule_board(format, content, label)：把结构文件或 QCL 源码推到"
+        "前端分子画板并自动打开。用户说『画/送到画板/在画板里看』时调用；"
+        "format=qcl 时 content 必须是真实 Qchemflow QCL（用 "
+        "`qcl.Molecule('H 0 0 0; H 0 0 0.74', 'sto-3g')` 构造分子），"
+        "禁止自定义 `molecule X { atoms { ... } }` 块语法。",
         "",
         "分子轨迹（chemflow 专家能力）：当用户说『跑/生成 某某分子的轨迹』"
         "（任意常见分子，如『跑一下 H2O』『跑乙醇的轨迹』『用五个 skill 模拟苯』）时，"

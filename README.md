@@ -125,7 +125,9 @@ npm install && npm run dev    # http://localhost:5173
 Agent 与画板联动（v1.17）：平台工具 `open_molecule_board(format, content, label)`
 可把结构文件（molfile/sdf/xyz/mol2/pdb）或 QCL 代码推送到画板——后端发布
 SSE `studio.inject`，前端自动打开 `#/molecule-studio` 并载入内容（QCL 进入代码
-标签，结构文件解析后送入画板并生成 3D）。画板顶栏的「发送到对话」会把当前
+标签，结构文件解析后送入画板并生成 3D）。QCL 必须使用
+`qcl.Molecule("原子坐标", "基组")` 写法；若模型输出 `molecule X { atoms { ... } }`
+这类伪语法，后端会先自动规范化再推送。画板顶栏的「发送到对话」会把当前
 结构（含 2D Molfile）作为消息发回 Agent，便于继续计算或分析；顶栏左侧的
 「返回平台」和右侧的「返回对话」都会回到聊天主界面。
 

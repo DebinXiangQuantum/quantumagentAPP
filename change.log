@@ -1,3 +1,19 @@
+## 2026-12-07 修复：Agent 生成的 QCL 伪语法在画板报错
+
+### Fixed
+- `open_molecule_board(format="qcl")` 现在会把模型常见的
+  `molecule X { atoms { ... } basis ... }` 块语法自动规范为真实 Qchemflow
+  `qcl.Molecule("元素 x y z; ...", "基组")` 源码后再推送到画板，不再报
+  “代码里没有找到 qcl.Molecule(...)”。
+- 无法解析的 QCL 内容直接返回可操作的 validation_failed，提示正确语法。
+- 工具描述与 orchestrator 提示补充 QCL 正确写法，降低模型再犯概率。
+
+### Validation
+- 后端 `pytest -q`：737 passed（`tests/test_studio_tool.py` 新增伪语法归一化用例）。
+
+### Known defects
+- 仅识别带原子坐标的伪 `molecule/atoms` 块；其它未知自定义语法仍会给出错误提示。
+
 ## 2026-12-07 分子画板顶栏新增「返回平台」按钮
 
 ### Added

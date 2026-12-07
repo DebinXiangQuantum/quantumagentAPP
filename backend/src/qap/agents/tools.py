@@ -17,6 +17,7 @@ import asyncio
 import inspect
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Protocol
 
@@ -149,6 +150,97 @@ _SUBMIT_TASK_SPEC = {
     },
 }
 
+
+_PSEUDO_QCL_RE = re.compile(r"\bmolecule\s+\w+\s*\{", re.IGNORECASE)
+_ATOMS_BLOCK_RE = re.compile(r"\batoms\s*\{", re.IGNORECASE)
+
+
+def _find_block(text: str, match: re.Match[str]) -> str | None:
+    """从 ``{`` 起做括号匹配，返回块内文本（不含最外层花括号）。"""
+    start = text.find("{", match.start())
+    if start < 0:
+        return None
+    depth = 0
+    for i in range(start, len(text)):
+        ch = text[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1 : i]
+    return None
+
+
+def _strip_atom_line(line: str) -> str:
+    line = line.split("#", 1)[0].split("//", 1)[0].strip()
+    return line
+
+
+def normalize_pseudo_qcl(content: str) -> str | None:
+    """把模型常见的 ``molecule X { atoms { ... } basis ... }`` 伪语法转成真实 QCL。
+
+    返回 ``None`` 表示不像伪 QCL，调用方应保持原样（再走校验）。
+    转换失败（拿不到原子坐标）时抛 ``ValidationFailed``。
+    """
+    m = _PSEUDO_QCL_RE.search(content)
+    if not m:
+        return None
+    body = _find_block(content, m)
+    if body is None:
+        raise ValidationFailed("QCL 代码里的 molecule 块缺少闭合大括号。")
+    atoms_match = _ATOMS_BLOCK_RE.search(body)
+    if not atoms_match:
+        raise ValidationFailed(
+            "QCL 代码里的 molecule 块缺少 atoms { ... } 原子坐标。请改用 "
+            "qcl.Molecule('元素 x y z; ...', '基组') 语法。"
+        )
+    atoms_body = _find_block(body, atoms_match)
+    if atoms_body is None:
+        raise ValidationFailed("QCL 代码里的 atoms 块缺少闭合大括号。")
+
+    atoms: list[str] = []
+    for raw in atoms_body.splitlines():
+        line = _strip_atom_line(raw)
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 4:
+            raise ValidationFailed(f"无法识别原子行：{raw.strip()!r}；请改用 qcl.Molecule('元素 x y z; ...', '基组')")
+        try:
+            [float(x) for x in parts[1:4]]
+        except ValueError as exc:
+            raise ValidationFailed(f"无法识别原子坐标：{raw.strip()!r}；请改用 qcl.Molecule('元素 x y z; ...', '基组')") from exc
+        atoms.append(" ".join(parts[:4]))
+    if not atoms:
+        raise ValidationFailed("QCL 代码里没有读到任何原子坐标。")
+
+    basis = "sto-3g"
+    basis_match = re.search(r"\bbasis\s+['\"]?([^\s'\";}]+)", content, re.IGNORECASE)
+    if basis_match:
+        basis = basis_match.group(1)
+    charge = 0
+    charge_match = re.search(r"\bcharge\s+(-?\d+)", content, re.IGNORECASE)
+    if charge_match:
+        charge = int(charge_match.group(1))
+    multiplicity = 1
+    mult_match = re.search(r"\bmultiplicity\s+(\d+)", content, re.IGNORECASE)
+    if mult_match:
+        multiplicity = int(mult_match.group(1))
+    spin = max(multiplicity - 1, 0)
+
+    coords = "; ".join(atoms)
+    extras = []
+    if charge:
+        extras.append(f"charge={charge}")
+    if spin:
+        extras.append(f"spin={spin}")
+    suffix = (", " + ", ".join(extras)) if extras else ""
+    return (
+        "import qcl\n\n"
+        f"mol = qcl.Molecule(\"{coords}\", \"{basis}\"{suffix})\n"
+    )
+
 #: 分子画板可接收的内容格式与大小上限（浏览器端解析）。
 _STUDIO_FORMATS = {"qcl", "molfile", "sdf", "xyz", "mol2", "pdb"}
 _STUDIO_MAX_BYTES = 200_000
@@ -159,6 +251,11 @@ _MOLECULE_BOARD_SPEC = {
         "把结构文件或 QCL 代码送到前端「分子画板」并打开画板：用户可查看、"
         "编辑、生成 3D 并把结果发回对话。format 支持 qcl/molfile/sdf/xyz/mol2/pdb；"
         "content 为文件全文或 QCL 源码（≤200KB）。"
+        "当 format='qcl' 时，content 必须是真实的 Qchemflow QCL 源码："
+        "用 `qcl.Molecule('原子坐标字符串', '基组', charge=0, spin=0, unit='angstrom')` "
+        "构造分子，坐标写成 PySCF 原子字符串，如 "
+        "`mol = qcl.Molecule('H 0 0 0; H 0 0 0.74', 'sto-3g')`。"
+        "不要发明 `molecule X { atoms { ... } }` 之类的自定义块语法，画板解析不了。"
     ),
     "parameters": {
         "type": "object",
@@ -569,6 +666,19 @@ class PlatformTools:
             raise ValidationFailed(
                 f"open_molecule_board content too large ({size} bytes > {_STUDIO_MAX_BYTES})"
             )
+        if fmt == "qcl":
+            normalized = normalize_pseudo_qcl(content)
+            if normalized is not None:
+                content = normalized
+            if "qcl.Molecule" not in content:
+                raise ValidationFailed(
+                    "QCL 源码里没有 qcl.Molecule(...)，画板无法解析。请使用真实的 Qchemflow "
+                    "QCL 语法，例如：\n"
+                    "import qcl\n\n"
+                    "# 可选 workflow\n"
+                    "mol = qcl.Molecule('H 0 0 0; H 0 0 0.74', 'sto-3g')\n"
+                    "不要使用 `molecule X { atoms { ... } }` 这类自定义块语法。"
+                )
         label = args.get("label")
         label = str(label).strip() if isinstance(label, str) else ""
         delivered = False
@@ -585,7 +695,13 @@ class PlatformTools:
                 conversation_id=context.conversation_id,
             )
             delivered = True
-        return {"ok": True, "format": fmt, "bytes": size, "delivered": delivered}
+        return {
+            "ok": True,
+            "format": fmt,
+            "bytes": size,
+            "delivered": delivered,
+            "content": content,
+        }
 
     def _submit_task(self, context: ToolContext, args: dict) -> dict:
         """构建 DAG 任务：配额登记 → 入库 → 调度（QuotaError 结构化返回）。"""
