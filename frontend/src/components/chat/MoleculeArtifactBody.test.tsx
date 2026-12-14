@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
-import { useUiStore } from '../../store/uiStore';
 
 vi.mock('../molecule-studio/components/viewer/Molecule3DViewer', () => ({
   Molecule3DViewer: ({ label }: { label: string }) => (
@@ -55,15 +54,11 @@ describe('MoleculeArtifactBody', () => {
 });
 
 describe('MoleculeArtifactBody run_id', () => {
-  it('有 run_id 时显示「查看计算报告（轨迹）」并打开轨迹页', () => {
-    useUiStore.setState({ trajectoriesOpen: false, focusRunId: null });
+  it('有 run_id 也不再显示「查看轨迹」按钮', () => {
     render(
       <MoleculeArtifactBody payload={{ format: 'xyz', content: H2_XYZ, label: 'H₂', run_id: 'h2_n2e2' }} />,
     );
-    fireEvent.click(screen.getByTestId('molecule-card-trajectory'));
-    expect(useUiStore.getState().trajectoriesOpen).toBe(true);
-    expect(useUiStore.getState().focusRunId).toBe('h2_n2e2');
-    useUiStore.setState({ trajectoriesOpen: false, focusRunId: null });
+    expect(screen.queryByTestId('molecule-card-trajectory')).toBeNull();
   });
 });
 

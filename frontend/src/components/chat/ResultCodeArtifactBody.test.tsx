@@ -4,7 +4,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ResultArtifactBody } from './ResultArtifactBody';
 import { CodeArtifactBody } from './CodeArtifactBody';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
-import { useUiStore } from '../../store/uiStore';
 
 const RESULT = {
   label: 'H₂O 计算结果',
@@ -21,17 +20,13 @@ const RESULT = {
 };
 
 describe('ResultArtifactBody', () => {
-  it('渲染能量 + 指标行 + 备注 + 输出摘要；点击轨迹按钮打开轨迹页', () => {
-    useUiStore.setState({ trajectoriesOpen: false, focusRunId: null });
+  it('渲染能量 + 指标行 + 备注 + 输出摘要；不再有「查看轨迹」按钮', () => {
     render(<ResultArtifactBody payload={RESULT} />);
     expect(screen.getByTestId('result-card-energy').textContent).toContain('-75.012345');
     expect(screen.getByTestId('result-card').textContent).toContain('VQE 能量');
     expect(screen.getByTestId('result-card').textContent).toContain('决策：stop');
     expect(screen.getByTestId('result-card-lines').textContent).toContain('ENERGY_HARTREE');
-    fireEvent.click(screen.getByTestId('result-card-trajectory'));
-    expect(useUiStore.getState().trajectoriesOpen).toBe(true);
-    expect(useUiStore.getState().focusRunId).toBe('h2o_n3e2');
-    useUiStore.setState({ trajectoriesOpen: false, focusRunId: null });
+    expect(screen.queryByTestId('result-card-trajectory')).toBeNull();
   });
 
   it('畸形载荷不崩溃', () => {

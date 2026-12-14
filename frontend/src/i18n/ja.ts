@@ -233,7 +233,6 @@ export const ja: Record<string, string> = {
   'molecule.card.energy': 'エネルギー {value} Ha',
   'molecule.card.noEnergy': 'エネルギー —',
   'molecule.card.report': '分子ボードの詳細レポートを見る →',
-  'molecule.card.trajectory': '計算レポートを見る →',
   'molecule.card.residues': '{count} 残基',
   'molecule.card.chains': 'チェーン {chains}',
   'molecule.card.pdbId': 'PDB {id}',

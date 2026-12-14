@@ -233,7 +233,6 @@ export const en: Record<string, string> = {
   'molecule.card.energy': 'Energy {value} Ha',
   'molecule.card.noEnergy': 'Energy —',
   'molecule.card.report': 'Open molecule board report →',
-  'molecule.card.trajectory': 'Open calculation report →',
   'molecule.card.residues': '{count} residues',
   'molecule.card.chains': 'Chains {chains}',
   'molecule.card.pdbId': 'PDB {id}',

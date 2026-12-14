@@ -235,7 +235,6 @@ export const zh: Record<string, string> = {
   'molecule.card.energy': '能量 {value} Ha',
   'molecule.card.noEnergy': '能量 —',
   'molecule.card.report': '查看分子画板详细报告 →',
-  'molecule.card.trajectory': '查看计算报告（轨迹）→',
   'molecule.card.residues': '{count} 个残基',
   'molecule.card.chains': '链 {chains}',
   'molecule.card.pdbId': 'PDB {id}',
