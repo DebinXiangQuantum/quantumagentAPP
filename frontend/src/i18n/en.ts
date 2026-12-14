@@ -94,6 +94,12 @@ export const en: Record<string, string> = {
   'reasoning.thinking': 'Thinking…',
   'reasoning.chars': '{n} chars',
   'reasoning.toggle': 'Expand or collapse reasoning',
+  'steps.thinkingTitle': 'Thinking',
+  'steps.toolTitle': 'Tool call',
+  'steps.running': 'running…',
+  'steps.done': 'done',
+  'steps.arguments': 'Arguments',
+  'steps.result': 'Result',
 
   // —— Expert workspace (v1.4: dispatch_agent live visibility) ——
   'subagent.workspaceTitle': 'Expert {agent} workspace',

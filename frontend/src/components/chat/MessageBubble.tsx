@@ -28,6 +28,7 @@ import { ArtifactCard } from './ArtifactCard';
 import { AttachmentStrip } from './AttachmentStrip';
 import { MarkdownContent } from './MarkdownContent';
 import { ReasoningBlock } from './ReasoningBlock';
+import { StepTimeline } from './StepTimeline';
 import { SubagentWorkspace } from './SubagentWorkspace';
 
 /** 附件只读渲染的 image src 集合（image → attachmentRawUrl；其余走文件卡）。 */
@@ -53,6 +54,7 @@ export function MessageBubble(props: {
   const reasoning = typeof message.reasoning === 'string' ? message.reasoning : '';
   const artifacts = Array.isArray(message.artifacts) ? message.artifacts : [];
   const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  const steps = Array.isArray(message.steps) ? message.steps : [];
   const activities = Array.isArray(props.activities) ? props.activities : [];
   // 畸形 created_at → '—'，时间戳仍占位保持行距稳定（防御式，不崩溃）
   const time = formatHM(message.created_at);
@@ -91,7 +93,11 @@ export function MessageBubble(props: {
           <span className="message__avatar message__avatar--ghost" aria-hidden="true" />
         )}
         <div className="message__body">
-          {reasoning.length > 0 ? <ReasoningBlock reasoning={reasoning} /> : null}
+          {steps.length > 0 ? (
+            <StepTimeline steps={steps} />
+          ) : reasoning.length > 0 ? (
+            <ReasoningBlock reasoning={reasoning} />
+          ) : null}
           {activities.length > 0
             ? activities.map((activity) => (
                 <SubagentWorkspace

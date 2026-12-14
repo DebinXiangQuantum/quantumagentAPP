@@ -181,7 +181,7 @@ describe('useAppStore（fakeApi 驱动）', () => {
           } as never),
       },
       {
-        atMs: 150,
+        atMs: 30,
         run: (c) =>
           c.emitConversation({
             event: 'message.delta',
@@ -189,7 +189,7 @@ describe('useAppStore（fakeApi 驱动）', () => {
           } as never),
       },
       {
-        atMs: 150,
+        atMs: 30,
         run: (c) =>
           c.emitConversation({
             event: 'message.delta',
@@ -890,5 +890,103 @@ describe('v1.4 全链（专家工作区 + 流式插卡 + queue_position）', () 
     const done = s.subagentActivityByMessage[last.id] ?? [];
     expect(done[0]?.phase).toBe('dispatch_completed');
     expect(done[0]?.toolCalls.map((c: { name: string }) => c.name)).toContain('emit_artifact');
+  });
+});
+
+describe('message.step 步骤时间线（v1.18）', () => {
+  let api: FakeApiClient;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api = createFakeApi();
+    setApi(api);
+    useAppStore.getState().resetForTest();
+  });
+  afterEach(() => {
+    api.dispose();
+    vi.useRealTimers();
+  });
+
+  it('message.step 增量按 index 累积；completed 的 steps 落到消息', async () => {
+    api.setSendScript(() => [
+      {
+        atMs: 100,
+        run: (c) =>
+          c.emitConversation({
+            event: 'message.step',
+            data: {
+              conversation_id: c.cid,
+              message_id: c.assistantMessageId,
+              index: 0,
+              step: { kind: 'reasoning', content: '先想' },
+            },
+          } as never),
+      },
+      {
+        atMs: 20,
+        run: (c) =>
+          c.emitConversation({
+            event: 'message.step',
+            data: {
+              conversation_id: c.cid,
+              message_id: c.assistantMessageId,
+              index: 0,
+              delta: '一下',
+            },
+          } as never),
+      },
+      {
+        atMs: 30,
+        run: (c) =>
+          c.emitConversation({
+            event: 'message.step',
+            data: {
+              conversation_id: c.cid,
+              message_id: c.assistantMessageId,
+              index: 1,
+              step: {
+                kind: 'tool',
+                tool: 'query_hardware',
+                arguments: '{}',
+                status: 'running',
+              },
+            },
+          } as never),
+      },
+      {
+        atMs: 500,
+        run: (c) =>
+          c.emitConversation({
+            event: 'message.completed',
+            data: {
+              conversation_id: c.cid,
+              message_id: c.assistantMessageId,
+              content: '完成',
+              artifacts: [],
+              reasoning: '先想一下',
+              steps: [
+                { kind: 'reasoning', content: '先想一下' },
+                { kind: 'tool', tool: 'query_hardware', arguments: '{}', status: 'completed', result: 'ok' },
+              ],
+            },
+          } as never),
+      },
+    ]);
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    const sendP = useAppStore.getState().sendMessage('测一个分子的能量');
+    await vi.advanceTimersByTimeAsync(300);
+    const streaming = useAppStore.getState().streamingByCid[cid];
+    expect(streaming?.steps?.[0]?.content).toBe('先想一下');
+    expect(streaming?.steps?.[1]?.tool).toBe('query_hardware');
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    const s = useAppStore.getState();
+    expect(s.streamingByCid[cid]).toBeUndefined();
+    const msgs = s.messagesByCid[cid];
+    const last = msgs[msgs.length - 1];
+    expect(last.role).toBe('assistant');
+    expect(last.steps?.map((x) => x.kind)).toEqual(['reasoning', 'tool']);
+    await sendP;
   });
 });

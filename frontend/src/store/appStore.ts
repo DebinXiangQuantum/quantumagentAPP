@@ -37,6 +37,7 @@ import type {
   Conversation,
   HardwareNode,
   Message,
+  MessageStep,
   ModelSummary,
   SendMessageAck,
   Task,
@@ -69,6 +70,8 @@ interface StreamingMessage {
   text: string;
   /** v1.1：思考过程累积缓冲（message.reasoning 增量；与 text 同一缓冲模式） */
   reasoning?: string;
+  /** v1.18：按序的思考/工具调用步骤（message.step 事件累积） */
+  steps?: MessageStep[];
   /** v1.4：artifact.created 即时插卡缓冲（completed 时被事件全量覆盖）。 */
   artifacts?: Artifact[];
 }
@@ -368,6 +371,33 @@ export const useAppStore = create<AppDataState>((set, get) => {
       });
       return;
     }
+    if (evt.event === 'message.step') {
+      const { message_id: mid, index, step, delta, seq } = evt.data;
+      const gate = seqGate(cid, seq);
+      if (gate === 'drop') return;
+      set((s) => {
+        const prev = s.streamingByCid[cid];
+        const base =
+          gate === 'reset' || !prev || prev.messageId !== mid
+            ? { messageId: mid, text: '', reasoning: '', steps: [] as MessageStep[] }
+            : prev;
+        const steps = Array.isArray(base.steps) ? [...base.steps] : [];
+        if (step && typeof step === 'object') {
+          steps[index] = step;
+        } else if (typeof delta === 'string' && steps[index]) {
+          steps[index] = {
+            ...steps[index],
+            content: (steps[index].content ?? '') + delta,
+          };
+        } else {
+          return s;
+        }
+        return {
+          streamingByCid: { ...s.streamingByCid, [cid]: { ...base, steps } },
+        };
+      });
+      return;
+    }
     if (evt.event === 'message.delta' || evt.event === 'message.reasoning') {
       const { message_id: mid, delta, seq } = evt.data;
       const gate = seqGate(cid, seq);
@@ -401,7 +431,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
     }
     if (evt.event === 'message.completed') {
       stopStreamingPoller(cid);
-      const { message_id: mid, content, artifacts, reasoning } = evt.data;
+      const { message_id: mid, content, artifacts, reasoning, steps } = evt.data;
       set((s) => {
         const streamed = s.streamingByCid[cid];
         const conv = s.conversations.find((c) => c.id === cid);
@@ -423,6 +453,11 @@ export const useAppStore = create<AppDataState>((set, get) => {
                 : '',
           agent_id: conv?.agent_id ?? 'orchestrator',
           artifacts,
+          steps: Array.isArray(steps)
+            ? steps
+            : streamed?.messageId === mid
+              ? streamed.steps ?? []
+              : [],
           created_at: new Date().toISOString(),
         };
         const list = s.messagesByCid[cid] ?? [];

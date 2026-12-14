@@ -846,7 +846,7 @@ class ReconnectingStream {
         try {
           const data = JSON.parse((ev as MessageEvent<string>).data) as never;
           // 会话流按 seq 单调续传（§7）：delta 与 reasoning 增量都携带 seq
-          if (name === 'message.delta' || name === 'message.reasoning') {
+          if (name === 'message.delta' || name === 'message.reasoning' || name === 'message.step') {
             const seq = (data as unknown as { seq?: number }).seq;
             if (typeof seq === 'number' && Number.isFinite(seq)) {
               // 正常重连只会收到 > lastSeq 的事件；若序号回退，说明后端
@@ -887,7 +887,7 @@ class ConversationStream extends ReconnectingStream {
   ) {
     super(
       (seq) => buildStreamUrl(base, cid, seq, apiKey),
-      ['message.delta', 'message.reasoning', 'message.completed',
+      ['message.delta', 'message.reasoning', 'message.step', 'message.completed',
        'agent.activity', 'artifact.created', 'studio.inject', 'task.updated', 'error'],
       cb as StreamCallbacks<never>,
       after,

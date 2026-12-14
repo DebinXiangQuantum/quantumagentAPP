@@ -96,6 +96,12 @@ export const zh: Record<string, string> = {
   'reasoning.thinking': '思考中…',
   'reasoning.chars': '{n} 字',
   'reasoning.toggle': '展开或收起思考过程',
+  'steps.thinkingTitle': '思考',
+  'steps.toolTitle': '调用工具',
+  'steps.running': '执行中…',
+  'steps.done': '完成',
+  'steps.arguments': '参数',
+  'steps.result': '结果',
 
   // —— 专家工作区（v1.4：dispatch_agent 实时外显）——
   'subagent.workspaceTitle': '专家 {agent} 工作区',

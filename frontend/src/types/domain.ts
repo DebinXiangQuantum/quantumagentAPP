@@ -29,6 +29,21 @@ export interface Conversation {
 /** §4 Message.role */
 export type MessageRole = 'user' | 'assistant';
 
+/** v1.18：assistant 消息按发生顺序排列的「思考 / 工具调用」步骤。 */
+export interface MessageStep {
+  kind: 'reasoning' | 'tool';
+  /** kind=reasoning 的思考全文 */
+  content?: string;
+  /** kind=tool 的工具名 */
+  tool?: string;
+  /** kind=tool 的参数（原始 JSON 字符串） */
+  arguments?: string;
+  /** kind=tool 的执行结果（截断） */
+  result?: string;
+  /** kind=tool 的执行状态：running | completed */
+  status?: string;
+}
+
 /** §4 Message（artifacts 仅 assistant 消息通常携带，但契约上两角色均可能有）。
  * v1.1：reasoning 承载思考过程全文（可为空串）；TS 侧可选以容错旧数据/畸形包。 */
 export interface Message {
@@ -42,6 +57,8 @@ export interface Message {
   artifacts: Artifact[];
   /** §5.2 v1.3：附件条（可选，缺省 []；用户消息内嵌附件条渲染复用） */
   attachments?: AttachmentMeta[];
+  /** v1.18：按时间顺序的思考/工具调用步骤（缺省 []，旧数据容错） */
+  steps?: MessageStep[];
   created_at: string;
 }
 

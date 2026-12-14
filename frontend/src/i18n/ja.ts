@@ -94,6 +94,12 @@ export const ja: Record<string, string> = {
   'reasoning.thinking': '思考中…',
   'reasoning.chars': '{n} 文字',
   'reasoning.toggle': '思考過程を開く／閉じる',
+  'steps.thinkingTitle': '思考',
+  'steps.toolTitle': 'ツール呼び出し',
+  'steps.running': '実行中…',
+  'steps.done': '完了',
+  'steps.arguments': '引数',
+  'steps.result': '結果',
 
   // —— 専家ワークスペース（v1.4：dispatch_agent の実況表示）——
   'subagent.workspaceTitle': '専門家 {agent} ワークスペース',

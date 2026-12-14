@@ -40,7 +40,7 @@ from qap.agents.providers.base import (
 )
 from qap.agents.tools import PlatformTools, ToolContext, extract_board_payload
 from qap.core.errors import NotFoundError
-from qap.domain.models import Conversation, Message
+from qap.domain.models import Conversation, Message, MessageStep
 from qap.events.bus import EventBus
 
 #: 工具循环安全上限（轮）：脚本化测试替身需要 2 轮；真实模型偶发多轮工具
@@ -50,6 +50,81 @@ from qap.events.bus import EventBus
 MAX_TOOL_LOOP_TURNS = 24
 #: dispatch_agent 嵌套深度上限（契约 §8 v1.1：深度=1，子 Agent 不可再分派）
 MAX_DISPATCH_DEPTH = 1
+
+
+#: ``message.step`` 里 tool.result 的截断上限（字符）——避免把大段工具输出
+#: 整个塞进消息 JSON；完整结果仍留在对话历史里回传给模型。
+MAX_STEP_RESULT_CHARS = 2000
+
+
+class _StepTimeline:
+    """assistant 消息的「思考 / 工具调用」步骤时间线（v1.18）。
+
+    仅在主运行（stream_to_sse=True）启用：把 ThoughtDelta 归入当前思考段
+    （相邻思考增量合并；遇到工具调用后下一次思考开新段），把每次
+    ToolCall 记成一条 tool 步骤，并通过 SSE ``message.step`` 实时同步给
+    前端，保证对话里「思考 → 调工具 → 思考 → 调工具」一条一条按序显示。
+    """
+
+    def __init__(
+        self, events: EventBus, conversation_id: str, message_id: str
+    ) -> None:
+        self._events = events
+        self._conversation_id = conversation_id
+        self._message_id = message_id
+        self.steps: list[dict] = []
+
+    def reasoning_delta(self, text: str) -> None:
+        if not text:
+            return
+        if self.steps and self.steps[-1].get("kind") == "reasoning":
+            self.steps[-1]["content"] = str(self.steps[-1].get("content", "")) + text
+            self._publish(index=len(self.steps) - 1, delta=text)
+        else:
+            self.steps.append({"kind": "reasoning", "content": text})
+            self._publish(index=len(self.steps) - 1, step=dict(self.steps[-1]))
+
+    def tool_call(self, name: str, arguments: str) -> int:
+        self.steps.append(
+            {
+                "kind": "tool",
+                "tool": name,
+                "arguments": arguments,
+                "result": "",
+                "status": "running",
+            }
+        )
+        index = len(self.steps) - 1
+        self._publish(index=index, step=dict(self.steps[index]))
+        return index
+
+    def tool_result(self, index: int, result: str) -> None:
+        if not 0 <= index < len(self.steps):
+            return
+        step = self.steps[index]
+        step["result"] = result[:MAX_STEP_RESULT_CHARS]
+        step["status"] = "completed"
+        self._publish(index=index, step=dict(step))
+
+    def _publish(
+        self,
+        *,
+        index: int,
+        step: dict | None = None,
+        delta: str | None = None,
+    ) -> None:
+        payload: dict = {
+            "conversation_id": self._conversation_id,
+            "message_id": self._message_id,
+            "index": index,
+        }
+        if step is not None:
+            payload["step"] = step
+        if delta is not None:
+            payload["delta"] = delta
+        self._events.publish(
+            "message.step", payload, conversation_id=self._conversation_id
+        )
 
 
 class AgentRuntime:
@@ -231,6 +306,11 @@ class AgentRuntime:
         ]
         text_buffer: list[str] = []
         reasoning_buffer: list[str] = []
+        timeline = (
+            _StepTimeline(self._events, conversation.id, assistant.id)
+            if stream_to_sse
+            else None
+        )
         tool_specs = self._combined_tool_specs(plugin)
         failure: str | None = None
         try:
@@ -246,6 +326,7 @@ class AgentRuntime:
                 calls, stop_reason, failure = await self._stream_turn(
                     conversation, assistant, context, provider, request,
                     text_buffer, reasoning_buffer, stream_to_sse, activity,
+                    timeline=timeline,
                 )
                 if failure is not None or not calls:
                     break  # 出错或纯文本轮 → 收束
@@ -258,7 +339,14 @@ class AgentRuntime:
                     }
                 )
                 for record in calls:
+                    step_index = (
+                        timeline.tool_call(record.name, record.arguments)
+                        if timeline is not None
+                        else -1
+                    )
                     result = await self._tools.execute(context, record.name, record.arguments)
+                    if timeline is not None:
+                        timeline.tool_result(step_index, result)
                     turns.append(
                         {
                             "role": "tool",
@@ -270,6 +358,8 @@ class AgentRuntime:
             else:  # for-else：轮次耗尽
                 text_buffer.append("（已达工具循环轮次上限，回复在此收束。）")
         finally:
+            if timeline is not None:
+                assistant.steps = [MessageStep(**step) for step in timeline.steps]
             self._finalize(
                 conversation, assistant, context,
                 text_buffer, reasoning_buffer, failure,
@@ -290,6 +380,7 @@ class AgentRuntime:
         reasoning_buffer: list[str],
         stream_to_sse: bool,
         activity: bool = False,
+        timeline: "_StepTimeline | None" = None,
     ) -> tuple[list[ToolCallRecord], str | None, str | None]:
         """消费一次 provider 流。
 
@@ -316,6 +407,8 @@ class AgentRuntime:
                         },
                         conversation_id=conversation.id,
                     )
+                    if timeline is not None:
+                        timeline.reasoning_delta(event.text)
                 elif activity:
                     self._publish_activity(
                         conversation.id, assistant.id, context.agent_id,
@@ -442,6 +535,7 @@ class AgentRuntime:
                 "content": assistant.content,
                 "artifacts": [a.model_dump() for a in assistant.artifacts],
                 "reasoning": assistant.reasoning,
+                "steps": [s.model_dump() for s in assistant.steps],
             },
             conversation_id=conversation.id,
         )

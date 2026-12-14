@@ -84,6 +84,24 @@ class Artifact(BaseModel):
         return payload
 
 
+class MessageStep(BaseModel):
+    """assistant 消息内按发生顺序排列的「思考 / 工具调用」步骤（v1.18）。
+
+    - ``kind=reasoning``：一段思考过程（``content`` 为思考全文）；
+    - ``kind=tool``：一次工具调用（``tool`` 名称、``arguments`` 原始 JSON
+      字符串、``result`` 截断后的执行结果、``status`` running/completed）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["reasoning", "tool"]
+    content: str = ""
+    tool: str = ""
+    arguments: str = ""
+    result: str = ""
+    status: str = "completed"
+
+
 class Message(BaseModel):
     """会话内一条消息（契约 §4 Message）。
 
@@ -92,6 +110,8 @@ class Message(BaseModel):
     ``attachments``（v1.3）：随消息发送的附件元数据（缺省 []；POST
     messages 的 ``attachment_ids`` 校验后落到 user 消息上）——字节本体
     在 AttachmentStore，Provider 注入由 Runtime 的 resolver 完成。
+    ``steps``（v1.18）：assistant 消息按时间顺序的思考/工具调用步骤
+    （思考 → 调工具 → 思考 → 调工具 ……），供对话内逐条展示。
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -104,6 +124,7 @@ class Message(BaseModel):
     agent_id: str = Field(min_length=1)
     artifacts: list[Artifact] = Field(default_factory=list)
     attachments: list[AttachmentMeta] = Field(default_factory=list)
+    steps: list[MessageStep] = Field(default_factory=list)
     created_at: str
 
 

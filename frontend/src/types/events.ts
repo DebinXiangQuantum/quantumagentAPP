@@ -23,6 +23,16 @@ export interface MessageReasoningData {
   seq: number;
 }
 
+/** v1.18：message.step —— 按序的思考/工具调用步骤增量（step 全量 upsert / delta 追加）。 */
+export interface MessageStepData {
+  conversation_id: string;
+  message_id: string;
+  index: number;
+  step?: import('./domain').MessageStep;
+  delta?: string;
+  seq: number;
+}
+
 export interface MessageCompletedData {
   conversation_id: string;
   message_id: string;
@@ -31,6 +41,8 @@ export interface MessageCompletedData {
   artifacts: import('./domain').Artifact[];
   /** v1.1：思考全文（可为空串；畸形缺省按 '' 降级） */
   reasoning?: string;
+  /** v1.18：按时间顺序的思考/工具调用步骤 */
+  steps?: import('./domain').MessageStep[];
 }
 
 export interface TaskUpdatedData {
@@ -104,6 +116,7 @@ export interface StudioInjectData {
 export type ConversationStreamEvent =
   | { event: 'message.delta'; data: MessageDeltaData }
   | { event: 'message.reasoning'; data: MessageReasoningData }
+  | { event: 'message.step'; data: MessageStepData }
   | { event: 'message.completed'; data: MessageCompletedData }
   | { event: 'agent.activity'; data: AgentActivityData }
   | { event: 'artifact.created'; data: ArtifactCreatedData }

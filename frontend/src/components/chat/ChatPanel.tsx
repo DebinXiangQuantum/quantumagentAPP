@@ -23,6 +23,7 @@ import { MarkdownContent } from './MarkdownContent';
 import { MessageInput } from './MessageInput';
 import { StreamingCursor } from './StreamingCursor';
 import { ReasoningBlock } from './ReasoningBlock';
+import { StepTimeline } from './StepTimeline';
 import { ThinkingIndicator } from './ThinkingIndicator';
 import { SubagentWorkspace } from './SubagentWorkspace';
 import { SubagentThreadDrawer } from './SubagentThreadDrawer';
@@ -91,7 +92,7 @@ export function ChatPanel(): JSX.Element {
     const el = flowRef.current;
     if (!el || !followRef.current) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages.length, streamedText, streamedReasoning, streamingActivities, activeCid]);
+  }, [messages.length, streamedText, streamedReasoning, streaming?.steps, streamingActivities, activeCid]);
 
   const handleScroll = (): void => {
     const el = flowRef.current;
@@ -156,7 +157,9 @@ export function ChatPanel(): JSX.Element {
                     Q
                   </span>
                   <div className="message__body">
-                    {streaming.reasoning ? (
+                    {streaming.steps && streaming.steps.length > 0 ? (
+                      <StepTimeline steps={streaming.steps} active />
+                    ) : streaming.reasoning ? (
                       <ReasoningBlock
                         reasoning={streaming.reasoning}
                         active={streaming.text.length === 0}
