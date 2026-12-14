@@ -42,6 +42,8 @@ export interface MessageStep {
   result?: string;
   /** kind=tool 的执行状态：running | completed */
   status?: string;
+  /** 产生该步骤的 agent id（主运行或 dispatch 子专家） */
+  agent?: string;
 }
 
 /** §4 Message（artifacts 仅 assistant 消息通常携带，但契约上两角色均可能有）。

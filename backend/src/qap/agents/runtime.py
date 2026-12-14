@@ -74,17 +74,19 @@ class _StepTimeline:
         self._message_id = message_id
         self.steps: list[dict] = []
 
-    def reasoning_delta(self, text: str) -> None:
+    def reasoning_delta(self, text: str, *, agent: str = "") -> None:
         if not text:
             return
         if self.steps and self.steps[-1].get("kind") == "reasoning":
             self.steps[-1]["content"] = str(self.steps[-1].get("content", "")) + text
+            if agent and not self.steps[-1].get("agent"):
+                self.steps[-1]["agent"] = agent
             self._publish(index=len(self.steps) - 1, delta=text)
         else:
-            self.steps.append({"kind": "reasoning", "content": text})
+            self.steps.append({"kind": "reasoning", "content": text, "agent": agent})
             self._publish(index=len(self.steps) - 1, step=dict(self.steps[-1]))
 
-    def tool_call(self, name: str, arguments: str) -> int:
+    def tool_call(self, name: str, arguments: str, *, agent: str = "") -> int:
         self.steps.append(
             {
                 "kind": "tool",
@@ -92,6 +94,7 @@ class _StepTimeline:
                 "arguments": arguments,
                 "result": "",
                 "status": "running",
+                "agent": agent,
             }
         )
         index = len(self.steps) - 1
@@ -265,6 +268,7 @@ class AgentRuntime:
             shadow, failure = await self._drive(
                 carrier, plugin, shadow, sub_context, provider, history, level,
                 stream_to_sse=False, activity=True,
+                timeline=getattr(parent, "step_timeline", None),
             )
         finally:
             self._publish_activity(
@@ -289,6 +293,7 @@ class AgentRuntime:
         *,
         stream_to_sse: bool = True,
         activity: bool = False,
+        timeline: "_StepTimeline | None" = None,
     ) -> tuple[Message, str | None]:
         """工具循环骨架；``stream_to_sse=False`` 为 dispatch 子运行（§8）。
 
@@ -306,11 +311,10 @@ class AgentRuntime:
         ]
         text_buffer: list[str] = []
         reasoning_buffer: list[str] = []
-        timeline = (
-            _StepTimeline(self._events, conversation.id, assistant.id)
-            if stream_to_sse
-            else None
-        )
+        if timeline is None and stream_to_sse:
+            timeline = _StepTimeline(self._events, conversation.id, assistant.id)
+        # 子运行共享主运行的时间线（dispatch 专家的思考/工具调用按序并入）
+        context.step_timeline = timeline
         tool_specs = self._combined_tool_specs(plugin)
         failure: str | None = None
         try:
@@ -340,7 +344,9 @@ class AgentRuntime:
                 )
                 for record in calls:
                     step_index = (
-                        timeline.tool_call(record.name, record.arguments)
+                        timeline.tool_call(
+                            record.name, record.arguments, agent=context.agent_id
+                        )
                         if timeline is not None
                         else -1
                     )
@@ -408,12 +414,14 @@ class AgentRuntime:
                         conversation_id=conversation.id,
                     )
                     if timeline is not None:
-                        timeline.reasoning_delta(event.text)
+                        timeline.reasoning_delta(event.text, agent=context.agent_id)
                 elif activity:
                     self._publish_activity(
                         conversation.id, assistant.id, context.agent_id,
                         "reasoning_delta", delta=event.text,
                     )
+                    if timeline is not None:
+                        timeline.reasoning_delta(event.text, agent=context.agent_id)
             elif isinstance(event, TextDelta):
                 text_buffer.append(event.text)
                 assistant.content = "".join(text_buffer)

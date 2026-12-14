@@ -69,3 +69,25 @@ class TestMessageSteps:
         conversation = rig.new_conversation("echo")
         assistant = await rig.chat(conversation, "你好")
         assert assistant.steps == []
+
+
+class TestSubagentStepsShared:
+    async def test_dispatch_subagent_steps_merge_into_main_timeline(self) -> None:
+        """dispatch 子专家的思考/工具调用按序并入主消息同一条时间线。"""
+        rig = Rig()  # 默认剧本：orchestrator → dispatch algorithm-designer
+        rig.tools.bind_dispatcher(rig.runtime.run_subagent)  # Rig 缺省不绑定
+        conversation = rig.new_conversation("orchestrator")
+        assistant = await rig.chat(conversation, "帮我设计一个 VQE 方案")
+
+        kinds = [s.kind for s in assistant.steps]
+        assert kinds[:2] == ["reasoning", "tool"]
+        assert assistant.steps[1].tool == "dispatch_agent"
+        assert assistant.steps[1].status == "completed"
+        tools = [s.tool for s in assistant.steps if s.kind == "tool"]
+        # 子专家的工具调用（emit_artifact / submit_task）也进入同一条时间线
+        assert "emit_artifact" in tools
+        assert "submit_task" in tools
+        # 步骤带 agent 归属：主运行 orchestrator，子步骤 algorithm-designer
+        agents = {s.agent for s in assistant.steps}
+        assert "orchestrator" in agents
+        assert "algorithm-designer" in agents

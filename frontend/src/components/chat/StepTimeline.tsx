@@ -23,7 +23,7 @@ function prettyArguments(raw: string): string {
   }
 }
 
-function ReasoningStep(props: { content: string; active: boolean }): JSX.Element {
+function ReasoningStep(props: { content: string; active: boolean; agentLabel?: string }): JSX.Element {
   const t = useTranslate();
   const [expanded, setExpanded] = useState(false);
   const content = typeof props.content === 'string' ? props.content : '';
@@ -41,6 +41,7 @@ function ReasoningStep(props: { content: string; active: boolean }): JSX.Element
       >
         <span className="reasoning__icon" aria-hidden="true">🧠</span>
         <span className="reasoning__title">{t('steps.thinkingTitle')}</span>
+        {props.agentLabel ? <span className="step-agent">{props.agentLabel}</span> : null}
         <span className="reasoning__summary mono">{summary}</span>
         <span
           className={`reasoning__chevron${expanded ? ' reasoning__chevron--open' : ''}`}
@@ -61,7 +62,7 @@ function ReasoningStep(props: { content: string; active: boolean }): JSX.Element
   );
 }
 
-function ToolStepView(props: { step: MessageStep }): JSX.Element {
+function ToolStepView(props: { step: MessageStep; agentLabel?: string }): JSX.Element {
   const t = useTranslate();
   const [expanded, setExpanded] = useState(false);
   const step = props.step ?? ({} as MessageStep);
@@ -87,6 +88,7 @@ function ToolStepView(props: { step: MessageStep }): JSX.Element {
         <span className="tool-step__title">
           {t('steps.toolTitle')} <b className="mono">{name}</b>
         </span>
+        {props.agentLabel ? <span className="step-agent">{props.agentLabel}</span> : null}
         <span className="tool-step__status mono" data-testid="step-tool-status">
           {running ? t('steps.running') : t('steps.done')}
         </span>
@@ -120,6 +122,7 @@ function ToolStepView(props: { step: MessageStep }): JSX.Element {
 export function StepTimeline(props: {
   steps: MessageStep[];
   active?: boolean;
+  agentNameOf?: (agentId: string) => string;
 }): JSX.Element | null {
   const steps = Array.isArray(props.steps) ? props.steps : [];
   if (steps.length === 0) return null;
@@ -129,6 +132,12 @@ export function StepTimeline(props: {
       {steps.map((step, i) => {
         const kind = step?.kind === 'tool' ? 'tool' : 'reasoning';
         const last = i === steps.length - 1;
+        const agentId = typeof step?.agent === 'string' ? step.agent : '';
+        const agentLabel = agentId
+          ? props.agentNameOf
+            ? props.agentNameOf(agentId)
+            : agentId
+          : '';
         return (
           <li
             key={`step-${i}`}
@@ -137,11 +146,12 @@ export function StepTimeline(props: {
             data-kind={kind}
           >
             {kind === 'tool' ? (
-              <ToolStepView step={step} />
+              <ToolStepView step={step} agentLabel={agentLabel} />
             ) : (
               <ReasoningStep
                 content={typeof step?.content === 'string' ? step.content : ''}
                 active={active && last}
+                agentLabel={agentLabel}
               />
             )}
           </li>

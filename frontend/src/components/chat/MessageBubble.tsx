@@ -94,7 +94,7 @@ export function MessageBubble(props: {
         )}
         <div className="message__body">
           {steps.length > 0 ? (
-            <StepTimeline steps={steps} />
+            <StepTimeline steps={steps} agentNameOf={props.agentNameOf} />
           ) : reasoning.length > 0 ? (
             <ReasoningBlock reasoning={reasoning} />
           ) : null}

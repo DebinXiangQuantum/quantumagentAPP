@@ -6,13 +6,16 @@
   增量合并成一段，遇到工具调用另起一段，工具执行结果回填（截断 2000 字）。
 - 新 SSE 事件 `message.step`（seq 与 message.delta 同源）：`step` 全量 upsert /
   `delta` 追加；`message.completed` 携带 `steps` 全文。
+- dispatch 子专家（chemflow / algorithm-designer …）的思考与工具调用也按序
+  并入主消息同一条时间线（`ToolContext.step_timeline` 共享），步骤带 `agent`
+  归属，前端在步骤标题旁显示 agent 名。
 - 前端 `StepTimeline` 组件：对话内按顺序一条一条渲染「🧠 思考（可展开）」→
   「🔧 调用工具（可展开看参数/结果/状态）」→「🧠 思考」……，流式期间实时
   逐条出现；有 steps 的消息不再重复渲染整段「思考过程」块，旧消息仍回退到
   ReasoningBlock。新增 i18n（zh/en/ja）与步骤样式。
 
 ### Validation
-- 后端 `pytest -q`：755 passed（新增 `tests/test_message_steps.py`）。
+- 后端 `pytest -q`：756 passed（新增 `tests/test_message_steps.py`）。
 - 前端 `tsc -b`、`vitest run`：56 文件 418 项通过；`npm run build` 通过。
 
 ## 2026-12-14 对话卡片去掉「查看计算报告（轨迹）」按钮

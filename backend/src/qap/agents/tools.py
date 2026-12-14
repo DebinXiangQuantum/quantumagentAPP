@@ -59,6 +59,9 @@ class ToolContext:
     pending_artifacts: list[Artifact] = field(default_factory=list)
     #: 本次运行是否已经通过 open_molecule_board 推送过内容（防止重复注入）
     studio_injected: bool = False
+    #: v1.18：主运行的步骤时间线——dispatch 子运行共享它，把子专家的
+    #: 思考/工具调用也按序并入同一条时间线（一条一条显示）。
+    step_timeline: object | None = None
 
 
 class HardwareSnapshotFn(Protocol):

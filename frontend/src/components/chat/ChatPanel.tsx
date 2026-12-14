@@ -158,7 +158,7 @@ export function ChatPanel(): JSX.Element {
                   </span>
                   <div className="message__body">
                     {streaming.steps && streaming.steps.length > 0 ? (
-                      <StepTimeline steps={streaming.steps} active />
+                      <StepTimeline steps={streaming.steps} active agentNameOf={agentNameOf} />
                     ) : streaming.reasoning ? (
                       <ReasoningBlock
                         reasoning={streaming.reasoning}

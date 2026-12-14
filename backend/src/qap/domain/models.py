@@ -100,6 +100,8 @@ class MessageStep(BaseModel):
     arguments: str = ""
     result: str = ""
     status: str = "completed"
+    #: 产生该步骤的 agent id（主运行或 dispatch 子专家；空=未知）
+    agent: str = ""
 
 
 class Message(BaseModel):
