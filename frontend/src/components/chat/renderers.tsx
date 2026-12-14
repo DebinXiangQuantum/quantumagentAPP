@@ -9,6 +9,7 @@ import { useTranslate } from '../../i18n';
 import { CircuitCanvas } from '../viz/CircuitCanvas';
 import { CountsHistogram } from '../viz/CountsHistogram';
 import { WaveformCanvas } from '../viz/WaveformCanvas';
+import { MoleculeArtifactBody } from './MoleculeArtifactBody';
 
 /** 原始 JSON 降级视图（含"原始数据"标记，供测试与用户识别）。 */
 export function JsonFallbackBody(props: { payload: unknown }): JSX.Element {
@@ -35,6 +36,8 @@ export function renderArtifactBody(type: string, payload: unknown): JSX.Element 
       return <CountsHistogram payload={payload} />;
     case 'waveform':
       return <WaveformCanvas payload={payload} />;
+    case 'molecule':
+      return <MoleculeArtifactBody payload={payload} />;
     default:
       return <JsonFallbackBody payload={payload} />;
   }

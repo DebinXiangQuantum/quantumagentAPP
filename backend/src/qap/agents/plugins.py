@@ -204,9 +204,13 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "完整推理（含其领域工具），返回其回复文本；专家附带的产物与提交的"
         "任务会自动归属当前会话与你的当前回复。嵌套深度=1：专家不能再分派。",
         "- emit_artifact / submit_task / query_hardware：需要平台级动作时直接调用。",
-        "- open_molecule_board(format, content, label)：把结构文件或 QCL 源码推到"
-        "前端分子画板并自动打开。结构文件进入「上传文件」页并按真实文件载入；"
+        "- open_molecule_board(format, content, label, energy_hartree?, run_id?)："
+        "把结构文件或 QCL 源码推到前端分子画板。现在对话里会直接给出一张分子结果"
+        "卡片（3D 渲染 + 能量 + 「查看分子画板详细报告」按钮），不再自动跳转画板。"
+        "结构文件进入「上传文件」页并按真实文件载入；"
         "用户说『上传/送到画板/在画板里看』时调用；"
+        "如果本次计算得到了能量，务必传 energy_hartree（Hartree，如 VQE 能量）"
+        "并在 label 填分子名，卡片就会显示能量结果；若对应一次 ChemFlow 轨迹就传 run_id。"
         "format=qcl 时 content 必须是真实 Qchemflow QCL（用 "
         "`qcl.Molecule('H 0 0 0; H 0 0 0.74', 'sto-3g')` 构造分子），"
         "禁止自定义 `molecule X { atoms { ... } }` 块语法。",

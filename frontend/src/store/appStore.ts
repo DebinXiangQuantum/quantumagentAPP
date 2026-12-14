@@ -359,14 +359,13 @@ export const useAppStore = create<AppDataState>((set, get) => {
   function handleConversationEvent(cid: string, evt: ConversationStreamEvent): void {
     if (evt.event === 'studio.inject') {
       const d = evt.data;
-      if (typeof window !== 'undefined') {
-        useStudioStore.getState().injectFromAgent({
-          format: d.format,
-          content: typeof d.content === 'string' ? d.content : '',
-          label: typeof d.label === 'string' ? d.label : '',
-        });
-        window.location.hash = '#/molecule-studio';
-      }
+      // 不再自动跳到分子画板：把结构注入画板 store（供卡片按钮随后进入），
+      // 由消息里持久化的 `molecule` 结果卡片（3D/能量 + 「查看详细报告」）承接。
+      useStudioStore.getState().injectFromAgent({
+        format: d.format,
+        content: typeof d.content === 'string' ? d.content : '',
+        label: typeof d.label === 'string' ? d.label : '',
+      });
       return;
     }
     if (evt.event === 'message.delta' || evt.event === 'message.reasoning') {

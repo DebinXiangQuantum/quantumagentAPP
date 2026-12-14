@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -315,6 +316,17 @@ _MOLECULE_BOARD_SPEC = {
             "label": {
                 "type": "string",
                 "description": "在画板中显示的标题（如分子名），可省略",
+            },
+            "energy_hartree": {
+                "type": "number",
+                "description": (
+                    "若本次分子计算得到了能量（Hartree，如 VQE 能量），填入该数值；"
+                    "对话里的分子结果卡片会显示它。没有能量时省略。"
+                ),
+            },
+            "run_id": {
+                "type": "string",
+                "description": "若结果对应一次 ChemFlow 分子轨迹，填入其 run_id（可省略）",
             },
         },
         "required": ["format", "content"],
@@ -689,6 +701,36 @@ class PlatformTools:
             )
         return {"artifact_id": artifact.id, "type": artifact.type}
 
+    def record_molecule_artifact(
+        self,
+        context: ToolContext,
+        *,
+        fmt: str,
+        content: str,
+        label: str = "",
+        energy_hartree: float | None = None,
+        run_id: str | None = None,
+    ) -> Artifact:
+        """把一次画板推送落成 ``molecule`` 产物（对话内嵌结果卡片用）。
+
+        产物随 assistant 消息持久化 → 刷新后卡片仍在；对话流里不再自动
+        跳转分子画板，而是由这张卡片上的按钮「查看分子画板详细报告」进入。
+        """
+        artifact = Artifact(
+            id=self._idgen.next("a"),
+            type="molecule",
+            title=label or "分子结构",
+            payload={
+                "format": fmt,
+                "content": content,
+                "label": label,
+                "energy_hartree": energy_hartree,
+                "run_id": run_id,
+            },
+        )
+        context.pending_artifacts.append(artifact)
+        return artifact
+
     def _open_molecule_board(self, context: ToolContext, args: dict) -> dict:
         """把结构/QCL 内容推给前端分子画板（SSE ``studio.inject``）。
 
@@ -738,8 +780,27 @@ class PlatformTools:
                 conversation_id=context.conversation_id,
             )
             delivered = True
+        energy_raw = args.get("energy_hartree")
+        energy: float | None = None
+        if energy_raw not in (None, ""):
+            try:
+                energy = float(energy_raw)
+            except (TypeError, ValueError) as exc:
+                raise ValidationFailed("energy_hartree must be a finite number") from exc
+            if not math.isfinite(energy):
+                raise ValidationFailed("energy_hartree must be a finite number")
+        run_raw = args.get("run_id")
+        run_id = run_raw.strip() if isinstance(run_raw, str) and run_raw.strip() else None
         if delivered:
             context.studio_injected = True
+            self.record_molecule_artifact(
+                context,
+                fmt=fmt,
+                content=content,
+                label=label,
+                energy_hartree=energy,
+                run_id=run_id,
+            )
         return {
             "ok": True,
             "format": fmt,

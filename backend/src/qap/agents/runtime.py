@@ -427,6 +427,11 @@ class AgentRuntime:
                     conversation_id=conversation.id,
                 )
                 context.studio_injected = True
+                # 与 open_molecule_board 一致：兜底推送也落一张对话内 `molecule` 结果卡片
+                self._tools.record_molecule_artifact(
+                    context, fmt=fmt, content=body, label=label or ""
+                )
+                assistant.artifacts = list(context.pending_artifacts)
         self._events.publish(
             "message.completed",
             {

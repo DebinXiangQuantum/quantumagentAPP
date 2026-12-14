@@ -21,7 +21,6 @@ import { ChannelsSection } from './ChannelsSection';
 import { PluginsSection } from './PluginsSection';
 import { NodesSection } from './NodesSection';
 import { MyChannelsSection } from './MyChannelsSection';
-import { MyNodesSection } from './MyNodesSection';
 import { CreditsSection } from './CreditsSection';
 
 export function SettingsPage(): JSX.Element {
@@ -50,7 +49,8 @@ export function SettingsPage(): JSX.Element {
         <CreditsSection admin={isAdmin} />
         <ModelThinkingSection />
         {isAdmin ? <ChannelsSection adminBadge /> : <MyChannelsSection />}
-        {isAdmin ? <NodesSection adminBadge /> : <MyNodesSection />}
+        {/* 服务器/计算节点管理仅管理员可见（普通用户不再配置自己的服务器） */}
+        {isAdmin ? <NodesSection adminBadge /> : null}
         {isAdmin ? <PluginsSection adminBadge /> : null}
       </div>
     </section>

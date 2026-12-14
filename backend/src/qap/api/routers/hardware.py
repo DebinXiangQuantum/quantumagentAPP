@@ -14,7 +14,7 @@ import random as _random
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from qap.api.deps import get_state, require_tenant
+from qap.api.deps import get_state, require_admin, require_tenant
 from qap.api.state import AppState, tenant_node_id
 from qap.core.config import HardwareNodeConfig
 from qap.core.errors import NotFoundError, ValidationFailed
@@ -86,7 +86,7 @@ def _strip_node_ref(tenant_id: str, node_id: str) -> str | None:
     return node_id[len(prefix):] if node_id.startswith(prefix) else None
 
 
-@router.get("/me/hardware/nodes")
+@router.get("/me/hardware/nodes", dependencies=[Depends(require_admin)])
 async def list_my_nodes(
     tenant: TenantContext = Depends(require_tenant),
     state: AppState = Depends(get_state),
@@ -105,7 +105,7 @@ async def list_my_nodes(
     return {"nodes": out}
 
 
-@router.put("/me/hardware/nodes/{ref}")
+@router.put("/me/hardware/nodes/{ref}", dependencies=[Depends(require_admin)])
 async def put_my_node(
     ref: str,
     payload: MyNodeInput,
@@ -146,7 +146,7 @@ async def put_my_node(
     return _my_node_view(state, state.nodes.get(node_id), ref, cfg.ssh_key)
 
 
-@router.delete("/me/hardware/nodes/{ref}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/me/hardware/nodes/{ref}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin)])
 async def delete_my_node(
     ref: str,
     tenant: TenantContext = Depends(require_tenant),

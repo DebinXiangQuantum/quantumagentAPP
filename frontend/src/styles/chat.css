@@ -1013,3 +1013,52 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* ============ 对话内分子结果卡片（artifact.type=molecule） ============ */
+.molecule-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.molecule-card__viewer {
+  position: relative;
+  height: 240px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  overflow: hidden;
+}
+.molecule-card .viewer3d {
+  position: absolute;
+  inset: 0;
+}
+.molecule-card__raw {
+  margin: 0;
+  padding: var(--space-8);
+  max-height: 200px;
+  overflow: auto;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-data);
+  color: var(--text-secondary);
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}
+.molecule-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.molecule-card__stats b {
+  color: var(--text-primary);
+}
+.molecule-card__energy {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.molecule-card__btn {
+  align-self: flex-start;
+}

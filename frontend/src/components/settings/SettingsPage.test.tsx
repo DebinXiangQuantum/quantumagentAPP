@@ -263,6 +263,8 @@ describe('设置页权限与插件状态（v1.2/v1.3）', () => {
     expect(screen.getByTestId('settings-model')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-channels')).toBeNull();
     expect(screen.queryByTestId('settings-plugins')).toBeNull();
+    // 服务器/计算节点管理仅管理员可见：普通用户不再看到「我的服务器与计算节点」
+    expect(screen.queryByTestId('my-nodes-section')).toBeNull();
     // 不出现管理员徽标
     expect(screen.queryByTestId('settings-admin-badge')).toBeNull();
   });
