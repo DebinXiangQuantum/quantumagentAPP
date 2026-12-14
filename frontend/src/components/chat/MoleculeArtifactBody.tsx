@@ -8,6 +8,7 @@
  */
 import { useMemo } from 'react';
 import { useTranslate } from '../../i18n';
+import { useUiStore } from '../../store/uiStore';
 import { useAppStore as useStudioStore, type StudioInjection } from '../molecule-studio/store/appStore';
 import { parseStructureFile } from '../molecule-studio/chem/parsers';
 import { buildMolecule } from '../molecule-studio/chem/build';
@@ -54,6 +55,7 @@ export function MoleculeArtifactBody({ payload }: { payload: unknown }): JSX.Ele
     typeof p.energy_hartree === 'number' && Number.isFinite(p.energy_hartree)
       ? p.energy_hartree
       : null;
+  const runId = typeof p.run_id === 'string' && p.run_id.trim() ? p.run_id.trim() : '';
 
   const molecule = useMemo(() => parseMolecule(format, content), [format, content]);
   const formula = molecule ? moleculeFormula(molecule) : '';
@@ -65,6 +67,10 @@ export function MoleculeArtifactBody({ payload }: { payload: unknown }): JSX.Ele
       label,
     });
     if (typeof window !== 'undefined') window.location.hash = '#/molecule-studio';
+  };
+
+  const openTrajectory = (): void => {
+    if (runId) useUiStore.getState().openTrajectories(runId);
   };
 
   return (
@@ -100,14 +106,26 @@ export function MoleculeArtifactBody({ payload }: { payload: unknown }): JSX.Ele
             : t('molecule.card.noEnergy')}
         </span>
       </div>
-      <button
-        type="button"
-        className="btn btn--sm btn--primary molecule-card__btn"
-        data-testid="molecule-card-report"
-        onClick={openReport}
-      >
-        {t('molecule.card.report')}
-      </button>
+      <div className="molecule-card__actions">
+        <button
+          type="button"
+          className="btn btn--sm btn--primary molecule-card__btn"
+          data-testid="molecule-card-report"
+          onClick={openReport}
+        >
+          {t('molecule.card.report')}
+        </button>
+        {runId ? (
+          <button
+            type="button"
+            className="btn btn--sm molecule-card__btn"
+            data-testid="molecule-card-trajectory"
+            onClick={openTrajectory}
+          >
+            {t('molecule.card.trajectory')}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -235,6 +235,7 @@ export const zh: Record<string, string> = {
   'molecule.card.energy': '能量 {value} Ha',
   'molecule.card.noEnergy': '能量 —',
   'molecule.card.report': '查看分子画板详细报告 →',
+  'molecule.card.trajectory': '查看计算报告（轨迹）→',
   'artifact.unnamed': '（未命名产物）',
   'artifact.broken': '无法解析的 Artifact',
   'artifact.toggle': '展开或收起 Artifact',

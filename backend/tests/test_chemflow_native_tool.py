@@ -175,3 +175,19 @@ def test_compact_vqe_keeps_minimal_circuit():
     assert out["circuit_min_gates"] == 6
     assert "最小等价" in out["circuit_min_note"]
     assert out["circuit_metrics"][0]["two_qubit"] == 33
+
+
+def test_chemflow_run_molecule_attaches_molecule_card():
+    """「涉及分子即有结构卡片」：ChemFlow 结果挂 molecule 产物（xyz + 能量 + run_id）。"""
+    native = _FakeNative()
+    ctx = _ctx()
+    out = json.loads(asyncio.run(
+        _tools(native).execute(ctx, "chemflow_run_molecule", json.dumps({"molecule": "h2o"}))
+    ))
+    cards = [a for a in ctx.pending_artifacts if a.type == "molecule"]
+    assert len(cards) == 1
+    payload = cards[0].payload
+    assert payload["format"] == "xyz"
+    assert "O 0 0 0" in payload["content"]
+    assert payload["energy_hartree"] == -75.0
+    assert payload["run_id"] == out["run_id"]

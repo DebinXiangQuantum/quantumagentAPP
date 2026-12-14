@@ -731,6 +731,43 @@ class PlatformTools:
         context.pending_artifacts.append(artifact)
         return artifact
 
+    @staticmethod
+    def _coords_to_xyz(coords: str, label: str) -> str:
+        """把 PySCF 坐标串（``"H 0 0 0; H 0 0 0.74"``）转成标准 XYZ 文本。"""
+        atoms = [
+            chunk.strip()
+            for chunk in str(coords or "").replace(";", "\n").splitlines()
+            if chunk.strip()
+        ]
+        if not atoms:
+            return ""
+        return f"{len(atoms)}\n{label}\n" + "\n".join(atoms)
+
+    def record_chemflow_molecule_card(
+        self,
+        context: ToolContext,
+        *,
+        coords: str,
+        label: str,
+        energy_hartree: float | None = None,
+        run_id: str | None = None,
+    ) -> Artifact | None:
+        """ChemFlow / QCL 等「涉及分子」的操作 → 对话内分子结构卡片（xyz）。"""
+        content = self._coords_to_xyz(coords, label or "分子结构")
+        if not content:
+            return None
+        energy: float | None = None
+        if isinstance(energy_hartree, (int, float)) and math.isfinite(float(energy_hartree)):
+            energy = float(energy_hartree)
+        return self.record_molecule_artifact(
+            context,
+            fmt="xyz",
+            content=content,
+            label=label or "分子结构",
+            energy_hartree=energy,
+            run_id=run_id,
+        )
+
     def _open_molecule_board(self, context: ToolContext, args: dict) -> dict:
         """把结构/QCL 内容推给前端分子画板（SSE ``studio.inject``）。
 
@@ -981,7 +1018,7 @@ class PlatformTools:
         molecule = str(args.get("molecule") or "").strip()
         if not skill_id or not molecule:
             raise ValidationFailed("chemflow_skill_run requires 'skill' and 'molecule'")
-        return await skills.run(
+        summary = await skills.run(
             run_id=self._idgen.next("run"),
             tenant_id=context.tenant_id,
             skill_id=skill_id,
@@ -996,6 +1033,16 @@ class PlatformTools:
             backend=(str(args["backend"]) if args.get("backend") else None),
             sampler=str(args.get("sampler") or "gpu"),
         )
+        # 「涉及分子」即有结构卡片：成功/失败都挂该分子的结构卡片（能量有则带出）
+        if isinstance(summary, dict) and summary.get("molecule"):
+            self.record_chemflow_molecule_card(
+                context,
+                coords=str(summary.get("molecule")),
+                label=str(summary.get("formula") or "分子结构"),
+                energy_hartree=summary.get("measured_energy_hartree"),
+                run_id=str(summary.get("run_id")) if summary.get("run_id") else None,
+            )
+        return summary
 
     # ---------- ChemFlow 原生五-skill 分子轨迹（公网一句话触发） ----------
 
@@ -1026,6 +1073,11 @@ class PlatformTools:
             result["hint"] = (
                 "QCL 执行未成功：请阅读 stderr（如缺 .to(device)、算子名错误、"
                 "活性空间/基组不匹配），修正 code 后再次调用 run_qcl；不要臆造结果。"
+            )
+        else:
+            # 「涉及分子」即有结构卡片：QCL 源码 → 对话内卡片（可进画板 QCL 标签查看）
+            self.record_molecule_artifact(
+                context, fmt="qcl", content=code, label="QCL 分子",
             )
         return result
 
@@ -1197,9 +1249,15 @@ class PlatformTools:
         if not force:
             existing = native.find_run(context.tenant_id, run_id)
             if existing is not None:
-                return self._molecule_result(existing, run_id, geom_source,
-                                             status="cached",
-                                             n_orb_note=self._orb_note(req_orb, n_orb, active))
+                out = self._molecule_result(existing, run_id, geom_source,
+                                            status="cached",
+                                            n_orb_note=self._orb_note(req_orb, n_orb, active))
+                self.record_chemflow_molecule_card(
+                    context, coords=coords, label=str(out.get("formula") or "分子结构"),
+                    energy_hartree=(existing.get("vqe") or {}).get("vqe_energy"),
+                    run_id=run_id,
+                )
+                return out
 
         # 3) 未命中 → 真实运行
         try:
@@ -1233,6 +1291,11 @@ class PlatformTools:
         out = self._molecule_result(rec, run_id, geom_source, status="ok",
                                     n_orb_note=self._orb_note(req_orb, n_orb, active))
         out["analysis_scope"] = scope_note
+        self.record_chemflow_molecule_card(
+            context, coords=coords, label=str(out.get("formula") or "分子结构"),
+            energy_hartree=(rec.get("vqe") or {}).get("vqe_energy"),
+            run_id=run_id,
+        )
         return out
 
     @staticmethod

@@ -1,3 +1,22 @@
+## 2026-12-14 「涉及分子即有结构卡片」——ChemFlow / 技能 / QCL 也落分子卡片
+
+### Changed
+- `chemflow_run_molecule`（新跑与命中缓存）→ 额外落 `molecule` 产物：由坐标生成 XYZ +
+  分子式标签 + `vqe_energy` + `run_id`，对话里直接出分子结构卡片（3D/能量/按钮）。
+- `chemflow_skill_run` → 成功/失败都按返回的分子坐标落分子卡片（`measured_energy_hartree`
+  + `run_id`）。
+- `run_qcl` 成功后 → 用 QCL 源码落 `molecule` 卡片（可进画板 QCL 标签查看）。
+- 卡片新增第二按钮「查看计算报告（轨迹）→」：payload 带 `run_id` 时显示，点击打开
+  `#/trajectories?run=<run_id>`（ChemFlow 详细报告页）。
+- 新增 `PlatformTools.record_chemflow_molecule_card` / `_coords_to_xyz` 复用逻辑。
+
+### Validation
+- 后端 `pytest -q`：742 passed（新增 ChemFlow 分子卡片用例）。
+- 前端 `vitest run`：54 文件 407 项通过；`tsc -b` 与生产构建通过。
+- 已 rsync 到服务器并重启（36.139.114.84:9000 返回 200）。
+
+### Known defects
+- run_qcl 的卡片只有 QCL 源码（3D 预览需在画板 QCL 标签里生成）。
 ## 2026-12-14 对话内分子结果卡片 + 服务器管理仅管理员
 
 ### Changed
