@@ -191,3 +191,35 @@ def test_chemflow_run_molecule_attaches_molecule_card():
     assert "O 0 0 0" in payload["content"]
     assert payload["energy_hartree"] == -75.0
     assert payload["run_id"] == out["run_id"]
+
+
+def test_chemflow_run_molecule_emits_three_cards():
+    """一次分子计算 → 三张卡片：结构 + 计算结果 + 代码。"""
+    native = _FakeNative()
+    ctx = _ctx()
+    out = json.loads(asyncio.run(
+        _tools(native).execute(ctx, "chemflow_run_molecule", json.dumps({"molecule": "h2o"}))
+    ))
+    types = [a.type for a in ctx.pending_artifacts]
+    assert types == ["molecule", "result", "code"]
+
+    result = ctx.pending_artifacts[1].payload
+    labels = [m["label"] for m in result["metrics"]]
+    assert "VQE 能量" in labels and "基组" in labels
+    assert result["energy_hartree"] == -75.0
+    assert result["run_id"] == out["run_id"]
+
+    code = ctx.pending_artifacts[2].payload
+    assert code["language"] == "python"
+    assert "pyscf" in code["code"] and "gto.M" in code["code"]
+
+
+def test_chemflow_run_molecule_cached_also_emits_three_cards():
+    native = _FakeNative()
+    ctx = _ctx()
+    asyncio.run(_tools(native).execute(ctx, "chemflow_run_molecule", json.dumps({"molecule": "h2o"})))
+    ctx2 = _ctx()
+    asyncio.run(_tools(native).execute(ctx2, "chemflow_run_molecule", json.dumps({"molecule": "h2o"})))
+    assert [a.type for a in ctx2.pending_artifacts] == ["molecule", "result", "code"]
+    notes = ctx2.pending_artifacts[1].payload["metrics"]
+    assert any(m["label"] == "结果来源" and "复用" in str(m["value"]) for m in notes)

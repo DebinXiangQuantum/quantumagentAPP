@@ -11,6 +11,12 @@ vi.mock('../molecule-studio/components/viewer/Molecule3DViewer', () => ({
   ),
 }));
 
+vi.mock('../molecule-studio/components/viewer/Protein3DViewer', () => ({
+  Protein3DViewer: ({ label }: { label: string }) => (
+    <div data-testid="mock-protein-viewer">{label}</div>
+  ),
+}));
+
 const H2_XYZ = '2\nH2\nH 0 0 0\nH 0 0 0.74';
 
 describe('MoleculeArtifactBody', () => {
@@ -58,5 +64,32 @@ describe('MoleculeArtifactBody run_id', () => {
     expect(useUiStore.getState().trajectoriesOpen).toBe(true);
     expect(useUiStore.getState().focusRunId).toBe('h2_n2e2');
     useUiStore.setState({ trajectoriesOpen: false, focusRunId: null });
+  });
+});
+
+describe('MoleculeArtifactBody protein card', () => {
+  it('蛋白质卡片：3D 卡通渲染 + 残基/链/原子数/PDB，不显示画板报告按钮', () => {
+    render(
+      <MoleculeArtifactBody
+        payload={{
+          format: 'pdb',
+          content: 'ATOM      1  N   ALA A   1       0.000   0.000   0.000\n',
+          label: '泛素（PDB 1UBQ）',
+          protein: {
+            pdb_id: '1UBQ',
+            name: '泛素',
+            atoms: 602,
+            residues: 76,
+            chains: ['A'],
+          },
+        }}
+      />,
+    );
+    const card = screen.getByTestId('molecule-card');
+    expect(card.getAttribute('data-kind')).toBe('protein');
+    expect(screen.getByTestId('mock-protein-viewer')).toBeInTheDocument();
+    expect(card.textContent).toContain('76');
+    expect(card.textContent).toContain('1UBQ');
+    expect(screen.queryByTestId('molecule-card-report')).toBeNull();
   });
 });

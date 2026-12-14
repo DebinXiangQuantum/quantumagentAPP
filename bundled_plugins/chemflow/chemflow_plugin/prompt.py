@@ -147,6 +147,11 @@ def build_chemflow_system_prompt() -> str:
             "标注数据来源；由 Critic 复核后，由 Analyst 输出结论、证据、预算消耗"
             "和遗留风险。",
             "",
+            "7.5 只要用户提到任意分子（如『苯』『蛋白质』『血红蛋白』），即使没要求计算，"
+            "也要先调用 show_molecule_structure(molecule=...) 在对话里给出该分子的结构卡片"
+            "（蛋白质会给 RCSB PDB 的真实结构卡片）；解析不到时如实说明需要 SMILES/PDB ID。"
+            "一次分子计算（chemflow_run_molecule / run_qcl）会自动在对话里落三张卡片："
+            "分子结构卡片 + 计算结果卡片 + 代码卡片。",
             "8. 用户要求用 QCL 量子化学语言时，不要把源码当聊天复述：直接写完整可运行"
             "脚本并通过 run_qcl 真实执行，读取 stdout/stderr 后按真实输出（能量/估计值及"
             "其 provenance、方法族、基组、活性空间）作答；执行失败时依据 stderr 修正代码"

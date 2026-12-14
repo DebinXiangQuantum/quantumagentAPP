@@ -24,6 +24,8 @@ export const ARTIFACT_TYPE_KEYS: Record<string, string> = {
   counts: 'artifact.type.counts',
   waveform: 'artifact.type.waveform',
   molecule: 'artifact.type.molecule',
+  result: 'artifact.type.result',
+  code: 'artifact.type.code',
 };
 
 interface NormalizedArtifact {
@@ -61,10 +63,11 @@ export function ArtifactCard(props: {
   streaming?: boolean;
 }): JSX.Element {
   const t = useTranslate();
-  // 分子结果卡片默认展开：直接展示 3D 渲染 + 能量 + 查看详细报告按钮。
-  const [expanded, setExpanded] = useState(
-    (props.artifact as { type?: unknown } | null | undefined)?.type === 'molecule',
-  );
+  // 分子结果 / 计算结果 / 代码卡片默认展开：直接看 3D、指标与代码。
+  const [expanded, setExpanded] = useState(() => {
+    const type = (props.artifact as { type?: unknown } | null | undefined)?.type;
+    return type === 'molecule' || type === 'result' || type === 'code';
+  });
   const a = normalizeArtifact(props.artifact);
   const labelKey = ARTIFACT_TYPE_KEYS[a.type];
   const label = labelKey ? t(labelKey) : a.type;

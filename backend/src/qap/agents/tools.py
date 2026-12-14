@@ -26,6 +26,7 @@ from qap.agents.chemflow_runtime import CHEMFLOW_AGENT_ID
 from qap.agents.chemflow_runtime import ChemFlowRuntime
 from qap.agents.chemflow_skills import ChemFlowSkills
 from qap.agents.chemflow_native import ChemFlowNative, is_coordinate_spec, resolve_preset
+from qap.agents import protein_db
 from qap.agents.qcl_runtime import QclRunner
 from qap.agents.plugins import ORCHESTRATOR_ID
 from qap.core.clock import utcnow_iso
@@ -288,6 +289,45 @@ def extract_board_payload(content: str) -> tuple[str, str, str] | None:
 _STUDIO_FORMATS = {"qcl", "molfile", "sdf", "xyz", "mol2", "pdb"}
 _STUDIO_MAX_BYTES = 200_000
 
+
+def _fmt_ha(value: object) -> str | None:
+    """有限数值 → 6 位小数字符串；缺失/非有限返回 None（卡片不显示该行）。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    return f"{number:.6f}"
+
+
+_QCL_MOLECULE_RE = re.compile(
+    r"qcl\.Molecule\(\s*[fFrRbB]*(?P<q>\"\"\"|'''|\"|')(?P<atoms>.*?)(?P=q)",
+    re.DOTALL,
+)
+_QCL_BASIS_RE = re.compile(r"basis\s*=\s*[\"']([^\"']+)[\"']")
+_QCL_BASIS_POS_RE = re.compile(r"^\s*,\s*[\"']([^\"']+)[\"']")
+
+
+def extract_qcl_molecule(code: str) -> tuple[str, str]:
+    """从 QCL 源码里静态取 ``qcl.Molecule("...", basis)`` 的 (坐标串, 基组)。
+
+    只做字面量匹配（含三引号 / f 前缀）；含 ``{...}`` 插值的 f-string 不是
+    可静态确定的坐标 → 返回空串，调用方就不出结构卡片（绝不编造）。
+    """
+    text = str(code or "")
+    m = _QCL_MOLECULE_RE.search(text)
+    if m is None:
+        return "", ""
+    atoms = (m.group("atoms") or "").strip()
+    if "{" in atoms and "}" in atoms:
+        return "", ""  # f-string 插值：坐标在运行时才确定，不能静态出卡片
+    tail = text[m.end(): m.end() + 240]
+    bm = _QCL_BASIS_RE.search(tail)
+    if bm is not None:
+        return atoms, bm.group(1)
+    pm = _QCL_BASIS_POS_RE.match(tail)
+    return atoms, (pm.group(1) if pm is not None else "")
+
 _MOLECULE_BOARD_SPEC = {
     "name": "open_molecule_board",
     "description": (
@@ -330,6 +370,33 @@ _MOLECULE_BOARD_SPEC = {
             },
         },
         "required": ["format", "content"],
+    },
+}
+
+_SHOW_MOLECULE_STRUCTURE_SPEC = {
+    "name": "show_molecule_structure",
+    "description": (
+        "按分子名/中文别名/化学式/SMILES，或蛋白质名/PDB ID 解析结构，并在对话里直接"
+        "给出该「分子结构卡片」（3D 渲染 + 分子式/原子数 + 『查看分子画板详细报告』按钮；"
+        "蛋白质则给 RCSB PDB 的真实结构卡片：3D 卡通渲染 + 残基数/链/原子数）。"
+        "只要用户提到某个分子（哪怕只是随口一句、没要求画图/计算，例如『苯』『蛋白质』"
+        "『血红蛋白』『1UBQ』），都要调用本工具为该分子出结构卡片；它只解析并展示结构，"
+        "不做计算（要做计算请再调 chemflow_run_molecule / run_qcl）。"
+        "解析不到时如实告诉用户需要 SMILES、坐标或 PDB ID。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "molecule": {
+                "type": "string",
+                "description": (
+                    "分子名（苯/乙醇/水…）、化学式（C6H6/H2O）、SMILES（c1ccccc1），"
+                    "或蛋白质名（血红蛋白/胰岛素）与 4 位 PDB ID（1UBQ/1HHO）"
+                ),
+            },
+            "label": {"type": "string", "description": "卡片标题（可省略，默认用化学式/名称）"},
+        },
+        "required": ["molecule"],
     },
 }
 
@@ -610,6 +677,7 @@ class PlatformTools:
             _QUERY_TASK_RESULTS_SPEC,
             _DISPATCH_AGENT_SPEC,
             _MOLECULE_BOARD_SPEC,
+            _SHOW_MOLECULE_STRUCTURE_SPEC,
         ]
 
     @staticmethod
@@ -648,6 +716,7 @@ class PlatformTools:
             "query_task_results": self._query_task_results,
             "dispatch_agent": self._dispatch_agent,
             "open_molecule_board": self._open_molecule_board,
+            "show_molecule_structure": self._show_molecule_structure,
             "chemflow_catalog": self._chemflow_catalog,
             "chemflow_draft": self._chemflow_draft,
             "chemflow_run": self._chemflow_run,
@@ -710,23 +779,28 @@ class PlatformTools:
         label: str = "",
         energy_hartree: float | None = None,
         run_id: str | None = None,
+        protein: dict | None = None,
     ) -> Artifact:
         """把一次画板推送落成 ``molecule`` 产物（对话内嵌结果卡片用）。
 
         产物随 assistant 消息持久化 → 刷新后卡片仍在；对话流里不再自动
         跳转分子画板，而是由这张卡片上的按钮「查看分子画板详细报告」进入。
+        ``protein``（可选）：蛋白质卡片元数据 {pdb_id, name, atoms, residues, chains}。
         """
+        payload: dict = {
+            "format": fmt,
+            "content": content,
+            "label": label,
+            "energy_hartree": energy_hartree,
+            "run_id": run_id,
+        }
+        if protein is not None:
+            payload["protein"] = protein
         artifact = Artifact(
             id=self._idgen.next("a"),
             type="molecule",
             title=label or "分子结构",
-            payload={
-                "format": fmt,
-                "content": content,
-                "label": label,
-                "energy_hartree": energy_hartree,
-                "run_id": run_id,
-            },
+            payload=payload,
         )
         context.pending_artifacts.append(artifact)
         return artifact
@@ -767,6 +841,71 @@ class PlatformTools:
             energy_hartree=energy,
             run_id=run_id,
         )
+
+    def record_result_artifact(
+        self,
+        context: ToolContext,
+        *,
+        label: str,
+        kind: str = "chemflow",
+        status: str = "ok",
+        metrics: list[dict] | None = None,
+        energy_hartree: float | None = None,
+        run_id: str | None = None,
+        notes: list[str] | None = None,
+        lines: list[str] | None = None,
+    ) -> Artifact:
+        """计算结果卡片（artifact.type='result'）：能量/收敛/线路等结构化指标。
+
+        对话里「分子结构卡片 + 计算结果卡片 + 代码卡片」三张并列出现；
+        只放真实计算出来的数字（None 就不展示），不编造。
+        """
+        energy: float | None = None
+        if isinstance(energy_hartree, (int, float)) and math.isfinite(float(energy_hartree)):
+            energy = float(energy_hartree)
+        artifact = Artifact(
+            id=self._idgen.next("a"),
+            type="result",
+            title=label or "计算结果",
+            payload={
+                "label": label or "计算结果",
+                "kind": kind,
+                "status": status,
+                "energy_hartree": energy,
+                "metrics": list(metrics or []),
+                "notes": list(notes or []),
+                "lines": list(lines or []),
+                "run_id": run_id,
+            },
+        )
+        context.pending_artifacts.append(artifact)
+        return artifact
+
+    def record_code_artifact(
+        self,
+        context: ToolContext,
+        *,
+        code: str,
+        label: str = "",
+        language: str = "python",
+        caption: str = "",
+        run_id: str | None = None,
+    ) -> Artifact:
+        """代码卡片（artifact.type='code'）：本次分子计算用到的/可复现的代码。"""
+        artifact = Artifact(
+            id=self._idgen.next("a"),
+            type="code",
+            title=label or "代码",
+            payload={
+                "label": label or "代码",
+                "language": language,
+                "code": code,
+                "caption": caption,
+                "run_id": run_id,
+            },
+        )
+        context.pending_artifacts.append(artifact)
+        return artifact
 
     def _open_molecule_board(self, context: ToolContext, args: dict) -> dict:
         """把结构/QCL 内容推给前端分子画板（SSE ``studio.inject``）。
@@ -844,6 +983,99 @@ class PlatformTools:
             "bytes": size,
             "delivered": delivered,
             "content": content,
+        }
+
+    async def _show_molecule_structure(self, context: ToolContext, args: dict) -> dict:
+        """按名字/化学式/SMILES/蛋白名/PDB ID 解析结构 → 对话内结构卡片（不真跑计算）。"""
+        query = str(args.get("molecule") or args.get("query") or "").strip()
+        label_arg = str(args.get("label") or "").strip()
+        if not query:
+            raise ValidationFailed(
+                "show_molecule_structure requires 'molecule' (name / formula / SMILES / PDB ID)"
+            )
+
+        # 1) 蛋白质（中文/英文别名 或 PDB ID）→ 从 RCSB PDB 取真实结构（pdb 格式卡片）
+        protein = protein_db.lookup_protein(query)
+        if protein is not None:
+            pdb_id, protein_name = protein
+            try:
+                raw_pdb = await protein_db.fetch_pdb(pdb_id)
+            except Exception as exc:  # noqa: BLE001 - 网络/条目失败如实回给模型
+                raise ValidationFailed(
+                    f"无法获取蛋白质 {query!r} 的结构（PDB {pdb_id}）：{exc}"
+                ) from exc
+            pdb_text, stats = protein_db.prepare_pdb(raw_pdb)
+            name = protein_name or str(stats.get("title") or "") or pdb_id
+            label = label_arg or f"{name}（PDB {pdb_id}）"
+            meta = {
+                "pdb_id": pdb_id,
+                "name": name,
+                "atoms": int(stats.get("atoms") or 0),
+                "residues": int(stats.get("residues") or 0),
+                "chains": list(stats.get("chains") or []),
+                "truncated": bool(stats.get("truncated")),
+            }
+            art = self.record_molecule_artifact(
+                context, fmt="pdb", content=pdb_text, label=label, protein=meta
+            )
+            return {
+                "ok": True,
+                "kind": "protein",
+                "pdb_id": pdb_id,
+                "label": label,
+                "atoms": meta["atoms"],
+                "residues": meta["residues"],
+                "chains": meta["chains"],
+                "source": f"RCSB PDB {pdb_id}",
+                "artifact_id": art.id,
+                "note": (
+                    "已在对话中给出该蛋白质的结构卡片（3D 卡通渲染 + 残基/链/原子数）。"
+                    "其它蛋白可给 PDB ID（如 1HHO 血红蛋白）或英文名。"
+                ),
+            }
+
+        # 2) 小分子：内置精确几何 → 坐标串 → RDKit（名字/SMILES）→ SMILES 兜底
+        coords = ""
+        formula = ""
+        source = ""
+        preset = resolve_preset(query)
+        if preset is not None:
+            canonical, coords, _charge, _ = preset
+            formula = canonical
+            source = "curated equilibrium geometry"
+        elif is_coordinate_spec(query):
+            coords = query
+            source = "user-provided coordinates"
+        else:
+            if self._native is None:
+                raise ValidationFailed(
+                    "ChemFlow geometry runtime is unavailable; cannot resolve structure"
+                )
+            geo = await self._native.geometry(name=query)
+            if not geo.get("ok"):
+                alt = await self._native.geometry(smiles=query)
+                if alt.get("ok"):
+                    geo = alt
+            if not geo.get("ok"):
+                raise ValidationFailed(
+                    str(geo.get("error") or f"无法解析分子 {query!r}")
+                    + "；可改用 SMILES（如 'CCO' 表示乙醇）或直接给 pyscf 坐标。"
+                )
+            coords = str(geo.get("atoms") or "")
+            formula = str(geo.get("formula") or geo.get("name") or query)
+            source = str(geo.get("source") or "")
+        if not coords.strip():
+            raise ValidationFailed(f"无法解析分子 {query!r} 的结构")
+        label = label_arg or formula or query
+        art = self.record_chemflow_molecule_card(context, coords=coords, label=label)
+        return {
+            "ok": True,
+            "kind": "molecule",
+            "formula": formula or label,
+            "atoms": self._atom_count(coords),
+            "source": source,
+            "artifact_id": art.id if art is not None else None,
+            "note": "已在对话中给出该分子的结构卡片；点卡片上的『查看分子画板详细报告』可进画板。",
         }
 
     def _submit_task(self, context: ToolContext, args: dict) -> dict:
@@ -1068,17 +1300,55 @@ class PlatformTools:
         timeout_raw = args.get("timeout_s")
         timeout_s = float(timeout_raw) if timeout_raw not in (None, "") else None
         result = await qcl.run(code, timeout_s=timeout_s)
+        ok = bool(result.get("ok"))
         # 附带「在哪看」提示：失败时帮助模型自纠（读 stderr 改代码重跑）
-        if not result.get("ok"):
+        if not ok:
             result["hint"] = (
                 "QCL 执行未成功：请阅读 stderr（如缺 .to(device)、算子名错误、"
                 "活性空间/基组不匹配），修正 code 后再次调用 run_qcl；不要臆造结果。"
             )
-        else:
-            # 「涉及分子」即有结构卡片：QCL 源码 → 对话内卡片（可进画板 QCL 标签查看）
-            self.record_molecule_artifact(
-                context, fmt="qcl", content=code, label="QCL 分子",
-            )
+
+        # 三张卡片：结构（能静态取到 qcl.Molecule 坐标才出）→ 计算结果 → 代码
+        if ok:
+            atoms, _basis = extract_qcl_molecule(code)
+            if atoms and is_coordinate_spec(atoms):
+                label = "QCL 分子"
+                try:
+                    from qap.agents.chemflow_skills import molecule_formula
+
+                    label = molecule_formula(atoms, 0) or label
+                except Exception:  # noqa: BLE001 - 化学式仅是卡片标题，算不出就用默认
+                    pass
+                self.record_chemflow_molecule_card(context, coords=atoms, label=label)
+
+        stdout = str(result.get("stdout") or "")
+        stderr = str(result.get("stderr") or "")
+        lines = [line for line in stdout.splitlines() if line.strip()]
+        if not lines and stderr:
+            lines = [line for line in stderr.splitlines() if line.strip()]
+        metrics: list[dict] = [
+            {"label": "状态", "value": "成功" if ok else ("超时" if result.get("timed_out") else "失败")},
+        ]
+        if result.get("returncode") is not None:
+            metrics.append({"label": "退出码", "value": result.get("returncode")})
+        if result.get("elapsed_s") is not None:
+            metrics.append({"label": "耗时", "value": f"{float(result.get('elapsed_s')):.3f}", "unit": "s"})
+        self.record_result_artifact(
+            context,
+            label="QCL 计算结果",
+            kind="qcl",
+            status="ok" if ok else "failed",
+            metrics=metrics,
+            lines=[line[:400] for line in lines[:40]],
+            notes=["运行输出见下方 stdout 摘要。"] if ok else ["执行失败，stderr 摘要见下方。"],
+        )
+        self.record_code_artifact(
+            context,
+            code=code,
+            label="QCL 代码",
+            language="qcl",
+            caption="本次实际执行的 QCL 源码；可在分子画板「QCL」标签里继续编辑/运行。",
+        )
         return result
 
     def _require_qcl(self, context: ToolContext) -> QclRunner:
@@ -1257,6 +1527,10 @@ class PlatformTools:
                     energy_hartree=(existing.get("vqe") or {}).get("vqe_energy"),
                     run_id=run_id,
                 )
+                self._record_chemflow_side_cards(
+                    context, rec=existing, out=out, coords=coords, charge=charge,
+                    basis=basis, active=active, run_id=run_id, status="cached",
+                )
                 return out
 
         # 3) 未命中 → 真实运行
@@ -1296,7 +1570,117 @@ class PlatformTools:
             energy_hartree=(rec.get("vqe") or {}).get("vqe_energy"),
             run_id=run_id,
         )
+        self._record_chemflow_side_cards(
+            context, rec=rec, out=out, coords=coords, charge=charge, basis=basis,
+            active=active, run_id=run_id, status="ok",
+        )
         return out
+
+    def _record_chemflow_side_cards(
+        self,
+        context: ToolContext,
+        *,
+        rec: dict,
+        out: dict,
+        coords: str,
+        charge: int,
+        basis: str,
+        active: dict | None,
+        run_id: str,
+        status: str,
+    ) -> None:
+        """一次分子计算 → 「结构卡片」之外再落「计算结果卡片」+「代码卡片」。"""
+        vqe = rec.get("vqe") or {}
+        sampling = vqe.get("sampling") or {}
+        formula = str(out.get("formula") or rec.get("formula") or "分子")
+        act = active or rec.get("active") or {}
+        active_elec = int(act.get("n_elec") or 0)
+        n_orb = int(act.get("n_orb") or 0)
+
+        metrics: list[dict] = []
+
+        def add(label: str, value: object, unit: str = "") -> None:
+            if value is None or value == "":
+                return
+            metrics.append({"label": label, "value": value, "unit": unit})
+
+        add("分子式", formula)
+        add("基组", str(rec.get("basis") or basis or ""))
+        if active_elec and n_orb:
+            add("活性空间", f"{active_elec}e/{n_orb}o")
+        add("VQE 能量", _fmt_ha(vqe.get("vqe_energy")), "Ha")
+        add("FCI 参考", _fmt_ha(vqe.get("fci_energy")), "Ha")
+        add("HF 能量", _fmt_ha(vqe.get("hf_energy")), "Ha")
+        ratio = vqe.get("correlation_recovered")
+        if isinstance(ratio, (int, float)) and math.isfinite(float(ratio)):
+            add("相关能回收", f"{float(ratio) * 100:.2f}%")
+        if vqe.get("converged") is not None:
+            add("收敛", "是" if vqe.get("converged") else "否")
+        add("量子比特", vqe.get("n_qubits"))
+        add("线路门数", vqe.get("n_gates"))
+        add("采样能量", _fmt_ha(sampling.get("measured_energy_hartree")), "Ha")
+        if rec.get("duration_s") is not None:
+            add("耗时", f"{float(rec.get('duration_s')):.2f}", "s")
+        add("结果来源", "复用已有轨迹（未重跑）" if status == "cached" else "本次新算")
+
+        notes: list[str] = []
+        if rec.get("decision"):
+            reason = f"（{rec.get('reason')}）" if rec.get("reason") else ""
+            notes.append(f"决策：{rec.get('decision')}{reason}")
+        if rec.get("active_provenance"):
+            notes.append(f"活性空间来源：{rec.get('active_provenance')}")
+
+        self.record_result_artifact(
+            context,
+            label=f"{formula} 计算结果",
+            kind="chemflow",
+            status=status,
+            metrics=metrics,
+            energy_hartree=vqe.get("vqe_energy"),
+            run_id=run_id,
+            notes=notes,
+        )
+        code = self._chemflow_repro_code(
+            coords=coords, charge=charge, basis=basis,
+            active_elec=active_elec, n_orb=n_orb, formula=formula, run_id=run_id,
+        )
+        self.record_code_artifact(
+            context,
+            code=code,
+            label=f"{formula} · PySCF 复现脚本",
+            language="python",
+            caption="按本次 ChemFlow 输出参数（几何 / 基组 / 活性空间）生成，可直接用 PySCF 复跑 HF 与活性空间 FCI。",
+            run_id=run_id,
+        )
+
+    @staticmethod
+    def _chemflow_repro_code(
+        *,
+        coords: str,
+        charge: int,
+        basis: str,
+        active_elec: int,
+        n_orb: int,
+        formula: str,
+        run_id: str,
+    ) -> str:
+        atoms = "\n".join(
+            chunk.strip()
+            for chunk in str(coords or "").replace(";", "\n").splitlines()
+            if chunk.strip()
+        )
+        return (
+            f"# {formula} 复现脚本（ChemFlow 同款参数：basis={basis}, charge={charge}, "
+            f"活性空间 {active_elec}e/{n_orb}o, run {run_id}）\n"
+            "from pyscf import gto, scf, mcscf\n"
+            "\n"
+            f'mol = gto.M(atom="""\n{atoms}\n""", basis="{basis}", '
+            f"charge={int(charge)}, spin=0)\n"
+            "mf = scf.RHF(mol).run()\n"
+            'print("HF energy (Ha):", mf.e_tot)\n'
+            f"mc = mcscf.CASCI(mf, ncas={n_orb}, nelecas={active_elec}).run()\n"
+            'print("Active-space FCI energy (Ha):", mc.e_tot)\n'
+        )
 
     @staticmethod
     def _orb_note(req_orb, n_orb: int, active: dict | None = None) -> str | None:

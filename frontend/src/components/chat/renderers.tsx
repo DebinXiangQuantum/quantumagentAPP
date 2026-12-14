@@ -10,6 +10,8 @@ import { CircuitCanvas } from '../viz/CircuitCanvas';
 import { CountsHistogram } from '../viz/CountsHistogram';
 import { WaveformCanvas } from '../viz/WaveformCanvas';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
+import { ResultArtifactBody } from './ResultArtifactBody';
+import { CodeArtifactBody } from './CodeArtifactBody';
 
 /** 原始 JSON 降级视图（含"原始数据"标记，供测试与用户识别）。 */
 export function JsonFallbackBody(props: { payload: unknown }): JSX.Element {
@@ -38,6 +40,10 @@ export function renderArtifactBody(type: string, payload: unknown): JSX.Element 
       return <WaveformCanvas payload={payload} />;
     case 'molecule':
       return <MoleculeArtifactBody payload={payload} />;
+    case 'result':
+      return <ResultArtifactBody payload={payload} />;
+    case 'code':
+      return <CodeArtifactBody payload={payload} />;
     default:
       return <JsonFallbackBody payload={payload} />;
   }

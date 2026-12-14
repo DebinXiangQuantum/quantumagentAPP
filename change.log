@@ -1,3 +1,33 @@
+## 2026-12-14 「随便提一个分子就有结构卡片」+ 分子计算三卡（结构 / 结果 / 代码）
+
+### Added
+- 新平台工具 `show_molecule_structure(molecule, label?)`（所有 Agent 可用）：
+  按分子名/化学式/SMILES/蛋白名/PDB ID 解析结构 → 对话内 `molecule` 结构卡片；
+  **只要用户提到任意分子（哪怕只是随口一句）就应调用**（提示词已强调）。
+- 蛋白质支持：新增 `qap/agents/protein_db.py`（常见蛋白中英文别名 → PDB ID，
+  也认 4 位 PDB ID），从 RCSB PDB 下载真实结构并裁剪（去水/限 6000 原子）→
+  `molecule` 卡片 `format=pdb` + `protein{pdb_id,name,atoms,residues,chains}`；
+  前端新增 `Protein3DViewer`（3Dmol cartoon 按链着色 + 配体 stick），
+  卡片显示残基数/链/原子数/PDB ID。
+- 分子计算三张卡片：`chemflow_run_molecule`（新跑与缓存）与 `run_qcl` 额外落
+  - `result` 计算结果卡片：能量/基组/活性空间/收敛/量子比特/门数/采样能量/耗时等指标
+    + 备注 + 输出摘要 + 「查看计算报告（轨迹）→」；
+  - `code` 代码卡片：ChemFlow 给 PySCF 复现脚本（含真实几何/基组/活性空间参数），
+    QCL 给本次实际执行的 QCL 源码（可复制、可在画板 QCL 标签打开）；
+  - 加原有 `molecule` 结构卡片 → 对话里就是「结构 + 结果 + 代码」三张。
+- `run_qcl`：从源码里静态取 `qcl.Molecule("...", basis)` 字面量生成结构卡片
+  （f-string 插值坐标不静态确定 → 不出，不编造）。
+
+### Changed
+- `record_molecule_artifact` 支持可选 `protein` 元数据；新增 `record_result_artifact`
+  / `record_code_artifact`；`ArtifactCard` 对 `molecule`/`result`/`code` 默认展开。
+- orchestrator 与 chemflow 系统提示加入 `show_molecule_structure` 与三卡说明。
+- i18n（zh/en/ja）新增 result/code 卡片与蛋白质卡片文案；chat.css 加样式。
+
+### Validation
+- 后端 `pytest -q`：753 passed（新增 show_molecule_structure / 三卡 / QCL 三卡用例）。
+- 前端 `tsc -b`、`vitest run`：55 文件 412 项通过；`npm run build` 通过。
+
 ## 2026-12-14 「涉及分子即有结构卡片」——ChemFlow / 技能 / QCL 也落分子卡片
 
 ### Changed

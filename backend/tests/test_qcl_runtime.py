@@ -142,3 +142,33 @@ async def test_qcl_real_h2_fci(tmp_path: Path) -> None:
     line = [ln for ln in out["stdout"].splitlines() if "ENERGY_HARTREE" in ln][0]
     energy = float(line.split("=")[1].strip())
     assert energy == pytest.approx(-1.1372, abs=1e-3)
+
+
+async def test_run_qcl_emits_three_cards(tmp_path: Path) -> None:
+    """QCL 成功执行 → 结构卡片（从 qcl.Molecule 字面量）+ 结果卡片 + 代码卡片。"""
+    rig = Rig()
+    runner = make_runner(tmp_path)
+    tools = make_tools(rig, runner)
+    code = (
+        'print("ENERGY_HARTREE=", -1.1372)\n'
+        '# structure literal: qcl.Molecule("H 0 0 0; H 0 0 0.74", "sto-3g")\n'
+    )
+    ctx = make_context("chemflow")
+    out = json.loads(await tools.execute(ctx, "run_qcl", json.dumps({"code": code})))
+    assert out["ok"] is True
+    assert [a.type for a in ctx.pending_artifacts] == ["molecule", "result", "code"]
+    assert ctx.pending_artifacts[0].payload["format"] == "xyz"
+    assert ctx.pending_artifacts[1].payload["kind"] == "qcl"
+    assert ctx.pending_artifacts[2].payload["language"] == "qcl"
+    assert ctx.pending_artifacts[2].payload["code"] == code
+
+
+async def test_run_qcl_failure_emits_result_and_code_cards(tmp_path: Path) -> None:
+    rig = Rig()
+    runner = make_runner(tmp_path)
+    tools = make_tools(rig, runner)
+    ctx = make_context("chemflow")
+    out = json.loads(await tools.execute(ctx, "run_qcl", json.dumps({"code": "raise SystemExit(2)"})))
+    assert out["ok"] is False
+    assert [a.type for a in ctx.pending_artifacts] == ["result", "code"]
+    assert ctx.pending_artifacts[0].payload["status"] == "failed"

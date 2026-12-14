@@ -1068,3 +1068,110 @@
   gap: var(--space-8);
   align-items: center;
 }
+.molecule-card__viewer--protein {
+  height: 300px;
+}
+.molecule-card__source {
+  margin: 0;
+  font-size: var(--fs-caption);
+}
+
+/* —— 计算结果卡片（artifact.type=result）—— */
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.result-card__energy {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.result-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-8) var(--space-12);
+  margin: 0;
+}
+.result-card__metric {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-4) 0;
+  border-bottom: 1px dashed var(--border-subtle, var(--border-default));
+  font-size: var(--fs-caption);
+}
+.result-card__metric dt {
+  color: var(--text-secondary);
+  margin: 0;
+}
+.result-card__metric dd {
+  margin: 0;
+  color: var(--text-primary);
+  text-align: right;
+}
+.result-card__notes {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.result-card__lines {
+  margin: 0;
+  padding: var(--space-8);
+  max-height: 180px;
+  overflow: auto;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-data);
+  color: var(--text-secondary);
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.result-card__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* —— 代码卡片（artifact.type=code）—— */
+.code-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.code-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  font-size: var(--fs-caption);
+}
+.code-card__lang {
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+.code-card__caption {
+  color: var(--text-secondary);
+}
+.code-card__code {
+  margin: 0;
+  padding: var(--space-8);
+  max-height: 320px;
+  overflow: auto;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-data);
+  color: var(--text-primary);
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}
+.code-card__actions {
+  display: flex;
+  gap: var(--space-8);
+}
