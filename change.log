@@ -1,3 +1,25 @@
+## 2026-12-14 对话内分子结果卡片 + 服务器管理仅管理员
+
+### Changed
+- 对话里不再因 Agent 推送结构而自动跳到分子画板：改为由后端在推送时落一张
+  `molecule` 产物（`open_molecule_board` 与运行时兜底都会落），消息里直接显示
+  **分子结果卡片**——3D 渲染（3Dmol，复用 Molecule3DViewer）+ 分子式/原子数/电荷
+  + 能量（`energy_hartree`，无则「—」）+ 一键「查看分子画板详细报告 →」进入画板。
+- `open_molecule_board` 新增可选参数 `energy_hartree`、`run_id`（schema + 提示），
+  卡片据此显示能量结果；结构文件解析失败（如 QCL）降级为代码预览，仍可进画板。
+- 设置页普通用户不再显示「我的服务器与计算节点」；`/me/hardware/nodes` 三个端点
+  加 `require_admin`（服务器管理仅管理员，强制力在后端）。
+
+### Validation
+- 后端 `pytest -q`：741 passed。
+- 前端 `vitest run`：54 文件 406 项通过（新增 MoleculeArtifactBody 用例、
+  SettingsPage 普通用户看不到 my-nodes 断言）；`tsc -b` 与生产构建通过。
+- 线上验证（36.139.114.84:9000）：对话生成苯 → 卡片显示 3D/分子式，未跳转；
+  点「查看分子画板详细报告」→ 进入画板上传文件页并载入苯。
+
+### Known defects
+- 能量需模型在调用 `open_molecule_board` 时传入 `energy_hartree`；未传时卡片显示「—」。
+
 ## 2026-12-07 分子画板顶栏去重与文案优化
 
 ### Changed
