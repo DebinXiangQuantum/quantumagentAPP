@@ -155,6 +155,7 @@ async def post_message(
     state.messages.add(user_message)
     # 预创建空 assistant 消息：SSE 增量归属（契约 §5 message_id 语义）
     assistant = state.new_message(conversation.id, "assistant", "", conversation.agent_id)
+    assistant.status = "running"  # v1.19：202 空占位尚未完成，前端不得据此对账收束
     state.messages.add(assistant)
     run_id = state.idgen.next("run")
     history = [m for m in state.messages.list(conversation.id) if m.id != assistant.id]
@@ -164,14 +165,18 @@ async def post_message(
         内存版 Store 按引用共享（就地修改即生效）；SQLite 版需要显式
         update() 落库——runtime.run() 修改 assistant 后由此处统一持久化。
         """
-        await state.runtime.run(
-            conversation,
-            history,
-            assistant,
-            model_ref=payload.model_ref,
-            thinking_level=payload.thinking_level,
-        )
-        state.messages.update(assistant)  # content/reasoning/artifacts 落库
+        try:
+            await state.runtime.run(
+                conversation,
+                history,
+                assistant,
+                model_ref=payload.model_ref,
+                thinking_level=payload.thinking_level,
+            )
+        finally:
+            # v1.19：落库前标记已完成（含异常收束）——前端轮询对账只认 completed
+            assistant.status = "completed"
+            state.messages.update(assistant)  # content/reasoning/artifacts 落库
         # 对话计费：prompt=历史字符和，completion=assistant 正文字符数（估算 token）。
         # 用户自带 API 渠道（私有渠道 ref=user:<tenant>:<ref>）不消耗平台积分。
         if is_user_owned_model_ref(tenant.tenant_id, payload.model_ref):

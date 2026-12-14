@@ -453,6 +453,7 @@ export const useAppStore = create<AppDataState>((set, get) => {
                 : '',
           agent_id: conv?.agent_id ?? 'orchestrator',
           artifacts,
+          status: 'completed',
           steps: Array.isArray(steps)
             ? steps
             : streamed?.messageId === mid
@@ -540,7 +541,12 @@ export const useAppStore = create<AppDataState>((set, get) => {
     if (!mid) return true;
     try {
       const detail = await getApi().getConversation(cid);
-      if (!detail.messages.some((m) => m.id === mid)) return false;
+      const persisted = detail.messages.find((m) => m.id === mid);
+      if (!persisted) return false;
+      // v1.19：202 预创建的 assistant 占位消息（status=running）不是「已完成」——
+      // 只有运行结束落库（status=completed）才允许用 REST 详情收束流式态，
+      // 否则会在模型仍在思考时清空流式缓冲（表现为「明明在思考却不更新」）。
+      if (persisted.status === 'running') return false;
       set((s) => {
         const streamingByCid = { ...s.streamingByCid };
         delete streamingByCid[cid];

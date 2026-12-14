@@ -990,3 +990,61 @@ describe('message.step 步骤时间线（v1.18）', () => {
     await sendP;
   });
 });
+
+/** v1.19：流式对账不得把 202 预创建的占位消息（status=running）当成已完成。 */
+describe('流式对账收束条件（v1.19 Message.status）', () => {
+  let api: FakeApiClient;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api = createFakeApi();
+    setApi(api);
+    useAppStore.getState().resetForTest();
+  });
+  afterEach(() => {
+    api.dispose();
+    vi.useRealTimers();
+  });
+
+  it('status=running 时轮询不收束流式态；completed 后才收束', async () => {
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    await useAppStore.getState().sendMessage('慢慢思考，别卡住');
+    const mid = useAppStore.getState().streamingByCid[cid]!.messageId;
+
+    let assistantStatus: 'running' | 'completed' = 'running';
+    setApi({
+      ...api,
+      async getConversation(id: string) {
+        const detail = await api.getConversation(id);
+        return {
+          ...detail,
+          messages: [
+            ...detail.messages,
+            {
+              id: mid,
+              conversation_id: cid,
+              role: 'assistant',
+              content: '',
+              agent_id: detail.agent_id,
+              artifacts: [],
+              status: assistantStatus,
+              created_at: new Date().toISOString(),
+            } as Message,
+          ],
+        };
+      },
+    });
+
+    // 3s 兜底轮询命中：消息已在库里但仍在运行 → 必须保留流式态
+    // （修复前会被 REST 详情替换成空消息，界面卡在「思考中」直到刷新）
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(useAppStore.getState().streamingByCid[cid]).toBeDefined();
+
+    // 运行结束落库（status=completed）→ 下一轮轮询收束
+    assistantStatus = 'completed';
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(useAppStore.getState().streamingByCid[cid]).toBeUndefined();
+    expect(useAppStore.getState().messagesByCid[cid].some((m) => m.id === mid)).toBe(true);
+  });
+});

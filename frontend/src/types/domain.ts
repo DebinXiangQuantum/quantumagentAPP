@@ -61,6 +61,8 @@ export interface Message {
   attachments?: AttachmentMeta[];
   /** v1.18：按时间顺序的思考/工具调用步骤（缺省 []，旧数据容错） */
   steps?: MessageStep[];
+  /** v1.19：assistant 消息状态——running=运行中占位（202），completed=已完成落库 */
+  status?: 'running' | 'completed' | string;
   created_at: string;
 }
 

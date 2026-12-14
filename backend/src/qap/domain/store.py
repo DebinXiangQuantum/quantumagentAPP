@@ -55,6 +55,10 @@ class MessageStore:
     def list(self, conversation_id: str) -> list[Message]:
         return list(self._by_conversation.get(conversation_id, []))
 
+    def update(self, message: Message) -> None:
+        """就地更新消息（内存版按引用共享，无需额外动作；与 SQLite 版接口对齐）。"""
+        return None
+
     def delete_for_conversation(self, conversation_id: str) -> int:
         """删除会话全部消息并返回条数（会话级联删除）。"""
         return len(self._by_conversation.pop(conversation_id, []))

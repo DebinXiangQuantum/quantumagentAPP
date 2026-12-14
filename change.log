@@ -1,3 +1,21 @@
+## 2026-12-14 修复「已思考出结果但界面卡在思考中，刷新才更新」
+
+### Fixed
+- 根因：`POST /conversations/{id}/messages` 会先落一条空的 assistant 占位消息，
+  前端 `reconcileCompleted(cid)` 只判断「详情里存在该 message_id」就当成已完成，
+  于是 3s 兜底轮询 / SSE 重连会把流式态（`streamingByCid`）提前清空并替换成
+  空的持久化消息，界面停在「思考中」不更新，刷新后才恢复。
+- 后端 `Message.status`（`running` | `completed`，默认 `completed`）：202 预创建
+  的占位消息标 `running`，`_run_and_persist` 运行结束（含异常收束，try/finally）
+  落库前置 `completed`。
+- 前端 `reconcileCompleted`：仅当持久化消息 `status === 'completed'` 才收束流式态；
+  `message.completed` 合成的消息补 `status: 'completed'`。
+- 内存版 `MessageStore` 补 no-op `update()`，与 SQLite 版接口对齐（避免测试 AttributeError）。
+
+### Validation
+- 后端 `pytest -q`：757 passed（新增 `tests/test_message_status.py`）。
+- 前端 `tsc -b`、`vitest run`：56 文件 419 项通过（新增 status 对账用例）；`npm run build` 通过。
+
 ## 2026-12-14 思考与工具调用逐条显示（步骤时间线）
 
 ### Added

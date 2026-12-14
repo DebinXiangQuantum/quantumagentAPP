@@ -114,6 +114,9 @@ class Message(BaseModel):
     在 AttachmentStore，Provider 注入由 Runtime 的 resolver 完成。
     ``steps``（v1.18）：assistant 消息按时间顺序的思考/工具调用步骤
     （思考 → 调工具 → 思考 → 调工具 ……），供对话内逐条展示。
+    ``status``（v1.19）：assistant 消息是否仍在运行——POST messages 预创建的
+    占位消息为 ``running``，运行结束落库时置 ``completed``；前端轮询对账据此
+    判断「真的完成了」，不再把 202 空占位误当已完成（曾导致流式态被清空卡住）。
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -127,6 +130,7 @@ class Message(BaseModel):
     artifacts: list[Artifact] = Field(default_factory=list)
     attachments: list[AttachmentMeta] = Field(default_factory=list)
     steps: list[MessageStep] = Field(default_factory=list)
+    status: Literal["running", "completed"] = "completed"
     created_at: str
 
 
