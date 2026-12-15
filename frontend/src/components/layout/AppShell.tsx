@@ -13,6 +13,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { TopBar } from './TopBar';
 import { SessionSidebar } from './SessionSidebar';
+import { ConversationPanel } from './ConversationPanel';
 import { ChatPanel } from '../chat/ChatPanel';
 import { InspectorPage } from './InspectorPage';
 import { GlobalErrorBar } from '../common/GlobalErrorBar';
@@ -126,7 +127,10 @@ export function AppShell(): JSX.Element {
             </Suspense>
           </div>
         ) : (
-          <ChatPanel />
+          <div className="chat-workspace" data-testid="chat-workspace">
+            <ChatPanel />
+            <ConversationPanel />
+          </div>
         )}
       </div>
     </div>

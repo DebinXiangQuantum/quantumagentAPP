@@ -1,3 +1,15 @@
+## 2026-12-15 会话列表移到对话右侧，左侧只留竖排导航（v1.28）
+
+### Changed
+- 新增 `ConversationPanel`（`conversation-panel`）：把「会话列表」（全部会话 / 会话 +
+  新建 / 会话条目 / 删除 / 空态）从左侧栏拆出，作为对话区右侧一列（280px，
+  左分隔线，可滚动；<1100px 240px，<960px 隐藏）。
+- `SessionSidebar` 精简为左侧竖排导航（工作区行 + 六大功能导航 + 底部设置 + 用户行），
+  不再包含会话列表；`AppShell` 对话页包一层 `.chat-workspace`（对话 + 会话列表）。
+- 会话激活项/右侧「新建会话」按钮沿用蓝色外壳强调色。
+- 测试：新增 `ConversationPanel.test.tsx`（删除/切换用例），`SessionSidebar.test.tsx`
+  收敛为导航用例；前端 59 文件 435 项全通过。
+
 ## 2026-12-15 外壳进一步对齐 LangSmith 风格（v1.27）
 
 ### Changed

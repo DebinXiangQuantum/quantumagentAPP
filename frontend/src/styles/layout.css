@@ -228,8 +228,8 @@
   border-color: var(--border-strong);
 }
 .conversation-item--active {
-  background: var(--bg-elevated);
-  border-color: var(--accent-cyan);
+  background: var(--shell-accent-soft);
+  border-color: var(--shell-accent);
 }
 .conversation-item__title {
   min-width: 0; /* §5.1：flex 子项防压缩到 0 宽 */
@@ -325,6 +325,43 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-24) var(--space-24) var(--space-16);
+}
+
+/* ============ v1.28：对话区右侧会话列表（左侧只留竖排导航） ============ */
+.chat-workspace {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.conversation-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-base);
+  border-left: 1px solid var(--border-default);
+  overflow: hidden;
+}
+.conversation-panel__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-8);
+}
+@media (max-width: 1099px) {
+  .chat-workspace {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+@media (max-width: 959px) {
+  .chat-workspace {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conversation-panel {
+    display: none;
+  }
 }
 
 /* ============ 检查器 ============ */
@@ -593,12 +630,14 @@
 
 /* 外壳内主按钮跟随蓝色强调（新建会话 / 引导页「新对话」） */
 .session-sidebar .btn--primary,
+.conversation-panel .btn--primary,
 .chat-hero-actions .btn--primary {
   background: var(--shell-accent);
   border-color: var(--shell-accent);
   color: #fff;
 }
 .session-sidebar .btn--primary:hover,
+.conversation-panel .btn--primary:hover,
 .chat-hero-actions .btn--primary:hover {
   filter: brightness(0.95);
 }
