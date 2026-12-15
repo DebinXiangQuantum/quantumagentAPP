@@ -47,13 +47,14 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
 
   it('外观控件：主题三档分段图标即时切换 + 语言下拉三选', () => {
     render(<TopBar />);
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    act(() => {
-      fireEvent.click(screen.getByTestId('topbar-theme-light'));
-    });
+    // v1.23：默认浅色主题
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    expect(screen.getByTestId('topbar-theme-light')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('topbar-theme-dark')).toHaveAttribute('aria-pressed', 'false');
+    act(() => {
+      fireEvent.click(screen.getByTestId('topbar-theme-dark'));
+    });
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(screen.getByTestId('topbar-theme-dark')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('topbar-theme-light')).toHaveAttribute('aria-pressed', 'false');
 
     const lang = screen.getByTestId('topbar-language') as HTMLSelectElement;
     expect(Array.from(lang.options).map((o) => o.value)).toEqual(['zh', 'en', 'ja']);

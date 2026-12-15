@@ -29,6 +29,7 @@ import { SubagentWorkspace } from './SubagentWorkspace';
 import { SubagentThreadDrawer } from './SubagentThreadDrawer';
 import { GpuCredentialDialog } from './GpuCredentialDialog';
 import { ConfirmationPrompt } from './ConfirmationPrompt';
+import { ChatHero } from './ChatHero';
 import type { SubagentActivity } from '../../store/appStore';
 import { MessageListSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
@@ -51,6 +52,7 @@ export function ChatPanel(): JSX.Element {
   const streamError = useAppStore((s) => s.streamError);
   const clearStreamError = useAppStore((s) => s.clearStreamError);
   const sendMessage = useAppStore((s) => s.sendMessage);
+  const createConversation = useAppStore((s) => s.createConversation);
 
   const flowRef = useRef<HTMLDivElement | null>(null);
   const followRef = useRef(true);
@@ -121,10 +123,12 @@ export function ChatPanel(): JSX.Element {
           onScroll={handleScroll}
         >
           {activeCid === null ? (
-            <div className="empty-state">
-              <p className="empty-state__title">{t('chat.emptyConv.title')}</p>
-              <p className="empty-state__hint">{t('chat.emptyConv.hint')}</p>
-            </div>
+            <ChatHero
+              onNewChat={() => void createConversation()}
+              onOpenStudio={() => {
+                window.location.hash = '#/molecule-studio';
+              }}
+            />
           ) : messagesLoading ? (
             <MessageListSkeleton count={2} />
           ) : messages.length === 0 && !streaming ? (

@@ -67,6 +67,20 @@ export const zh: Record<string, string> = {
   'sidebar.settings': '设置',
   'sidebar.aria': '会话侧栏',
 
+  // —— v1.23 LangSmith 风格导航 / 引导页 ——
+  'nav.workspace': 'Personal',
+  'nav.allConversations': '全部会话',
+  'nav.overview': '对话',
+  'nav.studio': '分子画板',
+  'nav.trajectories': '分子轨迹',
+  'nav.credits': '积分与倍率',
+  'hero.title': '你想从哪里开始？',
+  'hero.hint': '选择一条路径，开始使用 QuantumAgent。',
+  'hero.newChat.title': '开始新对话',
+  'hero.newChat.desc': '创建会话，向 Agent 提出你的第一个问题。',
+  'hero.studio.title': '打开分子画板',
+  'hero.studio.desc': '绘制分子、查看 3D 结构、预检 QCL 代码。',
+
   // —— 对话区 ——
   'chat.aria': '对话区',
   'chat.error.clear': '清除',

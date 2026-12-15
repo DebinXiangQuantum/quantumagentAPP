@@ -526,3 +526,121 @@
     display: none;
   }
 }
+
+/* ============ v1.23 LangSmith 风格外壳（浅色默认） ============ */
+/* 浅色下主区纯白、侧栏浅灰，贴近 LangSmith 观感 */
+[data-theme='light'] .chat-panel {
+  background: var(--bg-surface);
+}
+[data-theme='light'] .session-sidebar {
+  background: var(--bg-base);
+}
+
+/* 顶栏居中页面标题 */
+.topbar__title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* 侧栏工作区选择（Personal 行） */
+.sidebar-workspace {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-12) var(--space-8);
+}
+.sidebar-workspace__avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+  flex-shrink: 0;
+}
+.sidebar-workspace__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sidebar-workspace__chevron {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+}
+
+/* 侧栏导航列表 */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--space-8) var(--space-8);
+}
+.sidebar-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-width: 0;
+  padding: 7px var(--space-8);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+.sidebar-nav__item:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.sidebar-nav__item--active {
+  background: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+.sidebar-section-label {
+  padding: var(--space-8) var(--space-16) var(--space-4);
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+/* 侧栏底部用户行 */
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  margin-top: var(--space-4);
+}
+.sidebar-user__avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-inset);
+  flex-shrink: 0;
+}
+.sidebar-user__name {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}

@@ -68,6 +68,8 @@ export function TopBar(): JSX.Element {
   const openSettings = useUiStore((s) => s.openSettings);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const creditsOpen = useUiStore((s) => s.creditsOpen);
   const language = useUiStore((s) => s.language);
   const setLanguage = useUiStore((s) => s.setLanguage);
 
@@ -98,6 +100,18 @@ export function TopBar(): JSX.Element {
       </div>
 
       <div className="topbar__center">
+        <span className="topbar__title" data-testid="topbar-title">
+          {settingsOpen
+            ? t('sidebar.settings')
+            : creditsOpen
+              ? t('nav.credits')
+              : trajectoriesOpen
+                ? t('nav.trajectories')
+                : t('nav.overview')}
+        </span>
+      </div>
+
+      <div className="topbar__right">
         <div
           className="segmented segmented--topbar"
           role="group"
@@ -131,9 +145,6 @@ export function TopBar(): JSX.Element {
             </option>
           ))}
         </select>
-      </div>
-
-      <div className="topbar__right">
         {authUser ? (
           <span className="topbar-user" data-testid="auth-user" title={authUser.username}>
             {authUser.display_name}

@@ -13,6 +13,7 @@ import { useAppStore } from '../../store/appStore';
 import { formatRelativeTime } from '../../utils/format';
 import { ConversationListSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
+import { useAuthStore } from '../../store/authStore';
 import { useState } from 'react';
 
 /** 齿轮图标（16px，stroke 跟随文字色）。 */
@@ -29,11 +30,66 @@ function GearIcon(): JSX.Element {
   );
 }
 
+/** 导航图标（16px，stroke 跟随文字色）。 */
+function GridIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+      <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+      <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+      <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
+function StudioNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="4" cy="4.5" r="1.7" className="svg-fill-current" />
+      <circle cx="12" cy="4.5" r="1.7" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+      <circle cx="8" cy="12" r="1.7" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+      <line x1="5.2" y1="5.6" x2="6.9" y2="10.6" strokeWidth="1.3" className="svg-stroke-current" />
+      <line x1="10.8" y1="5.6" x2="9.1" y2="10.6" strokeWidth="1.3" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
+function TrajNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="3" cy="4" r="1.5" className="svg-fill-current" />
+      <circle cx="3" cy="8" r="1.5" className="svg-fill-current" />
+      <circle cx="3" cy="12" r="1.5" className="svg-fill-current" />
+      <rect x="6" y="3.25" width="9" height="1.5" className="svg-fill-current" />
+      <rect x="6" y="7.25" width="9" height="1.5" className="svg-fill-current" />
+      <rect x="6" y="11.25" width="9" height="1.5" className="svg-fill-current" />
+    </svg>
+  );
+}
+
+function CreditsNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+      <path d="M8 4.5v7M6 6.2h3a1.3 1.3 0 0 1 0 2.6H7a1.3 1.3 0 0 0 0 2.6h3" fill="none" strokeWidth="1.2" strokeLinecap="round" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
 export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const openSettings = useUiStore((s) => s.openSettings);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
+  const closeSettings = useUiStore((s) => s.closeSettings);
+  const openCredits = useUiStore((s) => s.openCredits);
+  const closeCredits = useUiStore((s) => s.closeCredits);
+  const openTrajectories = useUiStore((s) => s.openTrajectories);
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const creditsOpen = useUiStore((s) => s.creditsOpen);
+  const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const tenant = useAppStore((s) => s.tenant);
+  const authUser = useAuthStore((s) => s.user);
   const conversations = useAppStore((s) => s.conversations);
   const agents = useAppStore((s) => s.agents);
   const activeCid = useAppStore((s) => s.activeConversationId);
@@ -74,6 +130,63 @@ export function SessionSidebar(): JSX.Element {
       data-collapsed={String(collapsed)}
       aria-label={t('sidebar.aria')}
     >
+      {/* v1.23 LangSmith 风格：工作区选择 + 主要功能导航 */}
+      <div className="sidebar-workspace" data-testid="sidebar-workspace">
+        <span className="sidebar-workspace__avatar" aria-hidden="true">
+          {((tenant?.name ?? 'P').trim().slice(0, 1) || 'P').toUpperCase()}
+        </span>
+        <span className="sidebar-workspace__name truncate">
+          {tenant?.name ?? t('nav.workspace')}
+        </span>
+        <span className="sidebar-workspace__chevron" aria-hidden="true">⌄</span>
+      </div>
+      <nav className="sidebar-nav" aria-label={t('sidebar.aria')}>
+        <button
+          type="button"
+          className={`sidebar-nav__item${
+            !settingsOpen && !creditsOpen && !trajectoriesOpen ? ' sidebar-nav__item--active' : ''
+          }`}
+          data-testid="nav-overview"
+          onClick={() => {
+            closeSettings();
+            closeCredits();
+            closeTrajectories();
+          }}
+        >
+          <GridIcon />
+          <span className="truncate">{t('nav.overview')}</span>
+        </button>
+        <button
+          type="button"
+          className="sidebar-nav__item"
+          data-testid="nav-studio"
+          onClick={() => {
+            window.location.hash = '#/molecule-studio';
+          }}
+        >
+          <StudioNavIcon />
+          <span className="truncate">{t('nav.studio')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${trajectoriesOpen ? ' sidebar-nav__item--active' : ''}`}
+          data-testid="nav-trajectories"
+          onClick={() => openTrajectories()}
+        >
+          <TrajNavIcon />
+          <span className="truncate">{t('nav.trajectories')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${creditsOpen ? ' sidebar-nav__item--active' : ''}`}
+          data-testid="nav-credits"
+          onClick={openCredits}
+        >
+          <CreditsNavIcon />
+          <span className="truncate">{t('nav.credits')}</span>
+        </button>
+      </nav>
+      <div className="sidebar-section-label">{t('nav.allConversations')}</div>
       <div className="panel-header">
         <span className="panel-header__title">{t('sidebar.title')}</span>
         <button
@@ -157,6 +270,16 @@ export function SessionSidebar(): JSX.Element {
           <GearIcon />
           <span className="truncate">{t('sidebar.settings')}</span>
         </button>
+        {authUser ? (
+          <div className="sidebar-user" data-testid="sidebar-user" title={authUser.username}>
+            <span className="sidebar-user__avatar" aria-hidden="true">
+              {((authUser.display_name || authUser.username || 'U').trim().slice(0, 1) || 'U').toUpperCase()}
+            </span>
+            <span className="sidebar-user__name truncate">
+              {authUser.display_name || authUser.username}
+            </span>
+          </div>
+        ) : null}
       </div>
     </aside>
   );

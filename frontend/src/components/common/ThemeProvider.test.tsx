@@ -4,7 +4,7 @@
  * 覆盖：
  *  1. ThemeProvider 挂载时把 uiStore.theme 写到 <html data-theme>；
  *  2. setTheme 切换即时生效（light/sepia/dark 属性跟随）；
- *  3. localStorage 持久化（qap.theme），畸形持久化值回退 dark；
+ *  3. localStorage 持久化（qap.theme），畸形持久化值回退 light（v1.23 默认浅色）；
  *  4. tokens.css 的 [data-theme] 覆盖块与之配套（联动 tokens.test.ts）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -19,13 +19,13 @@ describe('ThemeProvider（§2.1 三主题）', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('挂载即写入 <html data-theme>（默认 dark）', () => {
+  it('挂载即写入 <html data-theme>（默认 light）', () => {
     render(
       <ThemeProvider>
         <span>x</span>
       </ThemeProvider>,
     );
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
   it('setTheme 切换即时生效并持久化 localStorage', () => {

@@ -191,7 +191,9 @@ describe('ChatPanel', () => {
       streamingByCid: {},
     });
     render(<ChatPanel />);
-    expect(screen.getByText(/暂无会话/)).toBeInTheDocument();
+    // v1.23：无历史会话时显示 LangSmith 风格引导页（ChatHero）
+    expect(screen.getByTestId('chat-hero')).toBeInTheDocument();
+    expect(screen.getByText('你想从哪里开始？')).toBeInTheDocument();
   });
 });
 

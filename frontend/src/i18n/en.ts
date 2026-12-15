@@ -65,6 +65,20 @@ export const en: Record<string, string> = {
   'sidebar.settings': 'Settings',
   'sidebar.aria': 'Session sidebar',
 
+  // —— v1.23 LangSmith-style navigation / hero ——
+  'nav.workspace': 'Personal',
+  'nav.allConversations': 'All sessions',
+  'nav.overview': 'Overview',
+  'nav.studio': 'Molecule Studio',
+  'nav.trajectories': 'Trajectories',
+  'nav.credits': 'Credits',
+  'hero.title': 'How do you want to start?',
+  'hero.hint': 'Pick a path to get started with QuantumAgent.',
+  'hero.newChat.title': 'Start a conversation',
+  'hero.newChat.desc': 'Create a session and ask the Agent your first question.',
+  'hero.studio.title': 'Open Molecule Studio',
+  'hero.studio.desc': 'Draw molecules, inspect 3D structures, preview QCL code.',
+
   // —— Chat ——
   'chat.aria': 'Conversation',
   'chat.error.clear': 'Dismiss',

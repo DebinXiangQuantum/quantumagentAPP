@@ -1371,3 +1371,100 @@
   gap: var(--space-8);
   justify-content: flex-end;
 }
+
+/* ============ v1.23 对话区引导页（LangSmith 风格空态） ============ */
+.chat-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-48) var(--space-24);
+  text-align: center;
+}
+.chat-hero__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+  color: var(--accent-cyan);
+}
+.chat-hero__title {
+  margin: var(--space-8) 0 0;
+  font-size: var(--fs-display);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.chat-hero__hint {
+  margin: 0;
+  max-width: 30em;
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+}
+.chat-hero__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin-top: var(--space-24);
+  width: 100%;
+  max-width: 720px;
+}
+.chat-hero__card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+.chat-hero__card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-1);
+}
+.chat-hero__card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.chat-hero__card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chat-hero__card-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.chat-hero__card-desc {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.chat-hero__card-arrow {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+@media (max-width: 720px) {
+  .chat-hero__cards {
+    grid-template-columns: 1fr;
+  }
+}

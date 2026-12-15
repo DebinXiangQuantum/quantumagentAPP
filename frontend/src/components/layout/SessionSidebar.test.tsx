@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SessionSidebar } from './SessionSidebar';
 import { setApi } from '../../api';
 import { useAppStore } from '../../store/appStore';
+import { useUiStore } from '../../store/uiStore';
 import { createFakeApi, type FakeApiClient } from '../../test/fakeApi';
 import { TEST_CONVERSATIONS, TEST_MESSAGES_BY_CID } from '../../test/data';
 
@@ -43,5 +44,19 @@ describe('SessionSidebar 删除会话', () => {
     });
     expect(useAppStore.getState().activeConversationId).toBe('c-1');
     expect(useAppStore.getState().messagesByCid['c-2']).toBeUndefined();
+  });
+
+  it('LangSmith 风格侧栏：工作区 + 导航（轨迹 / 积分 / 设置）', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    expect(screen.getByTestId('sidebar-workspace')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('nav-trajectories'));
+    expect(useUiStore.getState().trajectoriesOpen).toBe(true);
+    fireEvent.click(screen.getByTestId('nav-overview'));
+    expect(useUiStore.getState().trajectoriesOpen).toBe(false);
+    fireEvent.click(screen.getByTestId('nav-credits'));
+    expect(useUiStore.getState().creditsOpen).toBe(true);
+    fireEvent.click(screen.getByTestId('open-settings'));
+    expect(useUiStore.getState().settingsOpen).toBe(true);
   });
 });

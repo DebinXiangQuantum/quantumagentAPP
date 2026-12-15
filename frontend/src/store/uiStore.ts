@@ -56,7 +56,8 @@ function parseLanguage(raw: string | null): Language {
 }
 
 function parseTheme(raw: string | null): ThemeId {
-  return raw === 'light' || raw === 'sepia' ? raw : 'dark';
+  // v1.23：默认浅色（LangSmith 风格）；用户显式选过 dark/sepia 则沿用持久化值
+  return raw === 'dark' || raw === 'sepia' ? raw : 'light';
 }
 
 /**
@@ -193,7 +194,7 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       focusRunId: null,
       trajSidebarOpen: false,
-      theme: 'dark',
+      theme: 'light',
       language: 'zh',
       defaultModelRef: null,
       defaultThinking: null,

@@ -65,6 +65,20 @@ export const ja: Record<string, string> = {
   'sidebar.settings': '設定',
   'sidebar.aria': 'セッションサイドバー',
 
+  // —— v1.23 LangSmith 風ナビゲーション / ヒーロー ——
+  'nav.workspace': 'Personal',
+  'nav.allConversations': 'すべてのセッション',
+  'nav.overview': '会話',
+  'nav.studio': '分子ボード',
+  'nav.trajectories': '分子トラジェクトリ',
+  'nav.credits': 'クレジット',
+  'hero.title': 'どこから始めますか？',
+  'hero.hint': 'パスを選んで QuantumAgent を始めましょう。',
+  'hero.newChat.title': '新しい会話を始める',
+  'hero.newChat.desc': 'セッションを作成し、Agent に最初の質問をします。',
+  'hero.studio.title': '分子ボードを開く',
+  'hero.studio.desc': '分子を描画し、3D 構造を確認し、QCL コードをプレビューします。',
+
   // —— 対話エリア ——
   'chat.aria': '対話エリア',
   'chat.error.clear': '閉じる',
