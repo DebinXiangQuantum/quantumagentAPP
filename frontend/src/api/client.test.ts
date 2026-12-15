@@ -224,6 +224,34 @@ describe('SSE error 事件与传输断线区分', () => {
     handle.close();
   });
 
+  it('会话流订阅 confirmation.requested / resolved（v1.20 确认闸门）', () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const onEvent = vi.fn();
+    const handle = new RestClient('http://backend', 'demo-key').openConversationStream(
+      'c-1',
+      null,
+      { onEvent },
+    );
+    const source = FakeEventSource.instances[0];
+    source.emitOpen();
+    source.emitNamed('confirmation.requested', {
+      conversation_id: 'c-1',
+      message_id: 'm-1',
+      confirmation_id: 'cf-1',
+      question: '确认？',
+    });
+    expect(onEvent).toHaveBeenCalledWith({
+      event: 'confirmation.requested',
+      data: {
+        conversation_id: 'c-1',
+        message_id: 'm-1',
+        confirmation_id: 'cf-1',
+        question: '确认？',
+      },
+    });
+    handle.close();
+  });
+
   it('重连后 seq 回退会重置 after 游标（后端重启场景）', () => {
     vi.useFakeTimers();
     vi.stubGlobal('EventSource', FakeEventSource);
