@@ -24,6 +24,7 @@ TextDelta 实时进 SSE ``message.delta``；ToolCall 交 :class:`PlatformTools`
 
 from __future__ import annotations
 
+import re
 from typing import Callable, Sequence
 
 from qap.agents.chemflow_runtime import CHEMFLOW_AGENT_ID
@@ -40,7 +41,7 @@ from qap.agents.providers.base import (
 )
 from qap.agents.tools import PlatformTools, ToolContext, extract_board_payload
 from qap.core.errors import NotFoundError
-from qap.domain.models import Conversation, Message, MessageStep
+from qap.domain.models import Artifact, Conversation, Message, MessageStep
 from qap.events.bus import EventBus
 
 #: 工具循环安全上限（轮）：脚本化测试替身需要 2 轮；真实模型偶发多轮工具
@@ -405,6 +406,7 @@ class AgentRuntime:
                 conversation, assistant, context,
                 text_buffer, reasoning_buffer, failure,
                 stream_to_sse=stream_to_sse,
+                history=history,
             )
         return assistant, failure
 
@@ -526,6 +528,80 @@ class AgentRuntime:
 
     # ---------- 收束 ----------
 
+    @staticmethod
+    def _molecule_signature(artifact: Artifact) -> tuple[str, str, str] | None:
+        """molecule 卡片去重签名（label + run_id + XYZ 内容）；非 molecule 返回 None。"""
+        if artifact.type != "molecule":
+            return None
+        payload = artifact.payload or {}
+        return (
+            str(payload.get("label") or artifact.title or ""),
+            str(payload.get("run_id") or ""),
+            str(payload.get("content") or ""),
+        )
+
+    def _converge_repeated_cards(
+        self, history: Sequence[Message], assistant: Message
+    ) -> None:
+        """v1.22：同一分子结果被重复请求时的卡片收敛（确定性，不依赖模型自觉）。
+
+        背景：用户连续重复同一个计算请求时（缓存命中），Agent 有时直接凭
+        历史复述结果、不再调工具 → 新消息**没有任何卡片**（「计算结果报告
+        没有了」）；而真去调工具时又会把**同一张分子结构卡片**一条条重复
+        贴出来。这里做两件收敛：
+
+        1. **去重分子结构卡片**：与历史 assistant 消息里完全同签名的
+           ``molecule`` 卡片不再重复出现（整段对话只保留第一次）；
+        2. **补回计算结果卡片**：本条消息没有 ``result`` 卡片、但正文里引用
+           了某个 run_id（历史卡片的 payload.run_id 命中）时，把历史里该
+           run 的 ``result`` / ``code`` 卡片复制一份（新 artifact id）挂到
+           本条消息，让结果报告始终在。
+        """
+        seen_molecules: set[tuple[str, str, str]] = set()
+        prior_run_ids: set[str] = set()
+        for message in history:
+            if message.role != "assistant":
+                continue
+            for artifact in message.artifacts or []:
+                signature = self._molecule_signature(artifact)
+                if signature is not None:
+                    seen_molecules.add(signature)
+                run_id = str((artifact.payload or {}).get("run_id") or "")
+                if run_id:
+                    prior_run_ids.add(run_id)
+
+        # 1) 去重：历史里已经出现过的同一张分子结构卡片不再重复贴
+        kept: list[Artifact] = []
+        for artifact in assistant.artifacts:
+            signature = self._molecule_signature(artifact)
+            if signature is not None and signature in seen_molecules:
+                continue
+            kept.append(artifact)
+        assistant.artifacts = kept
+
+        # 2) 补回：无 result 卡片但正文引用了历史 run → 复制 result / code
+        if any(a.type == "result" for a in assistant.artifacts):
+            return
+        content = assistant.content or ""
+        mentioned = {rid for rid in prior_run_ids if rid in content}
+        mentioned.update(re.findall(r"run[=/]([A-Za-z0-9_\-]+)", content))
+        if not mentioned:
+            return
+        prior: list[Artifact] = []
+        for message in reversed(history):
+            if message.role != "assistant":
+                continue
+            for artifact in message.artifacts or []:
+                if artifact.type not in ("result", "code"):
+                    continue
+                run_id = str((artifact.payload or {}).get("run_id") or "")
+                if run_id and run_id in mentioned:
+                    prior.append(artifact)
+            if prior:
+                break
+        for artifact in prior:
+            assistant.artifacts.append(self._tools.fork_artifact(artifact))
+
     def _finalize(
         self,
         conversation: Conversation,
@@ -536,6 +612,7 @@ class AgentRuntime:
         failure: str | None,
         *,
         stream_to_sse: bool = True,
+        history: Sequence[Message] | None = None,
     ) -> None:
         """统一收束：落 content/reasoning/artifacts；主运行发布
         ``message.completed``（子运行不发布——其回复经工具结果回流）。"""
@@ -568,6 +645,8 @@ class AgentRuntime:
                     context, fmt=fmt, content=body, label=label or ""
                 )
                 assistant.artifacts = list(context.pending_artifacts)
+        # v1.22：重复请求同一分子结果时收敛卡片（去重结构卡片、补回结果卡片）
+        self._converge_repeated_cards(list(history or []), assistant)
         self._events.publish(
             "message.completed",
             {

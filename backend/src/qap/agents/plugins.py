@@ -238,6 +238,8 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "左栏选择该分子分组、右侧切换变体，详情有流水线阶段/能量结果/VQE 量子线路/"
         "成本标度/决策报告五个标签页；若工具返回了 view.url 就把它贴出来。"
         "如果用户明确要求『重新跑/重算』，让 chemflow 传 force=true。",
+        "同一计算被重复请求（缓存命中）时，也要照常调用 chemflow_run_molecule（它会直接\n"
+        "复用缓存、不重算）以产出结果/代码等卡片，不要凭历史记忆只回文字。\n",
         "",
         "确认闸门（v1.20，分子计算必须遵守）：当用户要求『计算 / 算 / 跑某个分子』时，"
         "不要一上来就 dispatch 或执行计算，按顺序来："

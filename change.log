@@ -1,3 +1,21 @@
+## 2026-12-15 卡片收敛：去重分子结构卡片 + 补回计算结果卡片
+
+### Fixed
+- 重复请求同一分子结果时（缓存命中）卡片不一致：
+  - 真去调 `chemflow_run_molecule` 的消息把**同一张 LiH 分子结构卡片**每条重复贴一遍；
+  - 模型凭历史直接复述的那次**没有任何卡片**（计算结果报告没了）。
+- `AgentRuntime._converge_repeated_cards`（v1.22，收束时确定性执行，不依赖模型自觉）：
+  1. 与历史 assistant 消息同签名（label+run_id+XYZ 内容）的 `molecule` 卡片去重；
+  2. 本条消息无 `result` 卡片但正文引用了历史 run_id（run=… 或文本中出现）→
+     复制该 run 的 `result` / `code` 卡片（`PlatformTools.fork_artifact` 新 a-* id）
+     挂到本条消息；`message.completed` 一起带出，前端无需刷新。
+- orchestrator 提示词补一句：缓存命中的重复请求也要照常调用 `chemflow_run_molecule`
+  产出卡片，不要凭历史记忆只回文字。
+
+### Validation
+- 后端 `pytest -q`：772 passed（新增 `tests/test_card_carryover.py` 4 项：重复结构卡片
+  去重、缺结果卡片按 run_id 补回（含 message.completed）、无 run 引用不补、首次不误删）。
+
 ## 2026-12-15 步骤时间线改为连贯竖线样式（Codex 风格）
 
 ### Changed

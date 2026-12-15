@@ -812,6 +812,14 @@ class PlatformTools:
             )
         return {"artifact_id": artifact.id, "type": artifact.type}
 
+    def fork_artifact(self, artifact: Artifact) -> Artifact:
+        """把既有 artifact 复制成一张新 id 的卡片（payload 原样，不改动原卡）。
+
+        用于 Runtime 的卡片收敛（v1.22）：重复请求同一分子结果时，把历史里
+        的「计算结果 / 代码」卡片补挂到当前消息（不能复用旧 id——a-* 全局唯一）。
+        """
+        return artifact.model_copy(update={"id": self._idgen.next("a")})
+
     def record_molecule_artifact(
         self,
         context: ToolContext,
