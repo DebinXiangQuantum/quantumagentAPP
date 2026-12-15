@@ -439,6 +439,7 @@ export function TrajectoryPage(): JSX.Element {
                         aria-selected={tab === item.id}
                         className={`detail-tab${tab === item.id ? ' is-active' : ''}`}
                         data-testid={`tab-${item.id}`}
+                        title={item.label}
                         onClick={() => setTab(item.id)}
                       >
                         {item.label}

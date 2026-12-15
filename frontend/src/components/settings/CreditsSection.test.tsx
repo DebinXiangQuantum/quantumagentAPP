@@ -32,6 +32,28 @@ describe('CreditsSection', () => {
     expect(screen.getByTestId('credits-pricing').textContent).toContain('2 / 1k tokens');
   });
 
+  it('有消费账本时渲染积分消耗折线图（累计趋势）', async () => {
+    const api = createFakeApi();
+    const base = api.getMyCredits.bind(api);
+    api.getMyCredits = async () => {
+      const res = await base();
+      return {
+        ...res,
+        ledger: [
+          { id: 'e1', ts: '2026-12-14T10:00:00', kind: 'chat', amount: -1.5, balance_after: 998.5 },
+          { id: 'e2', ts: '2026-12-14T12:00:00', kind: 'compute', amount: -2.5, balance_after: 996 },
+          { id: 'e3', ts: '2026-12-15T09:00:00', kind: 'topup', amount: 100, balance_after: 1096 },
+        ],
+      };
+    };
+    setApi(api);
+    render(<CreditsSection />);
+    const chart = await screen.findByTestId('credits-usage-chart');
+    expect(chart.querySelector('svg')).not.toBeNull();
+    expect(chart.textContent).toContain('4');
+    expect(chart.textContent).toContain('消费次数');
+  });
+
   it('管理员：显示全部租户总览并可充值', async () => {
     setApi(createFakeApi({ tenantRole: 'admin' }));
     render(<CreditsSection admin />);

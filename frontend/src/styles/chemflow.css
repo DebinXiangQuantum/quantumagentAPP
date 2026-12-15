@@ -23,7 +23,8 @@
   min-height: 0;
   overflow-y: auto;
   width: 100%;
-  max-width: 1080px;
+  /* v1.26：主区变宽后铺满可用宽度 */
+  max-width: 1400px;
   margin: 0 auto;
   padding: var(--space-24);
   display: flex;
@@ -688,10 +689,13 @@
 .molecule-table__row:hover { background: var(--surface-hover, rgba(255,255,255,0.05)); }
 
 /* ---- 详情标签页（把长页面拆成小页面） ---- */
+/* v1.26：标签等宽铺满整行（不再挤在左侧留大片空白） */
 .detail-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-8);
+  overflow-x: auto;
   margin: var(--space-4) 0 var(--space-16);
   border-bottom: 2px solid var(--border-default);
   padding-bottom: var(--space-8);
@@ -704,6 +708,11 @@
   cursor: pointer;
   font-size: var(--fs-body);
   padding: var(--space-8) var(--space-12);
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
 }
 .detail-tab:hover {

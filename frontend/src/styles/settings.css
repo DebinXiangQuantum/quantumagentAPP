@@ -24,7 +24,8 @@
   min-height: 0;
   overflow-y: auto;
   width: 100%;
-  max-width: 760px;
+  /* v1.26：主区变宽后不再只占 760px，减少右侧大片空白 */
+  max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-24) var(--space-24) var(--space-48);
   display: flex;
@@ -511,3 +512,63 @@
 .credits-usage__item b { font-weight: 600; }
 .credits-neg { color: var(--danger); }
 .credits-pos { color: var(--accent-cyan); }
+
+
+/* ============ v1.26：积分消耗折线图 ============ */
+.credits-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.credits-chart__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+.credits-chart__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.credits-chart__stats {
+  display: flex;
+  gap: var(--space-16);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.credits-chart__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.credits-chart__grid {
+  stroke: var(--border-default);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.credits-chart__tick {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-family: var(--font-data);
+}
+.credits-chart__area {
+  fill: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+}
+.credits-chart__line {
+  fill: none;
+  stroke: var(--accent-cyan);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.credits-chart__dot {
+  fill: var(--accent-cyan);
+  stroke: var(--bg-surface);
+  stroke-width: 1;
+}

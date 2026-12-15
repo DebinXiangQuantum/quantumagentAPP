@@ -1,3 +1,18 @@
+## 2026-12-15 页面加宽 + 详情标签等宽 + 积分消耗折线图（v1.26）
+
+### Changed
+- 主区页面去掉大片右侧留白：`settings-page__inner` 760→1200px、`trajectory-page__inner`
+  1080→1400px、`inspector-page__inner` 1080→1400px（宽屏铺满可用宽度）。
+- 轨迹详情标签页 `.detail-tabs` 改为等宽网格（`repeat(auto-fit, minmax(150px, 1fr))`），
+  标签拉长铺满整行。
+- 新增 `CreditsUsageChart`：按账本消费记录（amount<0）时间升序累计，用纯 SVG 折线 +
+  面积图展示「积分消耗趋势」，带纵轴刻度、首尾时间标签、消费次数/累计消耗统计；
+  无消费记录显示空态。接入 `CreditsSection`。
+- i18n（zh/en/ja）新增 `credits.chart.*` 文案；settings.css 新增 `.credits-chart*` 样式。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 58 文件 434 项通过（新增折线图渲染用例）；`npm run build` 通过。
+
 ## 2026-12-15 清理重复入口 + 设置页去积分分区（v1.25）
 
 ### Changed

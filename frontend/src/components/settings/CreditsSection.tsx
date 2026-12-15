@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApi } from '../../api';
 import { useTranslate } from '../../i18n';
 import type { AdminCredits, MyCredits } from '../../types/domain';
+import { CreditsUsageChart } from './CreditsUsageChart';
 
 function fmt(n: number): string {
   return (Math.round(n * 1000) / 1000).toLocaleString('zh-CN');
@@ -135,6 +136,8 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
           ) : null}
         </div>
       ) : null}
+
+      {mine ? <CreditsUsageChart ledger={mine.ledger} /> : null}
 
       {pricing ? (
         <table className="settings-table credits-pricing" data-testid="credits-pricing">
