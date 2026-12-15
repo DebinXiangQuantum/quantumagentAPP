@@ -1176,46 +1176,116 @@
   gap: var(--space-8);
 }
 
-/* ============ v1.18 步骤时间线（思考 / 工具调用逐条） ============ */
+/* ============ v1.21 步骤时间线（Codex 风格连贯竖线：思考 / 命令执行交替） ============ */
+.step-timeline-wrap {
+  max-width: 100%;
+  margin: 0 0 var(--space-8);
+}
+.step-timeline__summary {
+  padding: var(--space-4) var(--space-8) var(--space-4) 26px;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+}
 .step-timeline {
   list-style: none;
-  margin: 0 0 var(--space-8);
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
   max-width: 100%;
 }
 .step-timeline__item {
+  position: relative;
+  padding-left: 26px;
   max-width: 100%;
 }
-.tool-step {
-  background: var(--bg-inset);
+/* 左侧贯穿竖线：把相邻步骤节点连成一条线；最后一项不再向下延伸 */
+.step-timeline__item::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 20px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--border-default);
+}
+.step-timeline__item:last-child::before {
+  display: none;
+}
+.step-item__inner {
+  max-width: 100%;
+}
+.step-node {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  max-width: 100%;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--text-faint);
+  font-size: 9px;
+  line-height: 1;
 }
-.tool-step__header {
+.step-row {
   display: flex;
   align-items: center;
   gap: var(--space-8);
   width: 100%;
   min-width: 0;
-  padding: var(--space-4) var(--space-12);
+  padding: var(--space-4) var(--space-8);
   background: transparent;
   border: none;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-family: var(--font-ui);
   font-size: var(--fs-caption);
   text-align: left;
   cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-out);
 }
-.tool-step__header:hover {
+.step-row:hover {
   background: var(--bg-elevated);
 }
-.tool-step__icon {
+.step-row:active {
+  background: var(--bg-surface);
+}
+.step-row__title {
   flex-shrink: 0;
+  font-weight: 600;
+}
+.step-row__detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.step-row__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+}
+.step-row__chevron {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.step-row__chevron--open {
+  transform: rotate(90deg);
 }
 .step-agent {
   flex-shrink: 0;
@@ -1226,32 +1296,36 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
 }
-.tool-step__title {
-  flex-shrink: 0;
-  font-weight: 600;
-}
-.tool-step__status {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-faint);
-  font-size: var(--fs-caption);
-  text-align: right;
-}
-.tool-step__body {
-  max-height: 320px;
+.step-body {
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-8);
   overflow-y: auto;
-  padding: var(--space-8) var(--space-12);
-  border-top: 1px solid var(--border-default);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
 }
-.tool-step__label {
+.step-body--reasoning {
+  max-height: 240px;
+}
+.step-body--tool {
+  max-height: 320px;
+}
+.step-body__text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-data);
+  color: var(--text-secondary);
+}
+.step-body__section {
+  min-width: 0;
+}
+.step-body__label {
   color: var(--text-faint);
   font-size: var(--fs-caption);
   margin-bottom: var(--space-4);
 }
-.tool-step__code {
+.step-body__code {
   margin: 0;
   padding: var(--space-8);
   background: var(--bg-surface);
@@ -1262,7 +1336,6 @@
   line-height: var(--lh-data);
   color: var(--text-secondary);
 }
-
 
 /* ---------- v1.20 确认闸门（ConfirmationPrompt） ---------- */
 .confirmation-prompt {

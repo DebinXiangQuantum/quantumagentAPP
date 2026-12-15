@@ -100,6 +100,9 @@ export const en: Record<string, string> = {
   'steps.done': 'done',
   'steps.arguments': 'Arguments',
   'steps.result': 'Result',
+  'steps.toolRan': 'Ran command',
+  'steps.toolRunning': 'Running command',
+  'steps.summary': 'Ran {n} commands',
 
   // —— Expert workspace (v1.4: dispatch_agent live visibility) ——
   'subagent.workspaceTitle': 'Expert {agent} workspace',

@@ -102,6 +102,9 @@ export const zh: Record<string, string> = {
   'steps.done': '完成',
   'steps.arguments': '参数',
   'steps.result': '结果',
+  'steps.toolRan': '已执行命令',
+  'steps.toolRunning': '正在执行命令',
+  'steps.summary': '已执行 {n} 条命令',
 
   // —— 专家工作区（v1.4：dispatch_agent 实时外显）——
   'subagent.workspaceTitle': '专家 {agent} 工作区',

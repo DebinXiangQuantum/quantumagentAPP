@@ -35,6 +35,20 @@ describe('StepTimeline', () => {
     expect(screen.getByTestId('step-tool-body').textContent).toContain('"nodes"');
   });
 
+  it('左侧竖线时间线：每步一个节点，顶部有「已执行 N 条命令」汇总', () => {
+    render(<StepTimeline steps={STEPS} />);
+    // 3 步里 1 条工具步骤 → 汇总头「已执行 1 条命令」
+    expect(screen.getByTestId('step-timeline-summary').textContent).toContain('已执行 1 条命令');
+    // 每步一个节点徽标，且不再渲染独立的卡片式 .tool-step 容器
+    expect(document.querySelectorAll('.step-node').length).toBe(3);
+    expect(document.querySelectorAll('.tool-step').length).toBe(0);
+  });
+
+  it('没有工具步骤时不渲染汇总头', () => {
+    render(<StepTimeline steps={[{ kind: 'reasoning', content: '只想不做。' }]} />);
+    expect(screen.queryByTestId('step-timeline-summary')).toBeNull();
+  });
+
   it('工具运行中显示执行中状态', () => {
     render(
       <StepTimeline

@@ -100,6 +100,9 @@ export const ja: Record<string, string> = {
   'steps.done': '完了',
   'steps.arguments': '引数',
   'steps.result': '結果',
+  'steps.toolRan': 'コマンドを実行しました',
+  'steps.toolRunning': 'コマンドを実行中',
+  'steps.summary': '{n} 件のコマンドを実行',
 
   // —— 専家ワークスペース（v1.4：dispatch_agent の実況表示）——
   'subagent.workspaceTitle': '専門家 {agent} ワークスペース',

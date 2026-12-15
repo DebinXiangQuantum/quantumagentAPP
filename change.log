@@ -1,3 +1,21 @@
+## 2026-12-15 步骤时间线改为连贯竖线样式（Codex 风格）
+
+### Changed
+- `frontend/src/components/chat/StepTimeline.tsx`：思考 / 工具步骤由「各自独立
+  圆角卡片」改为连贯竖线时间线——左侧一条竖线串联各步节点（思考 ✦ / 命令 ⌘），
+  每步一行：节点 + 标题（「思考」/「已执行命令 <工具名>」）+ 摘要 + chevron，
+  展开看思考全文 / 参数与结果；流式期间 `active` 仍显示「思考中…」。
+- 顶部新增汇总头 `step-timeline-summary`：「已执行 N 条命令」（仅统计工具步骤，
+  无工具步骤时不渲染）。
+- `frontend/src/styles/chat.css`：重写 `.step-timeline*` / `.step-row*` /
+  `.step-node` / `.step-body*` 样式，删除旧的卡片式 `.tool-step*` 规则。
+- i18n（zh/en/ja）新增 `steps.toolRan` / `steps.toolRunning` / `steps.summary`。
+
+### Validation
+- 前端 `tsc -b`、`vitest run`：57 文件 429 项通过（StepTimeline.test 增 2 项：
+  汇总头与节点计数、无工具步骤不渲染汇总头）；`npm run build` 通过。
+- 后端未改动。
+
 ## 2026-12-15 人在回路确认闸门（request_confirmation：确认 / 取消）
 
 ### Added
