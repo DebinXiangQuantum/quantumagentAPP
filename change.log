@@ -1,3 +1,19 @@
+## 2026-12-15 外壳进一步对齐 LangSmith 风格（v1.27）
+
+### Changed
+- 外壳强调色改为蓝色（`--shell-accent` / `--shell-accent-soft`，按主题定义）：侧栏
+  激活项、引导页图标/卡片 hover、外壳主按钮（新建会话 / 新对话）跟随蓝色。
+- 侧栏工作区行改为网格图标（不再是纯色字母头像）；外壳侧栏宽度 264→232
+  （`--shell-sidebar-width`，tokens 的 --sidebar-width 保持不变）。
+- 对话引导页（ChatHero）对齐 LangSmith Overview：图标变成浅蓝圆形 + 蓝色星标；
+  标题 18px；两张卡片 max-width 820；左上角新增「+ 新对话」主按钮；无激活会话时
+  隐藏底部输入框（引导态更干净）。
+- 顶栏产品名改成浅色药丸（类 LangSmith「All agents」按钮）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 58 文件 434 项通过（ChatPanel 引导态补断言：
+  新对话按钮存在、无输入框）；`npm run build` 通过；线上截图确认。
+
 ## 2026-12-15 页面加宽 + 详情标签等宽 + 积分消耗折线图（v1.26）
 
 ### Changed

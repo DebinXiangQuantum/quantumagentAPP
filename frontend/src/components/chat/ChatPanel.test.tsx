@@ -194,6 +194,9 @@ describe('ChatPanel', () => {
     // v1.23：无历史会话时显示 LangSmith 风格引导页（ChatHero）
     expect(screen.getByTestId('chat-hero')).toBeInTheDocument();
     expect(screen.getByText('你想从哪里开始？')).toBeInTheDocument();
+    // v1.27：引导态左上角有「+ 新对话」按钮，且不显示底部输入框（对齐 LangSmith 概览页）
+    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
 

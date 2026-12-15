@@ -72,6 +72,7 @@ export const ja: Record<string, string> = {
   'nav.studio': '分子ボード',
   'nav.trajectories': '分子トラジェクトリ',
   'nav.credits': 'クレジット',
+  'hero.newChatShort': '新しい会話',
   'hero.title': 'どこから始めますか？',
   'hero.hint': 'パスを選んで QuantumAgent を始めましょう。',
   'hero.newChat.title': '新しい会話を始める',

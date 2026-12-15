@@ -104,9 +104,23 @@ export function ChatPanel(): JSX.Element {
       el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX;
   };
 
+  const heroMode = activeCid === null;
+
   return (
     <section className="chat-panel" data-testid="chat-panel" aria-label={t('chat.aria')}>
       <div className="chat-panel__inner">
+        {heroMode ? (
+          <div className="chat-hero-actions">
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              data-testid="hero-new-chat-top"
+              onClick={() => void createConversation()}
+            >
+              + {t('hero.newChatShort')}
+            </button>
+          </div>
+        ) : null}
         {streamError ? (
           <div className="error-bar chat-panel__error" role="alert">
             <span className="truncate">{streamError}</span>
@@ -214,15 +228,17 @@ export function ChatPanel(): JSX.Element {
         {/* v1.20：确认闸门——Agent 停下来等用户「确认 / 取消」 */}
         <ConfirmationPrompt />
 
-        <MessageInput
-          onSend={(text, attachments) => {
-            followRef.current = true;
-            void sendMessage(text, {
-              attachmentIds: attachments.map((a) => a.id),
-              attachments,
-            });
-          }}
-        />
+        {heroMode ? null : (
+          <MessageInput
+            onSend={(text, attachments) => {
+              followRef.current = true;
+              void sendMessage(text, {
+                attachmentIds: attachments.map((a) => a.id),
+                attachments,
+              });
+            }}
+          />
+        )}
       </div>
           {/* v1.10 子 Agent 完整线程抽屉（点击工作区卡片打开） */}
       <SubagentThreadDrawer

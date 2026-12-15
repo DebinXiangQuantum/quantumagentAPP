@@ -9,6 +9,8 @@
  */
 
 .app-shell {
+  /* v1.27：外壳侧栏略窄，贴近 LangSmith 比例（tokens 的 --sidebar-width 保持不变） */
+  --shell-sidebar-width: 232px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -63,10 +65,14 @@
 }
 .topbar-user__logout:hover { text-decoration: underline; }
 .topbar__product {
-  font-size: var(--fs-body-lg);
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: 500;
   letter-spacing: 0.01em;
   white-space: nowrap;
+  padding: var(--space-4) var(--space-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
 }
 .topbar__agent-label {
   font-size: var(--fs-caption);
@@ -126,7 +132,7 @@
 .app-main {
   flex: 1;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
   min-height: 0;
 }
 .app-main--sidebar-collapsed {
@@ -438,7 +444,7 @@
     top: var(--topbar-height);
     left: 0;
     bottom: 0;
-    width: var(--sidebar-width);
+    width: var(--shell-sidebar-width);
     max-width: 86vw;
     z-index: var(--z-drawer);
     box-shadow: var(--shadow-2);
@@ -563,12 +569,38 @@
 }
 
 /* ============ v1.23 LangSmith 风格外壳（浅色默认） ============ */
+/* v1.27：外壳强调色改蓝（贴近 LangSmith 的蓝色激活态 / 引导页） */
+:root,
+[data-theme='dark'] {
+  --shell-accent: #5CA8FF;
+  --shell-accent-soft: rgba(92, 168, 255, 0.16);
+}
+[data-theme='light'] {
+  --shell-accent: #2563eb;
+  --shell-accent-soft: #e8f0fe;
+}
+[data-theme='sepia'] {
+  --shell-accent: #2c6e9e;
+  --shell-accent-soft: #e2edf6;
+}
 /* 浅色下主区纯白、侧栏浅灰，贴近 LangSmith 观感 */
 [data-theme='light'] .chat-panel {
   background: var(--bg-surface);
 }
 [data-theme='light'] .session-sidebar {
   background: var(--bg-base);
+}
+
+/* 外壳内主按钮跟随蓝色强调（新建会话 / 引导页「新对话」） */
+.session-sidebar .btn--primary,
+.chat-hero-actions .btn--primary {
+  background: var(--shell-accent);
+  border-color: var(--shell-accent);
+  color: #fff;
+}
+.session-sidebar .btn--primary:hover,
+.chat-hero-actions .btn--primary:hover {
+  filter: brightness(0.95);
 }
 
 /* 顶栏居中页面标题 */
@@ -587,16 +619,15 @@
   padding: var(--space-12) var(--space-12) var(--space-8);
 }
 .sidebar-workspace__avatar {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+  color: var(--text-secondary);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
   flex-shrink: 0;
 }
 .sidebar-workspace__name {
@@ -643,8 +674,8 @@
   color: var(--text-primary);
 }
 .sidebar-nav__item--active {
-  background: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
-  color: var(--accent-cyan);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
   font-weight: 600;
 }
 .sidebar-section-label {

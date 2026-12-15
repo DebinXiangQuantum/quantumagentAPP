@@ -172,7 +172,7 @@ export function SessionSidebar(): JSX.Element {
       {/* v1.23 LangSmith 风格：工作区选择 + 主要功能导航 */}
       <div className="sidebar-workspace" data-testid="sidebar-workspace">
         <span className="sidebar-workspace__avatar" aria-hidden="true">
-          {((tenant?.name ?? 'P').trim().slice(0, 1) || 'P').toUpperCase()}
+          <GridIcon />
         </span>
         <span className="sidebar-workspace__name truncate">
           {tenant?.name ?? t('nav.workspace')}

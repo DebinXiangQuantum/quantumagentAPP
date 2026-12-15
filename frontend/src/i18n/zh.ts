@@ -74,6 +74,7 @@ export const zh: Record<string, string> = {
   'nav.studio': '分子画板',
   'nav.trajectories': '分子轨迹',
   'nav.credits': '积分与倍率',
+  'hero.newChatShort': '新对话',
   'hero.title': '你想从哪里开始？',
   'hero.hint': '选择一条路径，开始使用 QuantumAgent。',
   'hero.newChat.title': '开始新对话',

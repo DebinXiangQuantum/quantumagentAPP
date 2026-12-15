@@ -1386,16 +1386,16 @@
 .chat-hero__icon {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
-  color: var(--accent-cyan);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
 }
 .chat-hero__title {
   margin: var(--space-8) 0 0;
-  font-size: var(--fs-display);
+  font-size: var(--fs-title);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -1411,7 +1411,7 @@
   gap: var(--space-16);
   margin-top: var(--space-24);
   width: 100%;
-  max-width: 720px;
+  max-width: 820px;
 }
 .chat-hero__card {
   display: flex;
@@ -1429,15 +1429,15 @@
     box-shadow var(--motion-fast) var(--ease-out);
 }
 .chat-hero__card:hover {
-  border-color: var(--border-strong);
+  border-color: var(--shell-accent);
   box-shadow: var(--shadow-1);
 }
 .chat-hero__card-icon {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1467,4 +1467,14 @@
   .chat-hero__cards {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ============ v1.27 LangSmith 风格引导页：左上「新对话」按钮 ============ */
+.chat-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-16) var(--space-16) 0;
+  flex-shrink: 0;
 }

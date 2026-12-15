@@ -72,6 +72,7 @@ export const en: Record<string, string> = {
   'nav.studio': 'Molecule Studio',
   'nav.trajectories': 'Trajectories',
   'nav.credits': 'Credits',
+  'hero.newChatShort': 'New chat',
   'hero.title': 'How do you want to start?',
   'hero.hint': 'Pick a path to get started with QuantumAgent.',
   'hero.newChat.title': 'Start a conversation',
