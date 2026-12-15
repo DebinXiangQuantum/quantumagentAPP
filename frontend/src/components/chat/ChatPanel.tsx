@@ -28,6 +28,7 @@ import { ThinkingIndicator } from './ThinkingIndicator';
 import { SubagentWorkspace } from './SubagentWorkspace';
 import { SubagentThreadDrawer } from './SubagentThreadDrawer';
 import { GpuCredentialDialog } from './GpuCredentialDialog';
+import { ConfirmationPrompt } from './ConfirmationPrompt';
 import type { SubagentActivity } from '../../store/appStore';
 import { MessageListSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
@@ -205,6 +206,9 @@ export function ChatPanel(): JSX.Element {
             </>
           )}
         </div>
+
+        {/* v1.20：确认闸门——Agent 停下来等用户「确认 / 取消」 */}
+        <ConfirmationPrompt />
 
         <MessageInput
           onSend={(text, attachments) => {

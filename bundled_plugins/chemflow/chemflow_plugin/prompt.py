@@ -152,6 +152,11 @@ def build_chemflow_system_prompt() -> str:
             "（蛋白质会给 RCSB PDB 的真实结构卡片）；解析不到时如实说明需要 SMILES/PDB ID。"
             "一次分子计算（chemflow_run_molecule / run_qcl）会自动在对话里落三张卡片："
             "分子结构卡片 + 计算结果卡片 + 代码卡片。",
+            "7.6 确认闸门（v1.20）：真正调用 chemflow_run_molecule / run_qcl / "
+            "chemflow_skill_run / submit_task 这些耗时计算之前，先确认用户已确认——"
+            "若本轮的上下文里还没有确认过的记录（没有 request_confirmation 返回 "
+            "confirm），先调用 request_confirmation(question=..., summary=...) 停下来等用户"
+            "选择「确认」或「取消」；用户取消就立即停止、不要提交任何计算。",
             "8. 用户要求用 QCL 量子化学语言时，不要把源码当聊天复述：直接写完整可运行"
             "脚本并通过 run_qcl 真实执行，读取 stdout/stderr 后按真实输出（能量/估计值及"
             "其 provenance、方法族、基组、活性空间）作答；执行失败时依据 stderr 修正代码"

@@ -369,6 +369,12 @@ export const zh: Record<string, string> = {
   'gpuCredential.submit': '连接 GPU',
   'gpuCredential.submitting': '验证中…',
   'gpuCredential.error': '提交 GPU 凭据失败',
+  // v1.20 确认闸门（request_confirmation）
+  'confirmation.title': '请确认是否继续',
+  'confirmation.confirm': '确认',
+  'confirmation.cancel': '取消',
+  'confirmation.submitting': '提交中…',
+  'confirmation.error': '提交确认失败',
   // —— 抽屉 / 通用错误 ——
   'drawer.aria': '详情抽屉',
   'drawer.close': '关闭抽屉',

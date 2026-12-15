@@ -19,7 +19,7 @@ from qap.api.deps import get_state, require_tenant
 from qap.api.sse import event_stream
 from qap.api.state import AppState
 from qap.billing.ownership import is_user_owned_model_ref
-from qap.core.errors import ConflictError, ValidationFailed
+from qap.core.errors import ConflictError, NotFoundError, ValidationFailed
 from qap.tenancy.service import TenantContext
 
 router = APIRouter(tags=["conversations"], dependencies=[Depends(require_tenant)])
@@ -53,6 +53,17 @@ class PostMessageRequest(BaseModel):
     thinking_level: Literal["off", "low", "high", "max"] | None = None
     #: v1.3：随消息引用的附件（须属于本会话与本租户；未知/跨会话 → 422）
     attachment_ids: list[str] = Field(default_factory=list)
+
+
+class ConfirmationDecisionRequest(BaseModel):
+    """POST …/confirmations/{id} 请求体（v1.20 确认闸门）。
+
+    ``decision`` 只接受 confirm / cancel（其余 → FastAPI 422）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["confirm", "cancel"]
 
 
 @router.get("/conversations")
@@ -96,6 +107,8 @@ async def delete_conversation(
             "wait for them to finish or cancel them before deleting"
         )
 
+    # v1.20：会话删除前把挂起的确认按取消收束（防运行悬挂等确认）。
+    state.confirmations.cancel_for_conversation(conversation_id)
     # 先删派生数据，最后删会话本身；任一步失败时不会留下“空壳会话”。
     state.tasks.delete_for_conversation(conversation_id, tenant.tenant_id)
     state.messages.delete_for_conversation(conversation_id)
@@ -194,6 +207,28 @@ async def post_message(
 
     state.spawn_run(run_id, _run_and_persist())
     return {"message_id": assistant.id, "run_id": run_id}
+
+
+@router.post("/conversations/{conversation_id}/confirmations/{confirmation_id}")
+async def post_confirmation(
+    conversation_id: str,
+    confirmation_id: str,
+    payload: ConfirmationDecisionRequest,
+    tenant: TenantContext = Depends(require_tenant),
+    state: AppState = Depends(get_state),
+) -> dict:
+    """回应 Agent 的确认闸门（v1.20）：confirm=继续计算，cancel=停止。
+
+    - 会话不属当前租户 → 404（与其他会话路由一致）；
+    - confirmation 未知 / 已解决 / 不属于该会话 → 404。
+    """
+    state.conversations.get(conversation_id, tenant.tenant_id)  # 先做租户 404
+    resolved = state.confirmations.resolve(
+        confirmation_id, payload.decision, conversation_id=conversation_id
+    )
+    if not resolved:
+        raise NotFoundError("confirmation", confirmation_id)
+    return {"ok": True, "confirmation_id": confirmation_id, "decision": payload.decision}
 
 
 @router.get("/conversations/{conversation_id}/stream")

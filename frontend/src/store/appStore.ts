@@ -76,6 +76,14 @@ interface StreamingMessage {
   artifacts?: Artifact[];
 }
 
+/** v1.20：确认闸门待用户回应的请求（confirmation.requested 载荷归一化）。 */
+export interface PendingConfirmation {
+  confirmationId: string;
+  messageId: string;
+  question: string;
+  summary: string;
+}
+
 /**
  * v1.4 单个专家（dispatch_agent 子 Agent）在一条消息内的聚合活动：
  * message_id → agentId 聚合；reasoning/text 增量追加进 text，tool_call
@@ -142,6 +150,12 @@ export interface AppDataState {
   gpuCredentialSubmitting: boolean;
   gpuCredentialError: string | null;
 
+  /** v1.20：确认闸门——按会话挂起的待确认请求（confirmation.requested） */
+  pendingConfirmationByCid: Record<string, PendingConfirmation | undefined>;
+  /** 正在提交确认决定（按钮禁用态） */
+  confirmationSubmitting: boolean;
+  confirmationError: string | null;
+
   /** v1.2 发送中态 + 失败内联重试（design.md §5） */
   sending: boolean;
   sendError: string | null;
@@ -191,6 +205,8 @@ export interface AppDataState {
   submitGpuCredential: (username: string, credential: string) => Promise<void>;
   /** 关闭弹窗但保持任务等待（凭据不会写入任何存储）。 */
   dismissGpuCredential: () => void;
+  /** v1.20：回应 Agent 的确认闸门（confirm=继续计算 / cancel=停止）。 */
+  respondConfirmation: (cid: string, decision: 'confirm' | 'cancel') => Promise<void>;
   /** 仅供测试：复位全部状态并关闭流。 */
   resetForTest: () => void;
 }
@@ -465,6 +481,12 @@ export const useAppStore = create<AppDataState>((set, get) => {
         const existing = list.find((m) => m.id === mid);
         const nextStreaming = { ...s.streamingByCid };
         delete nextStreaming[cid];
+        // v1.20：消息完成后清掉该消息的待确认（防残留）
+        const pending = s.pendingConfirmationByCid[cid];
+        const nextPending = { ...s.pendingConfirmationByCid };
+        if (pending && (!pending.messageId || pending.messageId === mid)) {
+          delete nextPending[cid];
+        }
         return {
           messagesByCid: {
             ...s.messagesByCid,
@@ -476,7 +498,36 @@ export const useAppStore = create<AppDataState>((set, get) => {
               : [...list, full],
           },
           streamingByCid: nextStreaming,
+          pendingConfirmationByCid: nextPending,
         };
+      });
+      return;
+    }
+    if (evt.event === 'confirmation.requested') {
+      const d = evt.data;
+      if (typeof d?.confirmation_id !== 'string' || d.confirmation_id.length === 0) return;
+      set((s) => ({
+        pendingConfirmationByCid: {
+          ...s.pendingConfirmationByCid,
+          [cid]: {
+            confirmationId: d.confirmation_id,
+            messageId: typeof d.message_id === 'string' ? d.message_id : '',
+            question: typeof d.question === 'string' ? d.question : '',
+            summary: typeof d.summary === 'string' ? d.summary : '',
+          },
+        },
+        confirmationError: null,
+      }));
+      return;
+    }
+    if (evt.event === 'confirmation.resolved') {
+      const d = evt.data;
+      set((s) => {
+        const pending = s.pendingConfirmationByCid[cid];
+        if (!pending || pending.confirmationId !== d?.confirmation_id) return s;
+        const next = { ...s.pendingConfirmationByCid };
+        delete next[cid];
+        return { pendingConfirmationByCid: next, confirmationSubmitting: false };
       });
       return;
     }
@@ -709,6 +760,9 @@ export const useAppStore = create<AppDataState>((set, get) => {
     gpuCredentialRequest: null,
     gpuCredentialSubmitting: false,
     gpuCredentialError: null,
+    pendingConfirmationByCid: {},
+    confirmationSubmitting: false,
+    confirmationError: null,
     sending: false,
     sendError: null,
     failedDraft: null,
@@ -998,6 +1052,27 @@ export const useAppStore = create<AppDataState>((set, get) => {
 
     dismissGpuCredential: () => set({ gpuCredentialRequest: null, gpuCredentialError: null }),
 
+    respondConfirmation: async (cid, decision) => {
+      const pending = get().pendingConfirmationByCid[cid];
+      if (!pending || get().confirmationSubmitting) return;
+      set({ confirmationSubmitting: true, confirmationError: null });
+      try {
+        await getApi().decideConfirmation(cid, pending.confirmationId, decision);
+        set((s) => {
+          const next = { ...s.pendingConfirmationByCid };
+          // 只清本次回应的那一条（SSE confirmation.resolved 也会清）
+          if (next[cid]?.confirmationId === pending.confirmationId) delete next[cid];
+          return { pendingConfirmationByCid: next, confirmationSubmitting: false };
+        });
+      } catch (err) {
+        set({
+          confirmationSubmitting: false,
+          confirmationError:
+            err instanceof Error ? err.message : t('confirmation.error'),
+        });
+      }
+    },
+
     resetForTest: () => {
       stopAllStreamingPollers();
       convHandle?.close();
@@ -1027,6 +1102,9 @@ export const useAppStore = create<AppDataState>((set, get) => {
         gpuCredentialRequest: null,
         gpuCredentialSubmitting: false,
         gpuCredentialError: null,
+        pendingConfirmationByCid: {},
+        confirmationSubmitting: false,
+        confirmationError: null,
         sending: false,
         sendError: null,
         failedDraft: null,

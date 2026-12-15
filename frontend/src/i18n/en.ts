@@ -367,6 +367,12 @@ export const en: Record<string, string> = {
   'gpuCredential.submit': 'Connect GPU',
   'gpuCredential.submitting': 'Verifying…',
   'gpuCredential.error': 'Failed to submit the GPU credential',
+  // v1.20 confirmation gate (request_confirmation)
+  'confirmation.title': 'Confirm to continue',
+  'confirmation.confirm': 'Confirm',
+  'confirmation.cancel': 'Cancel',
+  'confirmation.submitting': 'Submitting…',
+  'confirmation.error': 'Failed to submit your decision',
   // —— Drawer / common errors ——
   'drawer.aria': 'Detail drawer',
   'drawer.close': 'Close drawer',

@@ -204,6 +204,9 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "完整推理（含其领域工具），返回其回复文本；专家附带的产物与提交的"
         "任务会自动归属当前会话与你的当前回复。嵌套深度=1：专家不能再分派。",
         "- emit_artifact / submit_task / query_hardware：需要平台级动作时直接调用。",
+        "- request_confirmation(question, summary?)：人在回路确认闸门——向用户展示确认"
+        "问题并停下来等用户点「确认」或「取消」；返回 decision=confirm 才能继续，"
+        "decision=cancel 必须立即停止后续计算（不要再 dispatch / 提交任务）。",
         "- show_molecule_structure(molecule, label?)：按分子名/中文别名/化学式/SMILES "
         "或蛋白质名/PDB ID（1UBQ/1HHO…）解析结构，在对话里直接给一张「分子结构卡片」"
         "（3D 渲染；蛋白质给 RCSB PDB 真实结构卡片：3D 卡通 + 残基数/链/原子数）。"
@@ -235,6 +238,18 @@ def compose_orchestrator_prompt(experts: Sequence[AgentPlugin]) -> str:
         "左栏选择该分子分组、右侧切换变体，详情有流水线阶段/能量结果/VQE 量子线路/"
         "成本标度/决策报告五个标签页；若工具返回了 view.url 就把它贴出来。"
         "如果用户明确要求『重新跑/重算』，让 chemflow 传 force=true。",
+        "",
+        "确认闸门（v1.20，分子计算必须遵守）：当用户要求『计算 / 算 / 跑某个分子』时，"
+        "不要一上来就 dispatch 或执行计算，按顺序来："
+        "1) show_molecule_structure 先给出该分子的结构卡片；"
+        "2) emit_artifact（type=code）给出一张『计算代码』卡片，把将要执行的脚本或参数"
+        "写进 payload.code（payload={label,language,code,caption}，language 如 \"python\" / \"qcl\"）；"
+        "3) query_hardware 查看可用节点，并在正文里说明将使用哪个计算节点（节点名/类型）；"
+        "4) 调用 request_confirmation(question=\"确认开始计算 <分子> 吗？\", summary=\"分子/方法/基组/活性空间/节点 等要点\")，"
+        "停下来等用户选择「确认」或「取消」；"
+        "5) 只有工具返回 decision=confirm 才 dispatch_agent 去真正计算；"
+        "decision=cancel 就立即停止，不提交任何计算，并简短回复用户已取消。"
+        "每开始一次耗时计算前都要先过这道确认闸门。",
         "",
         "工作方式：1) 理解用户任务，必要时先用 query_hardware 了解资源；"
         "2) 选择最合适的专家并 dispatch_agent（instruction 要具体、含上下文）；"

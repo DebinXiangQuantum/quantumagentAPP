@@ -148,6 +148,12 @@ export interface ApiClient {
   getConversation(cid: string): Promise<ConversationDetail>;
   /** v1.1：可选 model_ref/thinking_level 覆盖（ARCHITECTURE §5）；v1.3 增 attachment_ids。 */
   sendMessage(cid: string, content: string, req?: Omit<SendMessageRequest, 'content'>): Promise<SendMessageAck>;
+  /** v1.20：回应 Agent 的确认闸门 —— confirm=继续计算，cancel=停止。 */
+  decideConfirmation(
+    cid: string,
+    confirmationId: string,
+    decision: 'confirm' | 'cancel',
+  ): Promise<{ ok: boolean; confirmation_id: string; decision: string }>;
   /** §5.2 v1.3：上传附件（multipart file，单文件 ≤ 8MB，超限 422）。 */
   uploadAttachment(cid: string, file: File): Promise<AttachmentMeta>;
   /** §5.2 v1.3：附件原始字节 URL（<img> 缩略图用；Mock 为 data: URL）。 */
@@ -496,6 +502,17 @@ export class RestClient implements ApiClient {
         method: 'POST',
         body: JSON.stringify({ content, ...(req ?? {}) }),
       },
+    );
+  }
+
+  decideConfirmation(
+    cid: string,
+    confirmationId: string,
+    decision: 'confirm' | 'cancel',
+  ): Promise<{ ok: boolean; confirmation_id: string; decision: string }> {
+    return this.request(
+      `/api/v1/conversations/${encodeURIComponent(cid)}/confirmations/${encodeURIComponent(confirmationId)}`,
+      { method: 'POST', body: JSON.stringify({ decision }) },
     );
   }
 

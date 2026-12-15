@@ -1,3 +1,34 @@
+## 2026-12-15 人在回路确认闸门（request_confirmation：确认 / 取消）
+
+### Added
+- 新平台工具 `request_confirmation(question, summary?)`（所有 Agent 可用）：
+  调用即发布 SSE `confirmation.requested`（confirmation_id / question / summary /
+  expires_in_seconds），并挂起等待用户决定；返回 `{decision: confirm|cancel}`。
+- `qap/agents/confirmations.py`：`ConfirmationRegistry` 进程内存待确认表——
+  `request()` 等待 asyncio future、`resolve()` 唤醒、600s 超时按取消收束、
+  `cancel_for_conversation` / `cancel_all` 清理悬空等待。
+- 新端点 `POST /api/v1/conversations/{cid}/confirmations/{confirmation_id}`
+  （body `{decision: "confirm"|"cancel"}`）：跨租户/未知/已解决 → 404，非法
+  decision → 422；唤醒后发布 SSE `confirmation.resolved`。
+- 前端 `ConfirmationPrompt`（输入区上方确认卡片：question + summary Markdown +
+  「确认」「取消」按钮，提交中禁用、失败内联报错）；appStore 归并
+  `confirmation.requested/resolved` 到 `pendingConfirmationByCid`，
+  `respondConfirmation` 调 API；新 i18n（zh/en/ja）与样式。
+
+### Changed
+- Runtime：用户取消后 `ToolContext.cancelled_by_user = True` → 本轮剩余工具不再
+  执行、工具循环立即终止（并入正文「已按你的选择取消，未执行后续计算。」）。
+- orchestrator / chemflow 提示词新增「确认闸门」流程：分子计算先出结构卡片 →
+  代码卡片（emit_artifact type=code）→ query_hardware 说明拟用节点 →
+  request_confirmation；只有 confirm 才继续 dispatch/运行计算，cancel 立即停止。
+- `IdGenerator` 增加 `cf` 前缀（确认请求 id）；`AppState` 组装 `confirmations`；
+  会话删除 / 应用关停时把挂起确认按取消收束。
+
+### Validation
+- 后端 `pytest -q`：767 passed（新增 `tests/test_confirmation.py` 10 项）。
+- 前端 `tsc -b`、`vitest run`：57 文件 426 项通过（新增 ConfirmationPrompt /
+  appStore 确认闸门用例）；`npm run build` 通过。
+
 ## 2026-12-14 修复「已思考出结果但界面卡在思考中，刷新才更新」
 
 ### Fixed

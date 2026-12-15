@@ -131,6 +131,14 @@ SSE `studio.inject`，前端自动打开 `#/molecule-studio` 并载入内容（Q
 结构（含 2D Molfile）作为消息发回 Agent，便于继续计算或分析；顶栏左侧的
 「返回平台」和右侧的「返回对话」都会回到聊天主界面。
 
+Agent 确认闸门（v1.20）：平台工具 `request_confirmation(question, summary?)` 让
+Agent 在耗时计算前停下来——发布 SSE `confirmation.requested`，前端在输入区上方
+弹出「确认 / 取消」卡片；用户选择后 `POST /api/v1/conversations/{cid}/confirmations/{id}`
+（body `{decision: "confirm"|"cancel"}`）唤醒等待中的运行：confirm 继续，
+cancel 立即停止后续计算（Runtime 直接结束工具循环）；默认 600s 未选择按取消处理。
+提示词要求分子计算流程为：结构卡片 → 代码卡片 → 说明拟用节点 → 请用户确认 →
+确认后才真正执行计算。
+
 或构建后由后端同源托管：
 
 ```bash

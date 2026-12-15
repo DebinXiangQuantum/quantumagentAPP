@@ -112,6 +112,26 @@ export interface StudioInjectData {
   label?: string | null;
 }
 
+/** v1.20 confirmation.requested —— Agent 的确认闸门（停下来等用户「确认 / 取消」）。 */
+export interface ConfirmationRequestedData {
+  conversation_id: string;
+  message_id: string;
+  confirmation_id: string;
+  question: string;
+  /** 可选方案摘要（分子/方法/基组/节点等要点） */
+  summary?: string;
+  /** 超时未答按取消处理的秒数（unix 时间参考，仅提示用） */
+  expires_in_seconds?: number;
+}
+
+/** v1.20 confirmation.resolved —— 确认已有结果（含超时 timeout）。 */
+export interface ConfirmationResolvedData {
+  conversation_id: string;
+  message_id: string;
+  confirmation_id: string;
+  decision: 'confirm' | 'cancel' | 'timeout' | string;
+}
+
 /** 会话流事件（event name → data） */
 export type ConversationStreamEvent =
   | { event: 'message.delta'; data: MessageDeltaData }
@@ -121,6 +141,8 @@ export type ConversationStreamEvent =
   | { event: 'agent.activity'; data: AgentActivityData }
   | { event: 'artifact.created'; data: ArtifactCreatedData }
   | { event: 'studio.inject'; data: StudioInjectData }
+  | { event: 'confirmation.requested'; data: ConfirmationRequestedData }
+  | { event: 'confirmation.resolved'; data: ConfirmationResolvedData }
   // 会话流也会收到本会话的 task.updated（bus.matches）——用于任务卡片实时刷新
   | { event: 'task.updated'; data: TaskUpdatedData }
   | { event: 'error'; data: ErrorEventData };

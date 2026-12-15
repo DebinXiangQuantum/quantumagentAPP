@@ -14,8 +14,9 @@ from __future__ import annotations
 import threading
 from typing import Iterable
 
-#: 允许的前缀（含运行/附件前缀）。传入其它前缀视为编程错误，立即抛错。
-VALID_PREFIXES = frozenset({"c", "m", "t", "s", "a", "run", "att"})
+#: 允许的前缀（含运行/附件/确认前缀）。传入其它前缀视为编程错误，立即抛错。
+#: ``cf-``（v1.20）：人在回路确认请求 id（POST confirmations 端点寻址）。
+VALID_PREFIXES = frozenset({"c", "m", "t", "s", "a", "run", "att", "cf"})
 
 #: 契约 §4 固定的领域 id 前缀（会话/消息/任务/步骤/artifact）。
 #: ``att-``（附件，v1.3）不在不变量 4 的五前缀清单内——附件经

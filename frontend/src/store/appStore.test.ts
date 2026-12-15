@@ -1048,3 +1048,95 @@ describe('流式对账收束条件（v1.19 Message.status）', () => {
     expect(useAppStore.getState().messagesByCid[cid].some((m) => m.id === mid)).toBe(true);
   });
 });
+
+/** v1.20：确认闸门 SSE 事件 → pending 状态 → 回应 API → 清除。 */
+describe('v1.20 确认闸门（confirmation.requested / resolved）', () => {
+  let api: FakeApiClient;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api = createFakeApi();
+    setApi(api);
+    useAppStore.getState().resetForTest();
+  });
+  afterEach(() => {
+    api.dispose();
+    vi.useRealTimers();
+  });
+
+  it('confirmation.requested 落到 pending；respondConfirmation 调 api 并清掉 pending', async () => {
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    api.emitConversation(cid, {
+      event: 'confirmation.requested',
+      data: {
+        conversation_id: cid,
+        message_id: 'm-1',
+        confirmation_id: 'cf-1',
+        question: '确认开始计算 H2 吗？',
+        summary: 'H2 / sto-3g',
+      },
+    });
+    const pending = useAppStore.getState().pendingConfirmationByCid[cid];
+    expect(pending?.confirmationId).toBe('cf-1');
+    expect(pending?.question).toBe('确认开始计算 H2 吗？');
+    expect(pending?.summary).toBe('H2 / sto-3g');
+
+    await useAppStore.getState().respondConfirmation(cid, 'confirm');
+    expect(api.lastConfirmationCall).toEqual({
+      cid,
+      confirmationId: 'cf-1',
+      decision: 'confirm',
+    });
+    expect(useAppStore.getState().pendingConfirmationByCid[cid]).toBeUndefined();
+  });
+
+  it('confirmation.resolved 清掉匹配的 pending（含 timeout 决定）', async () => {
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    api.emitConversation(cid, {
+      event: 'confirmation.requested',
+      data: {
+        conversation_id: cid,
+        message_id: 'm-1',
+        confirmation_id: 'cf-9',
+        question: '确认？',
+      },
+    });
+    expect(useAppStore.getState().pendingConfirmationByCid[cid]?.confirmationId).toBe('cf-9');
+    api.emitConversation(cid, {
+      event: 'confirmation.resolved',
+      data: {
+        conversation_id: cid,
+        message_id: 'm-1',
+        confirmation_id: 'cf-9',
+        decision: 'timeout',
+      },
+    });
+    expect(useAppStore.getState().pendingConfirmationByCid[cid]).toBeUndefined();
+  });
+
+  it('respondConfirmation 失败 → confirmationError 且 pending 保留', async () => {
+    await useAppStore.getState().bootstrap();
+    const cid = useAppStore.getState().activeConversationId!;
+    api.emitConversation(cid, {
+      event: 'confirmation.requested',
+      data: {
+        conversation_id: cid,
+        message_id: 'm-1',
+        confirmation_id: 'cf-2',
+        question: '确认？',
+      },
+    });
+    setApi({
+      ...api,
+      async decideConfirmation() {
+        throw new ApiError(500, 'boom', null);
+      },
+    });
+    await useAppStore.getState().respondConfirmation(cid, 'cancel');
+    expect(useAppStore.getState().confirmationError).toBeTruthy();
+    expect(useAppStore.getState().pendingConfirmationByCid[cid]?.confirmationId).toBe('cf-2');
+    expect(useAppStore.getState().confirmationSubmitting).toBe(false);
+  });
+});

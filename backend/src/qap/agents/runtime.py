@@ -342,6 +342,7 @@ class AgentRuntime:
                         "tool_calls": calls,
                     }
                 )
+                cancelled = False
                 for record in calls:
                     step_index = (
                         timeline.tool_call(
@@ -361,6 +362,29 @@ class AgentRuntime:
                             "content": result,
                         }
                     )
+                    if context.cancelled_by_user:
+                        # v1.20：用户在确认闸门选择「取消」→ 本轮的其余工具
+                        # 调用不再执行，整个工具循环也就此终止。
+                        cancelled = True
+                        break
+                if cancelled:
+                    # 把「已取消」并进回复正文（流式场景要发一条 message.delta，
+                    # 否则前端按 streamedText 优先会看不到这句话）。
+                    note = "\n\n已按你的选择取消，未执行后续计算。"
+                    if not text_buffer:
+                        note = note.strip()
+                    text_buffer.append(note)
+                    if stream_to_sse:
+                        self._events.publish(
+                            "message.delta",
+                            {
+                                "conversation_id": conversation.id,
+                                "message_id": assistant.id,
+                                "delta": note,
+                            },
+                            conversation_id=conversation.id,
+                        )
+                    break
             else:  # for-else：轮次耗尽
                 text_buffer.append("（已达工具循环轮次上限，回复在此收束。）")
         finally:

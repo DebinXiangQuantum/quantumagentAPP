@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Protocol
 
+from qap.agents.confirmations import ConfirmationRegistry
 from qap.agents.chemflow_runtime import CHEMFLOW_AGENT_ID
 from qap.agents.chemflow_runtime import ChemFlowRuntime
 from qap.agents.chemflow_skills import ChemFlowSkills
@@ -62,6 +63,8 @@ class ToolContext:
     #: v1.18：主运行的步骤时间线——dispatch 子运行共享它，把子专家的
     #: 思考/工具调用也按序并入同一条时间线（一条一条显示）。
     step_timeline: object | None = None
+    #: v1.20：用户在确认闸门选择「取消」→ True（Runtime 立即停止工具循环）。
+    cancelled_by_user: bool = False
 
 
 class HardwareSnapshotFn(Protocol):
@@ -403,6 +406,37 @@ _SHOW_MOLECULE_STRUCTURE_SPEC = {
     },
 }
 
+_REQUEST_CONFIRMATION_SPEC = {
+    "name": "request_confirmation",
+    "description": (
+        "人在回路确认闸门：向用户展示一段确认问题并**停下来等用户点「确认」或「取消」**。"
+        "需要一个耗时的计算前（例如真正运行 chemflow_run_molecule / run_qcl / "
+        "submit_task / chemflow_skill_run 之前），先把方案摆给用户看——"
+        "show_molecule_structure 出结构卡片 → emit_artifact（type=code）出要执行的代码卡片 → "
+        "query_hardware 查看可用节点并在正文说明将用哪个节点——然后调用本工具。"
+        "工具返回 {decision: 'confirm'|'cancel', ...}：confirm 才可继续执行计算；"
+        "cancel 则必须立即停止后续计算，不要提交任何任务或产物。"
+        "用户每次在真正开始一次耗时计算前都应先确认。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "question": {
+                "type": "string",
+                "description": "向用户确认的问题（一句话，如『确认开始计算 苯 的基态能量吗？』）",
+            },
+            "summary": {
+                "type": "string",
+                "description": (
+                    "可选的方案摘要（将被用户确认的要点：分子/方法/基组/活性空间/"
+                    "拟用节点等，简短文本或 Markdown）"
+                ),
+            },
+        },
+        "required": ["question"],
+    },
+}
+
 _QUERY_HARDWARE_SPEC = {
     "name": "query_hardware",
     "description": "查询硬件节点与活动分配（谁在用哪块 GPU/QPU/CPU）",
@@ -650,6 +684,7 @@ class PlatformTools:
         skills: ChemFlowSkills | None = None,
         native: ChemFlowNative | None = None,
         qcl: QclRunner | None = None,
+        confirmations: ConfirmationRegistry | None = None,
     ) -> None:
         """``events``（v1.4 §7）：注入总线后 ``emit_artifact`` 产生即推
         ``artifact.created``（前端流式插卡）；None = 本部署不外显（测试
@@ -665,6 +700,8 @@ class PlatformTools:
         self._skills = skills
         self._native = native
         self._qcl = qcl
+        #: v1.20：确认闸门（None = 本部署未启用 → request_confirmation 如实报不可用）
+        self._confirmations = confirmations
 
     def bind_dispatcher(self, dispatcher: DispatcherFn) -> None:
         """绑定 dispatch_agent 执行器（AgentRuntime.run_subagent，组装期）。"""
@@ -681,6 +718,7 @@ class PlatformTools:
             _DISPATCH_AGENT_SPEC,
             _MOLECULE_BOARD_SPEC,
             _SHOW_MOLECULE_STRUCTURE_SPEC,
+            _REQUEST_CONFIRMATION_SPEC,
         ]
 
     @staticmethod
@@ -720,6 +758,7 @@ class PlatformTools:
             "dispatch_agent": self._dispatch_agent,
             "open_molecule_board": self._open_molecule_board,
             "show_molecule_structure": self._show_molecule_structure,
+            "request_confirmation": self._request_confirmation,
             "chemflow_catalog": self._chemflow_catalog,
             "chemflow_draft": self._chemflow_draft,
             "chemflow_run": self._chemflow_run,
@@ -1079,6 +1118,50 @@ class PlatformTools:
             "source": source,
             "artifact_id": art.id if art is not None else None,
             "note": "已在对话中给出该分子的结构卡片；点卡片上的『查看分子画板详细报告』可进画板。",
+        }
+
+    async def _request_confirmation(self, context: ToolContext, args: dict) -> dict:
+        """人在回路确认闸门（v1.20）：发 SSE 并等待用户「确认 / 取消」。
+
+        返回结构化结果供模型决策：
+        - decision=confirm → ``{'confirmed': True}``，Runtime 继续工具循环；
+        - decision=cancel/timeout → 置 ``context.cancelled_by_user = True``，
+          Runtime 立即停止工具循环（不再执行后续计算）。
+        本部署未接入确认通道（例如测试 Rig 缺省）时如实报错，而不是假装确认。
+        """
+        question = str(args.get("question") or "").strip()
+        if not question:
+            raise ValidationFailed("request_confirmation requires a non-empty 'question'")
+        summary = str(args.get("summary") or "").strip()
+        if self._confirmations is None:
+            return {
+                "error": "confirmation_unavailable",
+                "message": "当前部署未启用用户确认通道，无法请求确认。",
+            }
+        outcome = await self._confirmations.request(
+            conversation_id=context.conversation_id,
+            message_id=context.message_id,
+            question=question,
+            summary=summary,
+        )
+        if outcome.confirmed:
+            return {
+                "confirmation_id": outcome.id,
+                "decision": outcome.decision,
+                "confirmed": True,
+                "message": "用户已确认，可以继续执行。",
+            }
+        context.cancelled_by_user = True
+        return {
+            "confirmation_id": outcome.id,
+            "decision": outcome.decision,
+            "confirmed": False,
+            "message": (
+                "用户已取消，请立即停止后续计算（不要提交任务/产物），"
+                "并向用户简短说明已取消。"
+                if outcome.decision == "cancel"
+                else "用户未在时限内确认，已按取消处理，请停止后续计算。"
+            ),
         }
 
     def _submit_task(self, context: ToolContext, args: dict) -> dict:

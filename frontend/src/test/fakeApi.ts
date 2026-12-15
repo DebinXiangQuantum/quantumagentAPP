@@ -122,6 +122,12 @@ export interface FakeApiClient extends ApiClient {
     content: string;
     req: Omit<import('../types/domain').SendMessageRequest, 'content'> | undefined;
   } | null;
+  /** v1.20：最近一次 decideConfirmation 调用——断言确认决定用。 */
+  readonly lastConfirmationCall: {
+    cid: string;
+    confirmationId: string;
+    decision: 'confirm' | 'cancel';
+  } | null;
   /** 清理全部定时器与订阅（afterEach 调用）。 */
   dispose(): void;
 }
@@ -214,6 +220,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let sendScript: FakeSendScript | null = null;
   let lastSendCall: FakeApiClient['lastSendCall'] = null;
+  let lastConfirmationCall: FakeApiClient['lastConfirmationCall'] = null;
 
   let idCounter = 100;
   const nextId = (prefix: string): string => {
@@ -380,6 +387,15 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
       const attachmentIds = attachmentIdsByCid.get(cid) ?? new Set<string>();
       for (const attachmentId of attachmentIds) attachmentsById.delete(attachmentId);
       attachmentIdsByCid.delete(cid);
+    },
+    async decideConfirmation(
+      cid: string,
+      confirmationId: string,
+      decision: 'confirm' | 'cancel',
+    ): Promise<{ ok: boolean; confirmation_id: string; decision: string }> {
+      requireConversation(cid);
+      lastConfirmationCall = { cid, confirmationId, decision };
+      return { ok: true, confirmation_id: confirmationId, decision };
     },
     async getConversation(cid: string): Promise<ConversationDetail> {
       const conv = requireConversation(cid);
@@ -908,6 +924,9 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
     },
     get lastSendCall() {
       return lastSendCall;
+    },
+    get lastConfirmationCall() {
+      return lastConfirmationCall;
     },
     dispose(): void {
       for (const t of timers) clearTimeout(t);

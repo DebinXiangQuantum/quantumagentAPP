@@ -1262,3 +1262,39 @@
   line-height: var(--lh-data);
   color: var(--text-secondary);
 }
+
+
+/* ---------- v1.20 确认闸门（ConfirmationPrompt） ---------- */
+.confirmation-prompt {
+  margin: 0 0 var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.confirmation-prompt__title {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+.confirmation-prompt__question {
+  margin: 0;
+  font-weight: 600;
+}
+.confirmation-prompt__summary {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.confirmation-prompt__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-caption);
+}
+.confirmation-prompt__actions {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: flex-end;
+}

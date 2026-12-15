@@ -367,6 +367,12 @@ export const ja: Record<string, string> = {
   'gpuCredential.submit': 'GPU に接続',
   'gpuCredential.submitting': '確認中…',
   'gpuCredential.error': 'GPU 認証情報の送信に失敗しました',
+  // v1.20 確認ゲート（request_confirmation）
+  'confirmation.title': '続行してよいか確認してください',
+  'confirmation.confirm': '確認',
+  'confirmation.cancel': 'キャンセル',
+  'confirmation.submitting': '送信中…',
+  'confirmation.error': '確認の送信に失敗しました',
   // —— ドロワー／共通エラー ——
   'drawer.aria': '詳細ドロワー',
   'drawer.close': 'ドロワーを閉じる',

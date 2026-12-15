@@ -14,6 +14,7 @@ from qap.agents.plugin_manager import PluginManager
 from qap.agents.qcl_runtime import QclRunner
 from qap.agents.plugins import PluginRegistry
 from qap.agents.chemflow_runtime import ChemFlowRuntime
+from qap.agents.confirmations import ConfirmationRegistry
 from qap.agents.chemflow_skills import ChemFlowSkills
 from qap.agents.chemflow_native import ChemFlowNative
 from qap.agents.chemflow_qpu import ChemFlowQpu
@@ -116,6 +117,9 @@ class AppState:
     billing: Billing = None  # type: ignore[assignment]
     #: 邮箱验证码签发/校验（注册验证；SMTP 或本地 outbox 投递）。
     email_verification: EmailVerificationService = None  # type: ignore[assignment]
+    #: v1.20：人在回路确认闸门（request_confirmation 工具挂起等待，POST
+    #: /conversations/{cid}/confirmations/{id} 唤醒）。
+    confirmations: ConfirmationRegistry = None  # type: ignore[assignment]
 
     def spawn_run(self, run_id: str, coroutine) -> None:
         """登记并启动一次后台 Agent 运行。"""
@@ -166,6 +170,8 @@ class AppState:
 
     async def shutdown(self) -> None:
         """优雅关停：模拟器停止 + 未完成运行取消。"""
+        if self.confirmations is not None:
+            self.confirmations.cancel_all()  # v1.20：挂起确认按取消收束，防悬挂
         await self.simulator.stop()
         for task in list(self.runs.values()):
             task.cancel()
@@ -415,6 +421,8 @@ def build_app_state(
     # QCL 量子化学语言运行时：Agent 写的 QCL 源码在其独立 Python 3.11（已 maturin
     # 安装 qcl-chemistry）里真跑；未发现时 None（工具调用如实报告不可用）。
     qcl_runner = QclRunner.discover(app_config.chemflow, base_dir)
+    # v1.20：确认闸门（与 EventBus 同为进程内存态；工具与 HTTP 路由共用同一实例）
+    confirmations = ConfirmationRegistry(events, idgen)
     tools = PlatformTools(
         idgen,
         tenants,
@@ -426,6 +434,7 @@ def build_app_state(
         skills=chemflow_skills,
         native=chemflow_native,
         qcl=qcl_runner,
+        confirmations=confirmations,
     )
 
     # Provider 表：model_ref → provider 实例（真实渠道，密钥调用时读取）。
@@ -592,4 +601,5 @@ def build_app_state(
         chemflow_qpu=chemflow_qpu,
         billing=billing,
         email_verification=email_verification,
+        confirmations=confirmations,
     )
