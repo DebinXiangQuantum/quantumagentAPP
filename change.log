@@ -1,3 +1,17 @@
+## 2026-12-15 清理重复入口 + 设置页去积分分区（v1.25）
+
+### Changed
+- `TopBar` 去掉与左侧导航重复的快捷按钮：「分子画板」「设置」「积分」「分子轨迹」
+  （左侧导航已常驻提供这些入口）；保留侧栏折叠、标题、主题/语言、连接灯。
+- `SettingsPage` / `CreditsPage` 去掉头部「关闭设置 / 返回」按钮（左侧导航已可随时切换）。
+- `SettingsPage` 不再渲染 `CreditsSection`：积分属于左侧导航「积分与倍率」独立页面，
+  admin 的充值/调整倍率仍在该页的 admin 区块内（普通用户只看自己的余额/倍率/使用情况）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 58 文件 433 项通过（更新 TopBar / CreditsPage /
+  SettingsPage / MoleculeStudioRoute 用例的入口改为左侧导航）；`npm run build` 通过。
+- 线上截图确认：顶栏无重复按钮、设置页无关闭按钮与积分分区。
+
 ## 2026-12-15 硬件拓扑 / 任务 DAG 加入左侧常驻导航（v1.24）
 
 ### Changed

@@ -76,7 +76,7 @@ describe('登录后的分子画板深链', () => {
     render(<App />);
     expect(screen.getByTestId('chat-panel')).toBeVisible();
     expect(screen.queryByRole('link', { name: /画板/ })).toBeNull();
-    const studioBtn = screen.getByTestId('open-studio');
+    const studioBtn = screen.getByTestId('nav-studio');
     expect(studioBtn).toBeVisible();
     act(() => {
       fireEvent.click(studioBtn);

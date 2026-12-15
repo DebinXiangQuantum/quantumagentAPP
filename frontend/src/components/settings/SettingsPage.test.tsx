@@ -218,7 +218,7 @@ describe('SettingsPage 四分区', () => {
     expect(screen.queryByTestId('chat-panel')).toBeNull();
     expect(screen.getByTestId('settings-page')).toBeInTheDocument();
     act(() => {
-      fireEvent.click(screen.getByTestId('close-settings'));
+      fireEvent.click(screen.getByTestId('nav-overview'));
     });
     expect(screen.getByTestId('session-sidebar')).toBeInTheDocument();
     expect(screen.getByTestId('chat-panel')).toBeInTheDocument();

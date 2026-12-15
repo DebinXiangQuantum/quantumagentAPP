@@ -89,17 +89,11 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
     expect(screen.getByTestId('conn-light')).toBeInTheDocument();
   });
 
-  it('主页面子功能按钮：分子画板跳转画板路由，设置打开设置页', () => {
+  it('v1.24：顶栏不再重复左侧导航入口（分子画板 / 设置 / 积分 / 轨迹）', () => {
     render(<TopBar />);
-    window.location.hash = '';
-    act(() => {
-      fireEvent.click(screen.getByTestId('open-studio'));
-    });
-    expect(window.location.hash).toBe('#/molecule-studio');
-    act(() => {
-      fireEvent.click(screen.getByTestId('open-settings-topbar'));
-    });
-    expect(useUiStore.getState().settingsOpen).toBe(true);
-    window.location.hash = '';
+    expect(screen.queryByTestId('open-studio')).toBeNull();
+    expect(screen.queryByTestId('open-settings-topbar')).toBeNull();
+    expect(screen.queryByTestId('open-credits')).toBeNull();
+    expect(screen.queryByTestId('open-trajectories')).toBeNull();
   });
 });

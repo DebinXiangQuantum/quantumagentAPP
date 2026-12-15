@@ -64,9 +64,6 @@ export function TopBar(): JSX.Element {
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const studioOpen = useUiStore((s) => s.studioOpen);
-  const openTrajectories = useUiStore((s) => s.openTrajectories);
-  const openCredits = useUiStore((s) => s.openCredits);
-  const openSettings = useUiStore((s) => s.openSettings);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
@@ -177,73 +174,7 @@ export function TopBar(): JSX.Element {
             </span>
           ) : null}
         </span>
-        <button
-          type="button"
-          className="icon-btn"
-          data-testid="open-credits"
-          onClick={openCredits}
-          aria-label={t('topbar.credits')}
-          title={t('topbar.credits')}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
-            <path d="M8 4.5v7M6 6.2h3a1.3 1.3 0 0 1 0 2.6H7a1.3 1.3 0 0 0 0 2.6h3" fill="none" strokeWidth="1.2" strokeLinecap="round" className="svg-stroke-current" />
-          </svg>
-        </button>
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="topbar-action"
-            data-testid="open-studio"
-            onClick={() => {
-              window.location.hash = '#/molecule-studio';
-            }}
-            title={t('topbar.studio')}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="4" cy="4.5" r="1.7" className="svg-fill-current" />
-              <circle cx="12" cy="4.5" r="1.7" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-              <circle cx="8" cy="12" r="1.7" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-              <line x1="5.2" y1="5.6" x2="6.9" y2="10.6" strokeWidth="1.3" className="svg-stroke-current" />
-              <line x1="10.8" y1="5.6" x2="9.1" y2="10.6" strokeWidth="1.3" className="svg-stroke-current" />
-            </svg>
-            <span>{t('topbar.studio')}</span>
-          </button>
-          <button
-            type="button"
-            className="topbar-action"
-            data-testid="open-settings-topbar"
-            onClick={openSettings}
-            title={t('topbar.settings')}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M14.94 5.76l-1.32-.28a5.9 5.9 0 00-.46-1.11l.74-1.13-1.65-1.65-1.13.74c-.35-.19-.72-.34-1.11-.46L9.73.56h-2.33l-.28 1.31c-.4.12-.77.27-1.12.46l-1.13-.74L3.23 3.24l.74 1.13c-.2.35-.35.72-.47 1.11l-1.31.28v2.33l1.31.28c.12.4.27.77.47 1.12l-.74 1.13 1.65 1.65 1.13-.74c.35.2.72.35 1.11.47l.28 1.31h2.33l.28-1.31c.39-.12.76-.27 1.11-.47l1.13.75 1.65-1.65-.74-1.13c.19-.35.34-.72.46-1.11l1.31-.28V5.76zM7.94 10.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-            <span>{t('topbar.settings')}</span>
-          </button>
-        </div>
         <ConnectionLight status={connection} />
-        <button
-          type="button"
-          className="icon-btn"
-          data-testid="open-trajectories"
-          onClick={() => openTrajectories()}
-          aria-label={t('topbar.trajectories')}
-          title={t('topbar.trajectories')}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="3" cy="4" r="1.5" className="svg-fill-current" />
-            <circle cx="3" cy="8" r="1.5" className="svg-fill-current" />
-            <circle cx="3" cy="12" r="1.5" className="svg-fill-current" />
-            <rect x="6" y="3.25" width="9" height="1.5" className="svg-fill-current" />
-            <rect x="6" y="7.25" width="9" height="1.5" className="svg-fill-current" />
-            <rect x="6" y="11.25" width="9" height="1.5" className="svg-fill-current" />
-          </svg>
-        </button>
       </div>
     </header>
   );

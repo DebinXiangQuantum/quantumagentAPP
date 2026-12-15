@@ -8,7 +8,6 @@
  * admin 额外可见「全部租户余额总览 / 充值 / 调倍率」由 CreditsSection 内部渲染。
  * 入口：顶栏「积分」按钮（uiStore.openCredits），不依赖侧栏设置是否可达。
  */
-import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 import { parseTenantRole } from '../../types/domain';
@@ -16,7 +15,6 @@ import { CreditsSection } from './CreditsSection';
 
 export function CreditsPage(): JSX.Element {
   const t = useTranslate();
-  const closeCredits = useUiStore((s) => s.closeCredits);
   const tenant = useAppStore((s) => s.tenant);
   const isAdmin = parseTenantRole(tenant?.role) === 'admin';
 
@@ -25,15 +23,6 @@ export function CreditsPage(): JSX.Element {
       <div className="settings-page__inner">
         <header className="settings-page__header">
           <h2 className="settings-page__title">{t('credits.page.title')}</h2>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={closeCredits}
-            aria-label={t('credits.page.back')}
-            data-testid="close-credits"
-          >
-            ✕ {t('credits.page.back')}
-          </button>
         </header>
         <CreditsSection admin={isAdmin} />
       </div>
