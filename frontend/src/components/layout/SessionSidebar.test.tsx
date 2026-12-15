@@ -59,4 +59,31 @@ describe('SessionSidebar 删除会话', () => {
     fireEvent.click(screen.getByTestId('open-settings'));
     expect(useUiStore.getState().settingsOpen).toBe(true);
   });
+
+  it('左侧导航含「硬件拓扑」「任务 DAG」，点击进入对应页面并高亮', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('nav-hardware'));
+    expect(useUiStore.getState().inspectorPageOpen).toBe(true);
+    expect(useUiStore.getState().inspectorTab).toBe('hardware');
+    expect(screen.getByTestId('nav-hardware')).toHaveClass('sidebar-nav__item--active');
+    fireEvent.click(screen.getByTestId('nav-dag'));
+    expect(useUiStore.getState().inspectorTab).toBe('dag');
+    expect(screen.getByTestId('nav-dag')).toHaveClass('sidebar-nav__item--active');
+    expect(screen.getByTestId('nav-hardware')).not.toHaveClass('sidebar-nav__item--active');
+    fireEvent.click(screen.getByTestId('nav-overview'));
+    expect(useUiStore.getState().inspectorPageOpen).toBe(false);
+  });
+
+  it('分子画板页也保留侧栏：点击其它导航会清除画板地址', () => {
+    useUiStore.getState().resetForTest();
+    useUiStore.setState({ studioOpen: true });
+    window.location.hash = '#/molecule-studio';
+    render(<SessionSidebar />);
+    expect(screen.getByTestId('nav-studio')).toHaveClass('sidebar-nav__item--active');
+    fireEvent.click(screen.getByTestId('nav-credits'));
+    expect(useUiStore.getState().creditsOpen).toBe(true);
+    expect(useUiStore.getState().studioOpen).toBe(false);
+    expect(window.location.hash).toBe('');
+  });
 });

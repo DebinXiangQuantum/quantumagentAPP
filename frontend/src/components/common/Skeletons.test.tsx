@@ -29,14 +29,15 @@ describe('非理想态：loading 骨架 / 错误重试', () => {
     expect(list.querySelectorAll('.skeleton').length).toBeGreaterThanOrEqual(3);
   });
 
-  it('booted=false：硬件拓扑 Tab 渲染硬件卡片骨架', () => {
+  it('booted=false：硬件拓扑页渲染硬件卡片骨架', () => {
     useAppStore.setState({
       booted: false,
       bootError: null,
       hardwareNodes: [],
     });
     render(<AppShell />);
-    const body = screen.getByTestId('inspector-panel');
+    fireEvent.click(screen.getByTestId('nav-hardware'));
+    const body = screen.getByTestId('inspector-page-body');
     expect(body.querySelectorAll('.skeleton').length).toBeGreaterThanOrEqual(4);
   });
 

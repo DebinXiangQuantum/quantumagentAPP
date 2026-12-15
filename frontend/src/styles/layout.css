@@ -122,20 +122,15 @@
 }
 
 /* ============ 三栏主体 ============ */
+/* v1.24：常驻左侧导航 + 主区（单页切换），不再有右侧检查器列 */
 .app-main {
   flex: 1;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--inspector-width);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 0;
 }
 .app-main--sidebar-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr) var(--inspector-width);
-}
-.app-main--inspector-collapsed {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0;
-}
-.app-main--sidebar-collapsed.app-main--inspector-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 
 /* ============ 会话侧栏 ============ */
@@ -366,37 +361,77 @@
   font-size: var(--font-xs);
 }
 
-/* ============ 断点 <1280px：检查器浮层化 ============ */
-@media (max-width: 1279px) {
-  .app-main,
-  .app-main--sidebar-collapsed,
-  .app-main--inspector-collapsed,
-  .app-main--sidebar-collapsed.app-main--inspector-collapsed {
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0;
-  }
-  .inspector-panel {
-    position: fixed;
-    top: var(--topbar-height);
-    right: 0;
-    bottom: 0;
-    width: var(--inspector-width);
-    max-width: 92vw;
-    z-index: var(--z-drawer);
-    box-shadow: var(--shadow-2);
-    border-left: 1px solid var(--border-default);
-  }
-  .inspector-panel[data-collapsed='true'] {
-    display: none;
-  }
+/* ============ v1.24：左侧导航进入的「硬件拓扑 / 任务 DAG」页 ============ */
+.inspector-page {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  animation: qap-fade-in var(--motion-fast) var(--ease-out) both;
+}
+.inspector-page__inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.inspector-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+.inspector-page__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: var(--lh-title);
+}
+.inspector-page__tabs {
+  display: flex;
+  gap: var(--space-4);
+}
+.inspector-page__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+/* 主区嵌入分子画板（左侧导航常驻） */
+.app-main__studio {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-main__studio > .molecule-studio {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }
 
 /* ============ 断点 <960px：侧栏抽屉化 ============ */
 @media (max-width: 959px) {
   .app-main,
-  .app-main--sidebar-collapsed,
-  .app-main--inspector-collapsed,
-  .app-main--sidebar-collapsed.app-main--inspector-collapsed {
-    grid-template-columns: minmax(0, 1fr) 0;
+  .app-main--sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspector-page,
+  .app-main__studio {
+    grid-column: 1;
   }
   .session-sidebar {
     position: fixed;

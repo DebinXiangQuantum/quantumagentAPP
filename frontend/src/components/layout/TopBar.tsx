@@ -61,8 +61,9 @@ export function TopBar(): JSX.Element {
   const t = useTranslate();
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
-  const toggleTrajSidebar = useUiStore((s) => s.toggleTrajSidebar);
-  const toggleInspector = useUiStore((s) => s.toggleInspector);
+  const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
+  const inspectorTab = useUiStore((s) => s.inspectorTab);
+  const studioOpen = useUiStore((s) => s.studioOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const openCredits = useUiStore((s) => s.openCredits);
   const openSettings = useUiStore((s) => s.openSettings);
@@ -86,7 +87,7 @@ export function TopBar(): JSX.Element {
           type="button"
           className="icon-btn"
           data-testid="toggle-sidebar"
-          onClick={trajectoriesOpen ? toggleTrajSidebar : toggleSidebar}
+          onClick={toggleSidebar}
           aria-label={t('topbar.toggleSidebar')}
           title={t('topbar.toggleSidebar')}
         >
@@ -107,7 +108,11 @@ export function TopBar(): JSX.Element {
               ? t('nav.credits')
               : trajectoriesOpen
                 ? t('nav.trajectories')
-                : t('nav.overview')}
+                : inspectorPageOpen
+                  ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
+                  : studioOpen
+                    ? t('nav.studio')
+                    : t('nav.overview')}
         </span>
       </div>
 
@@ -237,35 +242,6 @@ export function TopBar(): JSX.Element {
             <rect x="6" y="3.25" width="9" height="1.5" className="svg-fill-current" />
             <rect x="6" y="7.25" width="9" height="1.5" className="svg-fill-current" />
             <rect x="6" y="11.25" width="9" height="1.5" className="svg-fill-current" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          data-testid="toggle-inspector"
-          onClick={toggleInspector}
-          aria-label={t('topbar.toggleInspector')}
-          title={t('topbar.toggleInspector')}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <rect
-              x="1.75"
-              y="2.75"
-              width="12.5"
-              height="10.5"
-              rx="1.5"
-              fill="none"
-              strokeWidth="1.5"
-              className="svg-stroke-current"
-            />
-            <line
-              x1="9.5"
-              y1="2.75"
-              x2="9.5"
-              y2="13.25"
-              strokeWidth="1.5"
-              className="svg-stroke-current"
-            />
           </svg>
         </button>
       </div>

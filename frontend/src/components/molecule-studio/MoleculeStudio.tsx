@@ -17,8 +17,14 @@ const QclTab = lazy(() => import('./tabs/QclTab'));
 /** 页面加载后稍等片刻再预热化学运算模块，缩短第一次生成 3D 的等待。 */
 const WARMUP_DELAY_MS = 1200;
 
-/** 登录后由工作台按需加载。三个标签共享本页的分子编辑和预览状态。 */
-export default function MoleculeStudio(): JSX.Element {
+/**
+ * 登录后由工作台按需加载。三个标签共享本页的分子编辑和预览状态。
+ * v1.24：`embedded` 表示嵌在 AppShell 主区（左侧导航常驻），此时隐藏画板
+ * 自己的顶栏（返回平台/品牌），只保留「把结构发给 Agent」操作条。
+ */
+export default function MoleculeStudio({
+  embedded = false,
+}: { embedded?: boolean } = {}): JSX.Element {
   const active = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const injection = useAppStore((s) => s.injection);
@@ -52,8 +58,11 @@ export default function MoleculeStudio(): JSX.Element {
   }, [injection, clearInjection, setActiveTab]);
 
   return (
-    <div className="molecule-studio">
-      <TopBar />
+    <div
+      className={`molecule-studio${embedded ? ' molecule-studio--embedded' : ''}`}
+      data-testid="molecule-studio"
+    >
+      <TopBar embedded={embedded} />
       <TabBar />
       <main className="main">
         <section

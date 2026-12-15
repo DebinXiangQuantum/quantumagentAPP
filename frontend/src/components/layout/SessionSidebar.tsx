@@ -76,6 +76,29 @@ function CreditsNavIcon(): JSX.Element {
   );
 }
 
+function HardwareNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2" y="2" width="5" height="4" rx="1" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+      <rect x="9" y="10" width="5" height="4" rx="1" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+      <line x1="4.5" y1="6" x2="4.5" y2="12" strokeWidth="1.2" className="svg-stroke-current" />
+      <line x1="4.5" y1="12" x2="9" y2="12" strokeWidth="1.2" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
+function DagNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="3" cy="3.5" r="1.5" className="svg-fill-current" />
+      <circle cx="8" cy="8" r="1.5" className="svg-fill-current" />
+      <circle cx="13" cy="12.5" r="1.5" className="svg-fill-current" />
+      <line x1="4.2" y1="4.5" x2="7" y2="7" strokeWidth="1.2" className="svg-stroke-current" />
+      <line x1="9.2" y1="9" x2="12" y2="11.5" strokeWidth="1.2" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
 export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
@@ -88,6 +111,13 @@ export function SessionSidebar(): JSX.Element {
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
+  const inspectorTab = useUiStore((s) => s.inspectorTab);
+  const studioOpen = useUiStore((s) => s.studioOpen);
+  const setStudioOpen = useUiStore((s) => s.setStudioOpen);
+  const openHardwarePage = useUiStore((s) => s.openHardwarePage);
+  const openDagPage = useUiStore((s) => s.openDagPage);
+  const closeInspectorPage = useUiStore((s) => s.closeInspectorPage);
   const tenant = useAppStore((s) => s.tenant);
   const authUser = useAuthStore((s) => s.user);
   const conversations = useAppStore((s) => s.conversations);
@@ -104,9 +134,18 @@ export function SessionSidebar(): JSX.Element {
   const agentName = (agentId: string): string =>
     agents.find((a) => a.id === agentId)?.name ?? agentId;
 
+  /** 离开分子画板：清掉 #/molecule-studio 地址并把画板页关掉（侧栏常驻可随时切换）。 */
+  const leaveStudio = (): void => {
+    if (typeof window !== 'undefined' && window.location.hash === '#/molecule-studio') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    setStudioOpen(false);
+  };
+
   const handleCreate = (): void => {
     void createConversation();
     closeTrajectories();
+    leaveStudio();
   };
 
   /** 删除会话（含聊天上下文、任务与附件）；主动确认，防误删历史。 */
@@ -144,13 +183,17 @@ export function SessionSidebar(): JSX.Element {
         <button
           type="button"
           className={`sidebar-nav__item${
-            !settingsOpen && !creditsOpen && !trajectoriesOpen ? ' sidebar-nav__item--active' : ''
+            !settingsOpen && !creditsOpen && !trajectoriesOpen && !inspectorPageOpen && !studioOpen
+              ? ' sidebar-nav__item--active'
+              : ''
           }`}
           data-testid="nav-overview"
           onClick={() => {
             closeSettings();
             closeCredits();
             closeTrajectories();
+            closeInspectorPage();
+            leaveStudio();
           }}
         >
           <GridIcon />
@@ -158,7 +201,7 @@ export function SessionSidebar(): JSX.Element {
         </button>
         <button
           type="button"
-          className="sidebar-nav__item"
+          className={`sidebar-nav__item${studioOpen ? ' sidebar-nav__item--active' : ''}`}
           data-testid="nav-studio"
           onClick={() => {
             window.location.hash = '#/molecule-studio';
@@ -171,7 +214,10 @@ export function SessionSidebar(): JSX.Element {
           type="button"
           className={`sidebar-nav__item${trajectoriesOpen ? ' sidebar-nav__item--active' : ''}`}
           data-testid="nav-trajectories"
-          onClick={() => openTrajectories()}
+          onClick={() => {
+            leaveStudio();
+            openTrajectories();
+          }}
         >
           <TrajNavIcon />
           <span className="truncate">{t('nav.trajectories')}</span>
@@ -180,10 +226,41 @@ export function SessionSidebar(): JSX.Element {
           type="button"
           className={`sidebar-nav__item${creditsOpen ? ' sidebar-nav__item--active' : ''}`}
           data-testid="nav-credits"
-          onClick={openCredits}
+          onClick={() => {
+            leaveStudio();
+            openCredits();
+          }}
         >
           <CreditsNavIcon />
           <span className="truncate">{t('nav.credits')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${
+            inspectorPageOpen && inspectorTab === 'hardware' ? ' sidebar-nav__item--active' : ''
+          }`}
+          data-testid="nav-hardware"
+          onClick={() => {
+            leaveStudio();
+            openHardwarePage();
+          }}
+        >
+          <HardwareNavIcon />
+          <span className="truncate">{t('inspector.tab.hardware')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${
+            inspectorPageOpen && inspectorTab === 'dag' ? ' sidebar-nav__item--active' : ''
+          }`}
+          data-testid="nav-dag"
+          onClick={() => {
+            leaveStudio();
+            openDagPage();
+          }}
+        >
+          <DagNavIcon />
+          <span className="truncate">{t('inspector.tab.dag')}</span>
         </button>
       </nav>
       <div className="sidebar-section-label">{t('nav.allConversations')}</div>
@@ -232,7 +309,12 @@ export function SessionSidebar(): JSX.Element {
                     .filter(Boolean)
                     .join(' ')}
                   data-conversation-id={conv.id}
-                  onClick={() => { void selectConversation(conv.id); closeTrajectories(); }}
+                  onClick={() => {
+                    void selectConversation(conv.id);
+                    closeTrajectories();
+                    closeInspectorPage();
+                    leaveStudio();
+                  }}
                   aria-current={conv.id === activeCid ? 'true' : undefined}
                 >
                   <span className="conversation-item__title truncate">
@@ -264,7 +346,10 @@ export function SessionSidebar(): JSX.Element {
           type="button"
           className="session-sidebar__settings"
           data-testid="open-settings"
-          onClick={openSettings}
+          onClick={() => {
+            leaveStudio();
+            openSettings();
+          }}
           aria-label={t('sidebar.settings')}
         >
           <GearIcon />

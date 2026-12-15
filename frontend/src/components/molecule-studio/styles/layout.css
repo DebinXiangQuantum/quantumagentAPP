@@ -52,6 +52,15 @@
   min-width: var(--studio-min-width);
 }
 
+/* v1.24：嵌在 AppShell 主区时随主区收缩，不再强制 1280px 最小宽度 */
+.molecule-studio.molecule-studio--embedded > nav,
+.molecule-studio.molecule-studio--embedded > main {
+  min-width: 0;
+}
+.molecule-studio--embedded .topbar--embedded {
+  justify-content: flex-end;
+}
+
 /* 顶栏不参与 1280px 最小宽度：窄屏也始终能看到左侧「返回平台」和右侧操作按钮。 */
 .molecule-studio > header {
   min-width: 0;

@@ -1,11 +1,12 @@
 /**
- * InspectorPanel.tsx —— 360px 检查器面板（design.md §5/§6，v1.1 i18n）。
+ * InspectorPanel.tsx —— 检查器「硬件拓扑 / 任务 DAG」内容（design.md §5/§6，v1.1 i18n）。
  *
- * 职责：Tab 切换「硬件拓扑 / 任务 DAG」；
+ * 职责：
+ *  - 导出 `InspectorBody`（按 tab 渲染内容）供左侧导航进入的 `InspectorPage` 复用；
+ *  - 兼容保留 `InspectorPanel`（360px 侧栏形态，tablist + 内容）。
  *  - 硬件拓扑：HardwareTopology（store.hardwareNodes + 任务回溯 + 利用率历史）；
  *  - 任务 DAG：当前会话的任务列表（无则全量），逐个 DagView 渲染。
- * Props 契约：无 props；Tab 状态来自 uiStore，数据来自 appStore。
- * 交互行为：tablist/tab 语义（aria-selected）；<1280px 由 CSS 浮层化。
+ * Props 契约：InspectorBody 接收 tab；InspectorPanel 无 props（Tab 状态来自 uiStore）。
  */
 import { useUiStore, type InspectorTab } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
@@ -17,16 +18,15 @@ import { DagSkeleton, HwGridSkeleton } from '../common/Skeletons';
 import { useTranslate } from '../../i18n';
 import type { Task } from '../../types/domain';
 
-const TABS: ReadonlyArray<{ id: InspectorTab; key: string }> = [
+export const INSPECTOR_TABS: ReadonlyArray<{ id: InspectorTab; key: string }> = [
   { id: 'hardware', key: 'inspector.tab.hardware' },
   { id: 'dag', key: 'inspector.tab.dag' },
 ];
 
-export function InspectorPanel(): JSX.Element {
+/** 按 tab 渲染「硬件拓扑 / 任务 DAG」主体（不含外层容器与 tablist）。 */
+export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
   const t = useTranslate();
-  const open = useUiStore((s) => s.inspectorOpen);
-  const activeTab = useUiStore((s) => s.inspectorTab);
-  const selectTab = useUiStore((s) => s.selectInspectorTab);
+  const tab = props.tab;
 
   const hardwareNodes = useAppStore((s) => s.hardwareNodes);
   const tasks = useAppStore((s) => s.tasks);
@@ -85,6 +85,76 @@ export function InspectorPanel(): JSX.Element {
   };
 
   return (
+    <>
+      {!booted && !bootError ? (
+        // loading：同构骨架（硬件卡片 / DAG 节点）
+        tab === 'hardware' ? (
+          <HwGridSkeleton count={4} />
+        ) : (
+          <DagSkeleton />
+        )
+      ) : tab === 'hardware' ? (
+        <HardwareTopology
+          nodes={hardwareNodes}
+          tasks={tasks}
+          history={history}
+          onDeleteTask={deleteTask}
+        />
+      ) : (
+        <div className="inspector-panel__dags">
+          {hasFinishedTasks ? (
+            <div className="inspector-panel__actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                data-testid="clear-task-history"
+                disabled={clearing}
+                onClick={() => void clearHistory()}
+              >
+                {clearing
+                  ? t('inspector.clearing')
+                  : t('inspector.clearHistory')}
+              </button>
+              {clearError ? (
+                <span className="inspector-panel__error" role="alert">
+                  {t('inspector.clearError', { message: clearError })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {visibleTasks.length === 0 ? (
+            <DagView task={null} />
+          ) : (
+            <>
+              {cancelError ? (
+                <p className="inspector-panel__error" role="alert">
+                  {t('dag.cancel.error', { message: cancelError })}
+                </p>
+              ) : null}
+              {visibleTasks.map((task) => (
+                <DagView
+                  key={task.id}
+                  task={task}
+                  loadTask={loadTaskForDag}
+                  onCancel={(taskId) => void stopTask(taskId)}
+                  cancelling={cancellingTaskId === task.id}
+                />
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function InspectorPanel(): JSX.Element {
+  const t = useTranslate();
+  const open = useUiStore((s) => s.inspectorOpen);
+  const activeTab = useUiStore((s) => s.inspectorTab);
+  const selectTab = useUiStore((s) => s.selectInspectorTab);
+
+  return (
     <aside
       className="inspector-panel"
       data-testid="inspector-panel"
@@ -92,7 +162,7 @@ export function InspectorPanel(): JSX.Element {
       aria-label={t('inspector.aria')}
     >
       <div className="inspector-panel__tabs" role="tablist" aria-label={t('inspector.tabs')}>
-        {TABS.map((tab) => (
+        {INSPECTOR_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -106,64 +176,7 @@ export function InspectorPanel(): JSX.Element {
         ))}
       </div>
       <div className="inspector-panel__body">
-        {!booted && !bootError ? (
-          // loading：同构骨架（硬件卡片 / DAG 节点）
-          activeTab === 'hardware' ? (
-            <HwGridSkeleton count={4} />
-          ) : (
-            <DagSkeleton />
-          )
-        ) : activeTab === 'hardware' ? (
-          <HardwareTopology
-            nodes={hardwareNodes}
-            tasks={tasks}
-            history={history}
-            onDeleteTask={deleteTask}
-          />
-        ) : (
-          <div className="inspector-panel__dags">
-            {hasFinishedTasks ? (
-              <div className="inspector-panel__actions">
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  data-testid="clear-task-history"
-                  disabled={clearing}
-                  onClick={() => void clearHistory()}
-                >
-                  {clearing
-                    ? t('inspector.clearing')
-                    : t('inspector.clearHistory')}
-                </button>
-                {clearError ? (
-                  <span className="inspector-panel__error" role="alert">
-                    {t('inspector.clearError', { message: clearError })}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-            {visibleTasks.length === 0 ? (
-              <DagView task={null} />
-            ) : (
-              <>
-                {cancelError ? (
-                  <p className="inspector-panel__error" role="alert">
-                    {t('dag.cancel.error', { message: cancelError })}
-                  </p>
-                ) : null}
-                {visibleTasks.map((task) => (
-                  <DagView
-                    key={task.id}
-                    task={task}
-                    loadTask={loadTaskForDag}
-                    onCancel={(taskId) => void stopTask(taskId)}
-                    cancelling={cancellingTaskId === task.id}
-                  />
-                ))}
-              </>
-            )}
-          </div>
-        )}
+        <InspectorBody tab={activeTab} />
       </div>
     </aside>
   );

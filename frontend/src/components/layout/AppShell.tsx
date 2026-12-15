@@ -1,21 +1,20 @@
 /**
- * AppShell.tsx —— 应用外壳：56px 顶栏 + 三栏主体（design.md §5，v1.1 设置页）。
+ * AppShell.tsx —— 应用外壳：56px 顶栏 + 常驻左侧导航 + 主区页面（v1.24）。
  *
  * 职责：
- *  - 组合 TopBar / SessionSidebar / ChatPanel / InspectorPanel；
- *  - 以 CSS Grid 实现 264px · 流体(max 820px 对话列) · 360px 三栏；
- *  - v1.1 设置页：uiStore.settingsOpen 时以 SettingsPage 覆盖侧栏+对话区
- *    两列（跨 1/3 列），检查器保留在右列；
- *  - 响应式：<1280px 检查器浮层化，<960px 侧栏抽屉化（见 layout.css）。
+ *  - 组合 TopBar / SessionSidebar（在所有页面常驻，通过它切换）；
+ *  - 主区按当前选中项只渲染一个页面：对话（默认）/ 积分 / 设置 /
+ *    分子轨迹 / 硬件拓扑 / 任务 DAG / 分子画板（#/molecule-studio 嵌入）；
+ *  - 响应式：<960px 侧栏抽屉化（见 layout.css）。
  *
  * Props 契约：无 props（全部状态来自全局 store / 子组件自取）。
  * 交互行为：折叠按钮在 TopBar；data-collapsed 供测试与 CSS 断言。
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { TopBar } from './TopBar';
 import { SessionSidebar } from './SessionSidebar';
 import { ChatPanel } from '../chat/ChatPanel';
-import { InspectorPanel } from './InspectorPanel';
+import { InspectorPage } from './InspectorPage';
 import { GlobalErrorBar } from '../common/GlobalErrorBar';
 import { SettingsPage } from '../settings/SettingsPage';
 import { CreditsPage } from '../settings/CreditsPage';
@@ -29,17 +28,16 @@ const MoleculeStudio = lazy(() => import('../molecule-studio/MoleculeStudio'));
 
 export function AppShell(): JSX.Element {
   const t = useTranslate();
-  const [studioOpen, setStudioOpen] = useState(() => window.location.hash === STUDIO_HASH);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
-  const inspectorOpen = useUiStore((s) => s.inspectorOpen);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
+  const studioOpen = useUiStore((s) => s.studioOpen);
+  const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const focusRunId = useUiStore((s) => s.focusRunId);
-  const trajSidebarOpen = useUiStore((s) => s.trajSidebarOpen);
-  const toggleTrajSidebar = useUiStore((s) => s.toggleTrajSidebar);
   const bootError = useAppStore((s) => s.bootError);
   const retryBootstrap = useAppStore((s) => s.retryBootstrap);
 
@@ -59,7 +57,21 @@ export function AppShell(): JSX.Element {
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories, closeTrajectories]);
+  }, [openTrajectories, closeTrajectories, setStudioOpen]);
+
+  // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
+  useEffect(() => {
+    if (!studioOpen) return;
+    if (settingsOpen || creditsOpen || trajectoriesOpen || inspectorPageOpen) {
+      if (typeof window !== 'undefined' && window.location.hash === STUDIO_HASH) {
+        window.history.replaceState(
+          null, '',
+          window.location.pathname + window.location.search,
+        );
+      }
+      setStudioOpen(false);
+    }
+  }, [studioOpen, settingsOpen, creditsOpen, trajectoriesOpen, inspectorPageOpen, setStudioOpen]);
 
   // 地址栏与轨迹页状态同步：打开写 hash（可分享/刷新保留），关闭清除 hash
   // （避免关闭后刷新又被深链拽回轨迹页、看不到对话）。
@@ -82,14 +94,6 @@ export function AppShell(): JSX.Element {
     }
   }, [trajectoriesOpen, focusRunId]);
 
-  if (studioOpen) {
-    return (
-      <Suspense fallback={<main className="auth-page" role="status">{t('studio.loading')}</main>}>
-        <MoleculeStudio />
-      </Suspense>
-    );
-  }
-
   return (
     <div className="app-shell">
       <TopBar />
@@ -100,38 +104,30 @@ export function AppShell(): JSX.Element {
         className={[
           'app-main',
           sidebarCollapsed ? 'app-main--sidebar-collapsed' : '',
-          inspectorOpen ? '' : 'app-main--inspector-collapsed',
         ]
           .filter(Boolean)
           .join(' ')}
       >
+        <SessionSidebar />
         {creditsOpen ? (
           <CreditsPage />
         ) : settingsOpen ? (
           <SettingsPage />
         ) : trajectoriesOpen ? (
-          <>
-            <TrajectoryPage />
-            {trajSidebarOpen ? (
-              <div className="traj-drawer" data-testid="traj-sidebar-drawer">
-                <div
-                  className="traj-drawer__backdrop"
-                  onClick={toggleTrajSidebar}
-                  aria-hidden="true"
-                />
-                <div className="traj-drawer__panel">
-                  <SessionSidebar />
-                </div>
-              </div>
-            ) : null}
-          </>
+          <TrajectoryPage />
+        ) : inspectorPageOpen ? (
+          <InspectorPage />
+        ) : studioOpen ? (
+          <div className="app-main__studio" data-testid="studio-embed">
+            <Suspense
+              fallback={<main className="auth-page" role="status">{t('studio.loading')}</main>}
+            >
+              <MoleculeStudio embedded />
+            </Suspense>
+          </div>
         ) : (
-          <>
-            <SessionSidebar />
-            <ChatPanel />
-          </>
+          <ChatPanel />
         )}
-        <InspectorPanel />
       </div>
     </div>
   );

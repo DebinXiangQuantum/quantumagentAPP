@@ -207,16 +207,16 @@ describe('SettingsPage 四分区', () => {
     });
   });
 
-  it('入口与关闭：AppShell 中设置页覆盖侧栏+对话区，检查器保留', async () => {
+  it('入口与关闭：常驻侧栏保留，主区切换为设置页', async () => {
     render(<AppShell />);
     expect(screen.getByTestId('session-sidebar')).toBeInTheDocument();
     act(() => {
       useUiStore.getState().openSettings();
     });
-    expect(screen.queryByTestId('session-sidebar')).toBeNull();
+    // v1.24：侧栏常驻，主区只显示设置页
+    expect(screen.getByTestId('session-sidebar')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-panel')).toBeNull();
     expect(screen.getByTestId('settings-page')).toBeInTheDocument();
-    expect(screen.getByTestId('inspector-panel')).toBeInTheDocument(); // 检查器保留
     act(() => {
       fireEvent.click(screen.getByTestId('close-settings'));
     });
