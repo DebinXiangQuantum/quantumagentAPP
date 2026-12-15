@@ -17,7 +17,8 @@
 
 ### Changed
 - Runtime：用户取消后 `ToolContext.cancelled_by_user = True` → 本轮剩余工具不再
-  执行、工具循环立即终止（并入正文「已按你的选择取消，未执行后续计算。」）。
+  执行、工具循环立即终止（并入正文「已按你的选择取消，未执行后续计算。」）；
+  dispatch 子专家被取消时把取消信号回传父运行（父循环同样立即终止）。
 - orchestrator / chemflow 提示词新增「确认闸门」流程：分子计算先出结构卡片 →
   代码卡片（emit_artifact type=code）→ query_hardware 说明拟用节点 →
   request_confirmation；只有 confirm 才继续 dispatch/运行计算，cancel 立即停止。
@@ -25,7 +26,7 @@
   会话删除 / 应用关停时把挂起确认按取消收束。
 
 ### Validation
-- 后端 `pytest -q`：767 passed（新增 `tests/test_confirmation.py` 10 项）。
+- 后端 `pytest -q`：768 passed（新增 `tests/test_confirmation.py` 11 项）。
 - 前端 `tsc -b`、`vitest run`：57 文件 426 项通过（新增 ConfirmationPrompt /
   appStore 确认闸门用例）；`npm run build` 通过。
 

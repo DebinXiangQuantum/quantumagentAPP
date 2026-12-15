@@ -182,6 +182,37 @@ class TestRequestConfirmationTool:
         assert "取消" in assistant.content
         assert len(rig.provider.request_log) == 1
 
+    async def test_subagent_cancel_propagates_and_stops_parent(self) -> None:
+        """子专家的确认闸门被取消 → 取消信号回传父运行，父循环也立即终止。"""
+        rig = Rig()
+        registry = _wire_registry(rig)
+        rig.provider = ScriptedTestProvider(
+            {
+                "orchestrator": [
+                    [("tool", "dispatch_agent", {
+                        "agent_id": "algorithm-designer",
+                        "instruction": "算 H2 的能量",
+                    })],
+                    [("text", "不应出现：父运行继续")],
+                ],
+                "algorithm-designer": [
+                    [("tool", "request_confirmation", {"question": "确认？"})],
+                    [("text", "不应出现：子运行继续")],
+                ],
+            }
+        )
+        rig.runtime = AgentRuntime(
+            rig.plugins, lambda ref: rig.provider, rig.tools, rig.bus
+        )
+        rig.tools.bind_dispatcher(rig.runtime.run_subagent)
+        conversation = rig.new_conversation("orchestrator")
+        task = asyncio.create_task(rig.chat(conversation, "帮我算 H2 的能量"))
+        cf_id = await _await_pending(registry)
+        assert registry.resolve(cf_id, "cancel") is True
+        assistant = await asyncio.wait_for(task, 5)
+        assert "取消" in assistant.content
+        assert "不应出现" not in assistant.content
+
     async def test_tool_reports_unavailable_when_no_registry(self) -> None:
         rig = Rig()  # 未注入 confirmations
         rig.provider = ScriptedTestProvider(

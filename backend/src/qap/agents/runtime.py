@@ -277,6 +277,17 @@ class AgentRuntime:
             )
         if failure is not None:
             return {"error": "provider_error", "message": failure}
+        if sub_context.cancelled_by_user:
+            # v1.20：子专家在确认闸门被用户「取消」→ 把取消信号传回父运行
+            # （父循环看到 context.cancelled_by_user 后同样立即收束）。
+            parent.cancelled_by_user = True
+            return {
+                "cancelled": True,
+                "decision": "cancel",
+                "agent_id": plugin.id,
+                "reply": shadow.content,
+                "message": "用户取消了后续计算，请立即停止并简短告知用户已取消。",
+            }
         return {"reply": shadow.content, "agent_id": plugin.id}
 
     # ---------- 主循环（会话运行与子运行共用骨架） ----------
