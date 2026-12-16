@@ -70,7 +70,7 @@ describe('v1.49 卡片布局（chat.css 源文本）', () => {
     expect(chatCss).toContain('.message__artifacts > .artifact-card {');
     expect(chatCss).toMatch(/\.message__artifacts > \.artifact-card \{[^}]*height: auto;/);
     expect(chatCss).toMatch(
-      /\.message__artifacts:has\(> \.artifact-card \+ \.artifact-card\) > \.artifact-card:has\(\.artifact-card__body\) \{[^}]*min-height: 460px;/,
+      /\.message__artifacts:has\(> \.artifact-card \+ \.artifact-card\)\s*> \.artifact-card:has\(\.artifact-card__body\):not\(:last-child:nth-child\(odd\)\) \{[^}]*min-height: 460px;/,
     );
   });
 

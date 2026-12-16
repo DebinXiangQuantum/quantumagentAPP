@@ -164,8 +164,10 @@
   /* v1.49：单卡按内容自适应高度（不再被锁 460，下方不留大片空白） */
   height: auto;
 }
-/* v1.48/v1.49：同排 ≥2 张卡时才锁 460 高——兄弟卡片收起/展开时本卡大小不再跟着变 */
-.message__artifacts:has(> .artifact-card + .artifact-card) > .artifact-card:has(.artifact-card__body) {
+/* v1.48/v1.49/v1.50：同排 ≥2 张卡时才锁 460 高——兄弟卡片收起/展开时本卡大小不再跟着变。
+   落单占满整行的那张（:last-child:nth-child(odd)，如 3 张卡里的第 3 张）不算同排，保持自适应 */
+.message__artifacts:has(> .artifact-card + .artifact-card)
+  > .artifact-card:has(.artifact-card__body):not(:last-child:nth-child(odd)) {
   height: 100%;
   min-height: 460px;
   max-height: 460px;
