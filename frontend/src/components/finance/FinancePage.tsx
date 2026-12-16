@@ -9,8 +9,8 @@
  *      去掉本页自身的标题栏与「在新窗口打开」按钮；量子金融各子页面改由左侧导航的
  *      组内子项切换（iframe src 指向 /quantumFinance<path>）。
  *      v1.38：真机配置页补 min-height:100vh（原先只写 min-height:100% 撑不满 iframe）；
- *      量子芯片页改版：筛选栏 +「芯片列表」横向滑块（一行 4 张、左右箭头 / 计数指示、
- *      滚动吸附）通栏置顶，参数详情铺满下方（原 8 张竖排把页面撑到 2000px 留白）。
+ *      量子芯片页改版：筛选栏 +「芯片列表」横向滑块（一屏 4 张、共 2 页，左右箭头点一次
+ *      翻一页、页码指示、滚动吸附）通栏置顶，参数详情铺满下方（原 8 张竖排撑到 2000px）。
  * Props 契约：无 props。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -59,9 +59,8 @@ export const FRAME_CSS = [
   '.quantum-chips-page .qchip-detail-shell{grid-row:3 !important;grid-column:1 !important}',
   '.qchip-card-grid.qap-chip-slider{display:flex !important;flex-direction:row !important;flex-wrap:nowrap !important;gap:10px !important;overflow-x:auto !important;overflow-y:hidden !important;scroll-snap-type:x mandatory !important;scroll-behavior:smooth !important;min-height:0 !important;padding-bottom:2px !important;-ms-overflow-style:none;scrollbar-width:none}',
   '.qchip-card-grid.qap-chip-slider::-webkit-scrollbar{display:none}',
-  '.qchip-card-grid.qap-chip-slider>*{flex:0 0 calc((100% - 30px)/4) !important;width:auto !important;min-width:0 !important;scroll-snap-align:start !important;scroll-snap-stop:always}',
-  '@media (max-width:1280px){.quantum-chips-page .qchip-card-grid.qap-chip-slider>*{flex-basis:calc((100% - 20px)/3) !important}}',
-  '@media (max-width:980px){.quantum-chips-page .qchip-card-grid.qap-chip-slider>*{flex-basis:calc((100% - 10px)/2) !important}}',
+  '.qchip-card-grid.qap-chip-slider>*{flex:0 0 calc((100% - 30px)/4) !important;width:auto !important;min-width:0 !important;scroll-snap-align:start !important}',
+  '@media (max-width:1000px){.quantum-chips-page .qchip-card-grid.qap-chip-slider>*{flex-basis:calc((100% - 10px)/2) !important}}',
   '@media (max-width:640px){.quantum-chips-page .qchip-card-grid.qap-chip-slider>*{flex-basis:100% !important}}',
   '.qap-chip-slider-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 2px}',
   '.qap-chip-slider-btn{width:28px;height:28px;display:grid;place-items:center;padding:0;border:1px solid #cad7e5;border-radius:8px;background:#fff;color:#003f88;font-size:16px;line-height:1;cursor:pointer}',
@@ -73,26 +72,33 @@ export const FRAME_CSS = [
 const CHIP_SLIDER_CLASS = 'qap-chip-slider';
 const CHIP_NAV_CLASS = 'qap-chip-slider-nav';
 
-/** 一张芯片卡的滚动步长（卡宽 + 10px 间距；无布局时退回容器宽）。 */
-function chipSliderStep(grid: HTMLElement): number {
+/** 滑块分页信息：一屏几张卡、共几页、当前第几页（无布局时退化为 1 卡/页）。 */
+function chipSliderPaging(grid: HTMLElement): { page: number; pages: number } {
+  const total = grid.children.length;
+  if (!total) return { page: 0, pages: 0 };
   const card = grid.firstElementChild as HTMLElement | null;
-  const w = card ? card.getBoundingClientRect().width : 0;
-  return w > 0 ? w + 10 : grid.clientWidth || 1;
+  const cardW = card ? card.getBoundingClientRect().width : 0;
+  const gap = 10;
+  const perView =
+    grid.clientWidth > 0 && cardW > 0
+      ? Math.max(1, Math.round((grid.clientWidth + gap) / (cardW + gap)))
+      : 1;
+  const pages = Math.max(1, Math.ceil(total / perView));
+  const page = Math.min(pages, Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth)) + 1);
+  return { page, pages };
 }
 
-/** 更新滑块计数指示与箭头可用态（不写等值文本，避免 MutationObserver 自触发）。 */
+/** 更新滑块页码指示与箭头可用态（不写等值文本，避免 MutationObserver 自触发）。 */
 function updateChipSliderNav(grid: HTMLElement, nav: HTMLElement): void {
-  const total = grid.children.length;
   const ind = nav.querySelector<HTMLElement>('.qap-chip-slider-ind');
-  if (ind) {
-    const index = total ? Math.min(total, Math.round(grid.scrollLeft / chipSliderStep(grid)) + 1) : 0;
-    const text = total ? `${index} / ${total}` : '';
-    if (ind.textContent !== text) ind.textContent = text;
-    const prev = nav.querySelector<HTMLButtonElement>('[data-dir="-1"]');
-    const next = nav.querySelector<HTMLButtonElement>('[data-dir="1"]');
-    if (prev) prev.disabled = index <= 1;
-    if (next) next.disabled = index >= total;
-  }
+  if (!ind) return;
+  const { page, pages } = chipSliderPaging(grid);
+  const text = pages ? `${page} / ${pages}` : '';
+  if (ind.textContent !== text) ind.textContent = text;
+  const prev = nav.querySelector<HTMLButtonElement>('[data-dir="-1"]');
+  const next = nav.querySelector<HTMLButtonElement>('[data-dir="1"]');
+  if (prev) prev.disabled = page <= 1;
+  if (next) next.disabled = page >= pages;
 }
 
 /** 把量子芯片「芯片列表」增强为轮播滑块（同源 iframe 文档内调用）。 */
@@ -120,7 +126,7 @@ export function enhanceChipsSlider(doc: Document): void {
     const ind = doc.createElement('span');
     ind.className = 'qap-chip-slider-ind';
     const step = (dir: number): void => {
-      const delta = chipSliderStep(grid) * dir;
+      const delta = Math.max(1, grid.clientWidth) * dir;
       if (typeof grid.scrollBy === 'function') grid.scrollBy({ left: delta, behavior: 'smooth' });
       else grid.scrollLeft += delta;
     };
