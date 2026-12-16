@@ -16,6 +16,7 @@ import { SessionSidebar } from './SessionSidebar';
 import { ConversationPanel } from './ConversationPanel';
 import { ChatPanel } from '../chat/ChatPanel';
 import { InspectorPage } from './InspectorPage';
+import { FinancePage } from '../finance/FinancePage';
 import { GlobalErrorBar } from '../common/GlobalErrorBar';
 import { SettingsPage } from '../settings/SettingsPage';
 import { CreditsPage } from '../settings/CreditsPage';
@@ -34,6 +35,7 @@ export function AppShell(): JSX.Element {
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
+  const financePageOpen = useUiStore((s) => s.financePageOpen);
   const studioOpen = useUiStore((s) => s.studioOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
@@ -63,7 +65,7 @@ export function AppShell(): JSX.Element {
   // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
   useEffect(() => {
     if (!studioOpen) return;
-    if (settingsOpen || creditsOpen || trajectoriesOpen || inspectorPageOpen) {
+    if (settingsOpen || creditsOpen || trajectoriesOpen || inspectorPageOpen || financePageOpen) {
       if (typeof window !== 'undefined' && window.location.hash === STUDIO_HASH) {
         window.history.replaceState(
           null, '',
@@ -72,7 +74,7 @@ export function AppShell(): JSX.Element {
       }
       setStudioOpen(false);
     }
-  }, [studioOpen, settingsOpen, creditsOpen, trajectoriesOpen, inspectorPageOpen, setStudioOpen]);
+  }, [studioOpen, settingsOpen, creditsOpen, trajectoriesOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
 
   // 地址栏与轨迹页状态同步：打开写 hash（可分享/刷新保留），关闭清除 hash
   // （避免关闭后刷新又被深链拽回轨迹页、看不到对话）。
@@ -118,6 +120,8 @@ export function AppShell(): JSX.Element {
           <TrajectoryPage />
         ) : inspectorPageOpen ? (
           <InspectorPage />
+        ) : financePageOpen ? (
+          <FinancePage />
         ) : studioOpen ? (
           <div className="app-main__studio" data-testid="studio-embed">
             <Suspense

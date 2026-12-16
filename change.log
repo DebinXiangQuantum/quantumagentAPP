@@ -1,3 +1,24 @@
+## 2026-12-16 量子金融平台合并为左侧导航功能（v1.29）
+
+### Added
+- 左侧导航新增「量子金融」（`nav-finance`），主区渲染 `FinancePage`（`finance-page` /
+  `finance-frame`）：以 iframe 嵌入量子金融平台（默认同源 `/quantumFinance/`，
+  `VITE_QFINANCE_URL` 可覆盖），头部有标题/副标题与「在新窗口打开」链接（`finance-open-new`）。
+- 后端新增同源反向代理 `qap/api/finance_proxy.py`：代理 `/quantumFinance`（307 补斜杠）、
+  `/quantumFinance/{rest:path}`、`/janus`、`/janus/{rest:path}` → 上游 `QAP_QFINANCE_UPSTREAM`
+  （默认 `https://janusq.zju.edu.cn`）；剥离逐跳头、透传 Set-Cookie、60s 超时，上游失败
+  返回 502 JSON「量子金融平台暂不可用，请稍后再试」。同源代理避免浏览器拦截内网 iframe。
+- `uiStore` 新增 `financePageOpen` 与 `openFinancePage/closeFinancePage`；`AppShell` 支持渲染
+  金融页；`TopBar` 居中标题支持 `nav.finance`；i18n（zh/en/ja）新增 `nav.finance`、
+  `finance.title` / `finance.subtitle` / `finance.openInNewWindow`。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 438 项通过（新增 `FinancePage.test.tsx` 与
+  `SessionSidebar` / `AppShell` 导航用例），`npm run build` 通过。
+- 后端 `pytest -q` 776 项通过（新增 `tests/test_finance_proxy.py` 4 项，MockTransport 注入）。
+- 已部署前端 dist 与后端并重启；线上 `curl` 验证 `/quantumFinance/` 200、`/janus/stock-data/status`
+  200；Playwright 截图确认左侧「量子金融」点击后 iframe 内量子金融平台正常显示。
+
 ## 2026-12-15 会话列表移到对话右侧，左侧只留竖排导航（v1.28）
 
 ### Changed

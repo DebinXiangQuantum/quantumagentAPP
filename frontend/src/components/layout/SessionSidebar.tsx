@@ -94,6 +94,16 @@ function DagNavIcon(): JSX.Element {
   );
 }
 
+function FinanceNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 13.5h12" strokeWidth="1.3" strokeLinecap="round" className="svg-stroke-current" />
+      <path d="M2.5 10.5l3.2-3.2 2.4 2 3.1-4.1 2.3 2" fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className="svg-stroke-current" />
+      <circle cx="12.5" cy="3.5" r="1.4" className="svg-fill-current" />
+    </svg>
+  );
+}
+
 export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
@@ -108,6 +118,9 @@ export function SessionSidebar(): JSX.Element {
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
+  const financePageOpen = useUiStore((s) => s.financePageOpen);
+  const openFinancePage = useUiStore((s) => s.openFinancePage);
+  const closeFinancePage = useUiStore((s) => s.closeFinancePage);
   const studioOpen = useUiStore((s) => s.studioOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openHardwarePage = useUiStore((s) => s.openHardwarePage);
@@ -144,7 +157,7 @@ export function SessionSidebar(): JSX.Element {
         <button
           type="button"
           className={`sidebar-nav__item${
-            !settingsOpen && !creditsOpen && !trajectoriesOpen && !inspectorPageOpen && !studioOpen
+            !settingsOpen && !creditsOpen && !trajectoriesOpen && !inspectorPageOpen && !financePageOpen && !studioOpen
               ? ' sidebar-nav__item--active'
               : ''
           }`}
@@ -154,6 +167,7 @@ export function SessionSidebar(): JSX.Element {
             closeCredits();
             closeTrajectories();
             closeInspectorPage();
+            closeFinancePage();
             leaveStudio();
           }}
         >
@@ -222,6 +236,18 @@ export function SessionSidebar(): JSX.Element {
         >
           <DagNavIcon />
           <span className="truncate">{t('inspector.tab.dag')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${financePageOpen ? ' sidebar-nav__item--active' : ''}`}
+          data-testid="nav-finance"
+          onClick={() => {
+            leaveStudio();
+            openFinancePage();
+          }}
+        >
+          <FinanceNavIcon />
+          <span className="truncate">{t('nav.finance')}</span>
         </button>
       </nav>
       <div className="session-sidebar__footer">

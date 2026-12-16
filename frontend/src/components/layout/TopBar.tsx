@@ -64,6 +64,7 @@ export function TopBar(): JSX.Element {
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const studioOpen = useUiStore((s) => s.studioOpen);
+  const financePageOpen = useUiStore((s) => s.financePageOpen);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
@@ -107,9 +108,11 @@ export function TopBar(): JSX.Element {
                 ? t('nav.trajectories')
                 : inspectorPageOpen
                   ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
-                  : studioOpen
-                    ? t('nav.studio')
-                    : t('nav.overview')}
+                  : financePageOpen
+                    ? t('nav.finance')
+                    : studioOpen
+                      ? t('nav.studio')
+                      : t('nav.overview')}
         </span>
       </div>
 

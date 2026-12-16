@@ -164,6 +164,11 @@ cancel 立即停止后续计算（Runtime 直接结束工具循环）；默认 6
 外壳进一步对齐 LangSmith（v1.27）：蓝色强调色（侧栏激活态/引导页/外壳主按钮）、
 侧栏工作区网格图标与更窄侧栏、引导页左上「+ 新对话」按钮（引导态隐藏底部输入框）。
 对话页（v1.28）：会话列表移到对话区右侧（ConversationPanel），左侧只保留竖排导航。
+量子金融（v1.29）：左侧导航新增「量子金融」，主区用 iframe 嵌入量子金融平台。
+浏览器不能直接加载内网地址的 iframe，故后端提供同源反向代理：`/quantumFinance/`
+（页面与静态资源）和 `/janus/`（该平台 API）转发到 `QAP_QFINANCE_UPSTREAM`
+（默认 `https://janusq.zju.edu.cn`），前端可用 `VITE_QFINANCE_URL` 覆盖 iframe 地址。
+量子金融是独立系统，其登录态与本平台相互独立。
 
 或构建后由后端同源托管：
 

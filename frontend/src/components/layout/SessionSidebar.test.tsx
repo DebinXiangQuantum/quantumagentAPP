@@ -34,6 +34,16 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().inspectorPageOpen).toBe(false);
   });
 
+  it('左侧导航含「量子金融」，点击打开金融页并高亮', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('nav-finance'));
+    expect(useUiStore.getState().financePageOpen).toBe(true);
+    expect(screen.getByTestId('nav-finance')).toHaveClass('sidebar-nav__item--active');
+    fireEvent.click(screen.getByTestId('nav-credits'));
+    expect(useUiStore.getState().financePageOpen).toBe(false);
+  });
+
   it('分子画板页也保留侧栏：点击其它导航会清除画板地址', () => {
     useUiStore.getState().resetForTest();
     useUiStore.setState({ studioOpen: true });

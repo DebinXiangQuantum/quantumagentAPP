@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from qap import __version__
 from qap.api.errors import qap_error_handler
+from qap.api.finance_proxy import router as finance_proxy_router
 from qap.api.routers import api_router
 from qap.api.state import AppState, build_app_state
 from qap.core.config import AppConfig, LoadedConfig, load_config_with_sources
@@ -108,6 +109,8 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(api_router)
+    # v1.29：量子金融平台同源代理（/quantumFinance/、/janus/），须在静态兜底前注册。
+    app.include_router(finance_proxy_router)
     app.add_exception_handler(QapError, qap_error_handler)
     # v1.9 部署：前端静态托管（同源——SPA 无客户端路由，直接 index.html
     # 兜底即可；QAP_FRONTEND_DIR 环境变量指向构建产物 dist/ 时启用）。

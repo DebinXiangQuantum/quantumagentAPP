@@ -45,6 +45,13 @@ describe('AppShell 常驻侧栏 + 主区页面切换', () => {
     expect(useUiStore.getState().inspectorTab).toBe('hardware');
   });
 
+  it('左侧导航「量子金融」进入金融页', () => {
+    render(<AppShell />);
+    fireEvent.click(screen.getByTestId('nav-finance'));
+    expect(screen.getByTestId('finance-page')).toBeInTheDocument();
+    expect(screen.getByTestId('finance-frame')).toBeInTheDocument();
+  });
+
   it('点击左侧导航切换主区，侧栏始终常驻', () => {
     render(<AppShell />);
     fireEvent.click(screen.getByTestId('nav-credits'));
