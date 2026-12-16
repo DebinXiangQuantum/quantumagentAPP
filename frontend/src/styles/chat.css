@@ -307,8 +307,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--border-default);
+  /* v1.42：输入框放大成圆角卡片（参考豆包：更大更醒目） */
+  margin: var(--space-8) 0 var(--space-4);
+  padding: var(--space-12) var(--space-12) var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.message-input:focus-within {
+  border-color: var(--shell-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-accent) 14%, transparent);
 }
 .message-input__row {
   display: flex;
@@ -317,9 +326,11 @@
 }
 .message-input__textarea {
   resize: none;
-  min-height: 40px;
-  max-height: 172px; /* ≈ 8 行 */
+  min-height: 64px;
+  max-height: 240px; /* ≈ 10 行 */
   font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  background: transparent;
 }
 .message-input__send {
   flex-shrink: 0;
@@ -353,8 +364,8 @@
   flex-wrap: wrap; /* 窄对话列下工具条可换行，不压缩选择器到 0 宽 */
 }
 .message-input__attach {
-  width: 32px;
-  height: 28px;
+  width: 34px;
+  height: 32px;
   padding: 0;
   font-size: var(--fs-body-lg);
   line-height: 1;
@@ -368,8 +379,8 @@
 }
 .message-input__send {
   flex-shrink: 0;
-  height: 28px;
-  padding: 0 var(--space-12);
+  height: 32px;
+  padding: 0 var(--space-16);
 }
 
 /* 附件条（composer 预览 + 用户消息气泡内嵌共用） */

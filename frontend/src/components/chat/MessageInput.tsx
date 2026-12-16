@@ -2,7 +2,7 @@
  * MessageInput.tsx —— v1.3 composer（design.md §5 输入区工具条 + §5.2 附件）。
  *
  * 结构（对齐主流 Agent 对话页形态）：
- *  - 多行文本输入（Enter 发送 / Shift+Enter 换行，自适应增高 cap 8 行）；
+ *  - 多行文本输入（Enter 发送 / Shift+Enter 换行，自适应增高 cap 10 行；v1.42 输入框放大为圆角卡片）；
  *  - 附件预览条（缩略图/文件卡 ×，可移除——AttachmentStrip 复用）；
  *  - 底部工具条：左 ＋附件（file input：image/* + 任意）；中 模型▾ 思考▾
  *    （v1.2 从顶栏迁入；切模型思考跟随渠道 default_thinking，联动在 store）；
@@ -21,7 +21,7 @@ import { THINKING_LEVELS, parseThinkingLevel } from '../../types/domain';
 import type { AttachmentMeta } from '../../types/domain';
 import { AttachmentStrip } from './AttachmentStrip';
 
-const MAX_INPUT_ROWS = 8;
+const MAX_INPUT_ROWS = 10;
 /** 单行高度 = fs-body × lh-body（token 派生，避免硬编码行高）。 */
 const ROW_HEIGHT_PX =
   parseFloat(TOKENS.fontSize.body) * parseFloat(TOKENS.lineHeight.body);

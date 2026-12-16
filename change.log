@@ -1,3 +1,17 @@
+## 2026-12-16 对话框放大：输入框圆角大卡片 + 对话列 820 → 900（v1.42）
+
+### Changed
+- 对话列 `--chat-max-width` 820 → 900px（"对话框放大点"）。
+- 输入区 `.message-input` 改为圆角卡片（边框 + 14px 圆角 + 内边距 + 聚焦高亮），
+  不再是扁平顶部分隔线；textarea `min-height` 40 → 64px、`max-height` 172 → 240px、
+  字号提到正文字号；自适应增高上限 `MAX_INPUT_ROWS` 8 → 10。
+- 附件 / 发送按钮 28 → 32px 高，发送按钮左右内边距加大。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过（tokens 用例断言 900px）；
+  `npm run build` 通过。
+- 部署后 Playwright（1500×950）：输入框 852×126、textarea 高 64；对话列 900 居中。
+
 ## 2026-12-16 对话页对齐豆包阅读列 + 缩小内容卡片（v1.41）
 
 ### Changed
