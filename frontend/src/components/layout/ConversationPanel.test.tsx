@@ -52,4 +52,10 @@ describe('ConversationPanel 会话列表', () => {
     fireEvent.click(screen.getByText('H2 分子 VQE 基态能量'));
     expect(useAppStore.getState().activeConversationId).toBe('c-1');
   });
+
+  it('v1.44：点收起按钮 → conversationPanelOpen=false', () => {
+    render(<ConversationPanel />);
+    fireEvent.click(screen.getByTestId('conversation-panel-close'));
+    expect(useUiStore.getState().conversationPanelOpen).toBe(false);
+  });
 });

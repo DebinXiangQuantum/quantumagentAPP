@@ -19,6 +19,7 @@ export function ConversationPanel(): JSX.Element {
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeInspectorPage = useUiStore((s) => s.closeInspectorPage);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
+  const setConversationPanelOpen = useUiStore((s) => s.setConversationPanelOpen);
   const conversations = useAppStore((s) => s.conversations);
   const agents = useAppStore((s) => s.agents);
   const activeCid = useAppStore((s) => s.activeConversationId);
@@ -73,6 +74,16 @@ export function ConversationPanel(): JSX.Element {
           title={t('sidebar.newTitle')}
         >
           {t('sidebar.new')}
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm conversation-panel__close"
+          data-testid="conversation-panel-close"
+          onClick={() => setConversationPanelOpen(false)}
+          aria-label={t('sidebar.title')}
+          title={t('sidebar.title')}
+        >
+          ›
         </button>
       </div>
       <div className="conversation-panel__list" data-testid="conversation-list">

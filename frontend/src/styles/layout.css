@@ -363,6 +363,10 @@
     display: none;
   }
 }
+/* v1.44：会话列表可收起（「查看旧对话」再打开） */
+.chat-workspace--no-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 /* ============ 检查器 ============ */
 .inspector-panel {

@@ -90,6 +90,8 @@ export const en: Record<string, string> = {
   'hero.newChat.desc': 'Create a session and ask the Agent your first question.',
   'hero.studio.title': 'Open Molecule Studio',
   'hero.studio.desc': 'Draw molecules, inspect 3D structures, preview QCL code.',
+  'hero.history.title': 'View past conversations',
+  'hero.history.desc': 'Open the conversation list and continue an earlier chat.',
 
   // —— Chat ——
   'chat.aria': 'Conversation',

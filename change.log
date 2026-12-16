@@ -1,3 +1,20 @@
+## 2026-12-16 对话引导页改两张卡：进入新对话 / 查看旧对话（v1.44）
+
+### Changed
+- `ChatHero` 去掉「打开分子画板」卡片（及 `onOpenStudio` prop），第二张改为「查看旧对话」
+  （`hero-view-history`）；两张卡仍一行两列。中文标题「开始新对话」→「进入新对话」。
+- 新增 `uiStore.conversationPanelOpen`（默认 true）/ `setConversationPanelOpen`：
+  右侧会话列表可收起（ConversationPanel 头部新增 `›` 收起按钮 `conversation-panel-close`），
+  点「查看旧对话」重新打开；`AppShell` 在关闭时不渲染 ConversationPanel 并加
+  `.chat-workspace--no-panel`（单列）。
+- i18n 新增 `hero.history.title/desc`（zh/en/ja）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过（ChatHero 用例改为两卡/no 画板；
+  ConversationPanel 新增收起用例）；`npm run build` 通过。
+- 部署后 Playwright：引导页 hero 两张卡（hero-view-history 1 个，hero-open-studio 0 个）；
+  收起列表 → 点「查看旧对话」→ 会话列表恢复。
+
 ## 2026-12-16 量子金融下拉箭头与条目一体；点一下进首页、再点一下展开（v1.43）
 
 ### Changed

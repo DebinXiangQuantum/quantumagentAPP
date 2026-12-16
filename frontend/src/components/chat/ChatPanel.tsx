@@ -16,6 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../store/appStore';
+import { useUiStore } from '../../store/uiStore';
 import type { Message } from '../../types/domain';
 import { MessageBubble } from './MessageBubble';
 import { ArtifactCard } from './ArtifactCard';
@@ -53,6 +54,7 @@ export function ChatPanel(): JSX.Element {
   const clearStreamError = useAppStore((s) => s.clearStreamError);
   const sendMessage = useAppStore((s) => s.sendMessage);
   const createConversation = useAppStore((s) => s.createConversation);
+  const setConversationPanelOpen = useUiStore((s) => s.setConversationPanelOpen);
 
   const flowRef = useRef<HTMLDivElement | null>(null);
   const followRef = useRef(true);
@@ -139,9 +141,7 @@ export function ChatPanel(): JSX.Element {
           {activeCid === null ? (
             <ChatHero
               onNewChat={() => void createConversation()}
-              onOpenStudio={() => {
-                window.location.hash = '#/molecule-studio';
-              }}
+              onViewHistory={() => setConversationPanelOpen(true)}
             />
           ) : messagesLoading ? (
             <MessageListSkeleton count={2} />

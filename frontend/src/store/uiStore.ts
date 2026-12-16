@@ -92,6 +92,8 @@ export interface UiState {
   financePath: string;
   /** v1.39：量子金融子导航（下拉卡片）是否展开（点导航右侧小箭头才展开） */
   financeSubnavOpen: boolean;
+  /** v1.44：对话区右侧会话列表是否展开（引导页「查看旧对话」会重新打开） */
+  conversationPanelOpen: boolean;
   /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
   focusRunId: string | null;
   /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
@@ -120,6 +122,7 @@ export interface UiState {
   closeFinancePage: () => void;
   setFinancePath: (path: string) => void;
   setFinanceSubnavOpen: (open: boolean) => void;
+  setConversationPanelOpen: (open: boolean) => void;
   toggleTrajSidebar: () => void;
   setTheme: (theme: ThemeId) => void;
   setLanguage: (language: Language) => void;
@@ -141,6 +144,7 @@ export const useUiStore = create<UiState>((set) => ({
   financePageOpen: false,
   financePath: '/home',
   financeSubnavOpen: false,
+  conversationPanelOpen: true,
   focusRunId: null,
   trajSidebarOpen: false,
   theme: parseTheme(readStored(THEME_STORAGE)),
@@ -209,6 +213,7 @@ export const useUiStore = create<UiState>((set) => ({
   closeFinancePage: () => set({ financePageOpen: false, financeSubnavOpen: false }),
   setFinancePath: (path: string) => set({ financePath: path }),
   setFinanceSubnavOpen: (open: boolean) => set({ financeSubnavOpen: open }),
+  setConversationPanelOpen: (open: boolean) => set({ conversationPanelOpen: open }),
   toggleTrajSidebar: () => set((s) => ({ trajSidebarOpen: !s.trajSidebarOpen })),
   setTheme: (theme) => {
     writeStored(THEME_STORAGE, theme);
@@ -262,8 +267,10 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
-      financePageOpen: false, financeSubnavOpen: false,
+      financePageOpen: false,
       financePath: '/home',
+      financeSubnavOpen: false,
+      conversationPanelOpen: true,
       focusRunId: null,
       trajSidebarOpen: false,
       theme: 'light',

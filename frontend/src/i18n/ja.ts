@@ -90,6 +90,8 @@ export const ja: Record<string, string> = {
   'hero.newChat.desc': 'セッションを作成し、Agent に最初の質問をします。',
   'hero.studio.title': '分子ボードを開く',
   'hero.studio.desc': '分子を描画し、3D 構造を確認し、QCL コードをプレビューします。',
+  'hero.history.title': '過去の会話を見る',
+  'hero.history.desc': '会話一覧を開き、以前の会話を続けます。',
 
   // —— 対話エリア ——
   'chat.aria': '対話エリア',

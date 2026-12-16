@@ -37,6 +37,7 @@ export function AppShell(): JSX.Element {
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
   const studioOpen = useUiStore((s) => s.studioOpen);
+  const conversationPanelOpen = useUiStore((s) => s.conversationPanelOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
@@ -131,9 +132,12 @@ export function AppShell(): JSX.Element {
             </Suspense>
           </div>
         ) : (
-          <div className="chat-workspace" data-testid="chat-workspace">
+          <div
+            className={`chat-workspace${conversationPanelOpen ? '' : ' chat-workspace--no-panel'}`}
+            data-testid="chat-workspace"
+          >
             <ChatPanel />
-            <ConversationPanel />
+            {conversationPanelOpen ? <ConversationPanel /> : null}
           </div>
         )}
       </div>

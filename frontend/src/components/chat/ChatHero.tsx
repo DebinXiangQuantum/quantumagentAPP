@@ -2,11 +2,11 @@
  * ChatHero.tsx —— 对话主区引导页（v1.23 LangSmith 风格空态）。
  *
  * 职责：无激活会话时，在对话区中央给出引导——图标徽标 + 标题 + 副标题 +
- * 两张入口卡片（开始新对话 / 打开分子画板）；对应 LangSmith 的
- * 「How do you want to start?」空态。
+ * 两张入口卡片（进入新对话 / 查看旧对话，v1.44 去掉「打开分子画板」）；
+ * 对应 LangSmith 的「How do you want to start?」空态。
  * Props 契约：
- *  - onNewChat: 点击「开始新对话」→ 调 appStore.createConversation()
- *  - onOpenStudio: 点击「打开分子画板」→ 跳 #/molecule-studio
+ *  - onNewChat: 点击「进入新对话」→ 调 appStore.createConversation()
+ *  - onViewHistory: 点击「查看旧对话」→ 打开右侧历史会话列表
  */
 import { useTranslate } from '../../i18n';
 
@@ -23,7 +23,7 @@ function SparkIcon(): JSX.Element {
   );
 }
 
-export function ChatHero(props: { onNewChat: () => void; onOpenStudio: () => void }): JSX.Element {
+export function ChatHero(props: { onNewChat: () => void; onViewHistory: () => void }): JSX.Element {
   const t = useTranslate();
   return (
     <div className="chat-hero" data-testid="chat-hero">
@@ -59,21 +59,31 @@ export function ChatHero(props: { onNewChat: () => void; onOpenStudio: () => voi
         <button
           type="button"
           className="chat-hero__card"
-          data-testid="hero-open-studio"
-          onClick={props.onOpenStudio}
+          data-testid="hero-view-history"
+          onClick={props.onViewHistory}
         >
           <span className="chat-hero__card-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 20 20">
-              <circle cx="5" cy="5.5" r="2" className="svg-fill-current" />
-              <circle cx="15" cy="5.5" r="2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
-              <circle cx="10" cy="15" r="2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
-              <line x1="6.4" y1="6.9" x2="8.7" y2="13.2" strokeWidth="1.4" className="svg-stroke-current" />
-              <line x1="13.6" y1="6.9" x2="11.3" y2="13.2" strokeWidth="1.4" className="svg-stroke-current" />
+              <path
+                d="M4 4.5h12M4 8.5h12M4 12.5h8"
+                fill="none"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                className="svg-stroke-current"
+              />
+              <circle cx="15" cy="14.5" r="2.4" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+              <path
+                d="M15 13.3v1.3l.9.8"
+                fill="none"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                className="svg-stroke-current"
+              />
             </svg>
           </span>
           <span className="chat-hero__card-body">
-            <span className="chat-hero__card-title">{t('hero.studio.title')}</span>
-            <span className="chat-hero__card-desc">{t('hero.studio.desc')}</span>
+            <span className="chat-hero__card-title">{t('hero.history.title')}</span>
+            <span className="chat-hero__card-desc">{t('hero.history.desc')}</span>
           </span>
           <span className="chat-hero__card-arrow" aria-hidden="true">→</span>
         </button>

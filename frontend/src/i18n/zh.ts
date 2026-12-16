@@ -88,10 +88,12 @@ export const zh: Record<string, string> = {
   'hero.newChatShort': '新对话',
   'hero.title': '你想从哪里开始？',
   'hero.hint': '选择一条路径，开始使用 QuantumAgent。',
-  'hero.newChat.title': '开始新对话',
+  'hero.newChat.title': '进入新对话',
   'hero.newChat.desc': '创建会话，向 Agent 提出你的第一个问题。',
   'hero.studio.title': '打开分子画板',
   'hero.studio.desc': '绘制分子、查看 3D 结构、预检 QCL 代码。',
+  'hero.history.title': '查看旧对话',
+  'hero.history.desc': '打开历史会话列表，继续之前的对话。',
 
   // —— 对话区 ——
   'chat.aria': '对话区',
