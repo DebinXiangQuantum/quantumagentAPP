@@ -34,6 +34,13 @@ _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 _EMAIL_MAX_LEN = 254
 
 
+def _duplicate_identifier_message(identifier: str) -> str:
+    """重复注册的统一中文提示（重复邮箱直接提示已注册过）。"""
+    if "@" in identifier:
+        return "该邮箱已注册过，请直接登录"
+    return "该用户名已被注册"
+
+
 @dataclass(frozen=True)
 class AuthPrincipal:
     """一次有效会话解析出的用户身份。"""
@@ -113,7 +120,7 @@ class AuthService:
         self._validate_password(password)
         key = normalized_name.casefold()
         if self._store.get_user_by_key(key) is not None:
-            raise ConflictError(f"username {normalized_name!r} is already registered")
+            raise ConflictError(_duplicate_identifier_message(normalized_name))
 
         user_id = f"usr-{secrets.token_hex(8)}"
         tenant_id = f"u-{user_id[4:]}"
@@ -136,7 +143,7 @@ class AuthService:
         try:
             self._store.add_user(user)
         except ValueError as exc:
-            raise ConflictError(f"username {normalized_name!r} is already registered") from exc
+            raise ConflictError(_duplicate_identifier_message(normalized_name)) from exc
         self._ensure_tenant(user)
         return self._issue_session(user)
 

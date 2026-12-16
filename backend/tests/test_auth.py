@@ -335,11 +335,13 @@ class TestEmailLogin:
             json={"email": email, "password": "correct-horse-1", "verification_code": code},
         )
         assert ok.status_code == 201, ok.text
+        # 重复邮箱注册：明确提示「已注册过」（409，先于验码拒绝）
         reused = await auth_bundle.http.post(
             "/api/v1/auth/register",
             json={"email": email, "password": "correct-horse-1", "verification_code": code},
         )
-        assert reused.status_code == 422, reused.text
+        assert reused.status_code == 409, reused.text
+        assert "已注册" in reused.json()["error"]["message"]
 
     async def test_duplicate_email_send_code_conflict(self, auth_bundle: ClientBundle) -> None:
         email = "bob@example.com"
@@ -353,6 +355,7 @@ class TestEmailLogin:
             json={"email": "BOB@Example.com", "purpose": "register"},
         )
         assert dup.status_code == 409
+        assert "已注册" in dup.json()["error"]["message"]
 
     async def test_invalid_email_rejected(self, auth_bundle: ClientBundle) -> None:
         bad = await auth_bundle.http.post(

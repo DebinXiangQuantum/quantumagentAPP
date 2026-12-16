@@ -1,3 +1,17 @@
+## 2026-12-16 重复邮箱注册提示「已注册过」（v1.31）
+
+### Changed
+- 注册链路统一中文重复提示：`/auth/email/send-code` 与 `/auth/register` 对已注册
+  邮箱返回 409 `{"error":{"code":"conflict","message":"该邮箱已注册过，请直接登录"}}`；
+  `AuthService.register` 的冲突文案也改为中文（邮箱 → 该邮箱已注册过，请直接登录；
+  历史用户名 → 该用户名已被注册）。
+- `/auth/register` 把「重复邮箱」判定提前到验证码校验之前：重复注册直接提示已注册，
+  不再先报「验证码错误/已过期」。
+
+### Validation
+- 后端 `pytest -q` 781 项通过（更新 `tests/test_auth.py`：重复注册断言 409 + 文案）。
+- 线上 `curl` 验证：已注册邮箱的 send-code 与 register 均返回 409「该邮箱已注册过，请直接登录」。
+
 ## 2026-12-16 量子金融登录合并（SSO）（v1.30）
 
 ### Added

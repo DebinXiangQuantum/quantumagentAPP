@@ -81,7 +81,7 @@ async def send_email_code(
     email = payload.email.strip()
     state.auth.validate_email(email)
     if state.auth.identifier_exists(email):
-        raise ConflictError(f"email {email!r} is already registered")
+        raise ConflictError("该邮箱已注册过，请直接登录")
     await asyncio.to_thread(state.email_verification.issue, email, payload.purpose)
     return {
         "sent": True,
@@ -103,6 +103,9 @@ async def register(payload: RegisterRequest, state: AppState = Depends(get_state
         raise ValidationFailed("email is required")
     if "@" in identifier:
         state.auth.validate_email(identifier)
+        # 重复邮箱在验码前即拒绝，给出「已注册过」的明确提示
+        if state.auth.identifier_exists(identifier):
+            raise ConflictError("该邮箱已注册过，请直接登录")
         if state.email_verification.enabled:
             if not (payload.verification_code or "").strip():
                 raise ValidationFailed("verification_code is required")
