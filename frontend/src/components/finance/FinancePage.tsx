@@ -19,9 +19,31 @@ import { DEFAULT_FINANCE_URL, financeUrlFor } from './financeRoutes';
 
 export { DEFAULT_FINANCE_URL };
 
-/** 隐藏量子金融自带顶栏并把主内容撑满 iframe（同源注入，路由切换后仍生效）。 */
+/**
+ * 隐藏量子金融自带顶栏并把主内容撑满 iframe（同源注入，路由切换后仍生效）。
+ * v1.37：量子金融各子页面按「上方有 72px/64px 顶栏」写死视口高度
+ * （calc(100vh - 72px)），顶栏隐藏后底部会空出一截；这里用 !important 覆盖为
+ * 100vh（后端代理也已改写其 CSS，这里兜底浏览器缓存的旧 CSS）。
+ */
 const FRAME_STYLE_ID = 'qap-finance-embed-style';
-const FRAME_CSS = '.top-bar{display:none !important}.main-content{height:100vh !important}';
+const FRAME_CSS = [
+  '.top-bar{display:none !important}',
+  '.main-content{height:100vh !important}',
+  '.quantum-code-page{height:100vh !important;max-height:100vh !important}',
+  [
+    '.financial-programming-page',
+    '.quantum-benchmark-page',
+    '.quantum-chips-page',
+    '.stock-data-import-page',
+    '.portfolio-optimization-page',
+    '.quantum-finance-page',
+    '.defi-management-page',
+    '.dimensionality-reduction-page',
+    '.index-tracking-page',
+    '.volume-reversal-page',
+    '.icbc-ffmbm-demo-page',
+  ].join(',') + '{min-height:100vh !important}',
+].join('');
 
 function injectFrameStyle(frame: HTMLIFrameElement | null): void {
   try {

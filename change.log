@@ -1,3 +1,18 @@
+## 2026-12-16 量子金融子页面高度：兜底浏览器缓存的旧 CSS（v1.37）
+
+### Fixed
+- 上游对 hashed CSS 返回 `cache-control: immutable, max-age=1y`，v1.36 改写的 CSS
+  被浏览器缓存后仍用旧的 `calc(100vh - 72px)` → 子页面底部仍空一截。
+- `finance_proxy` 改写 CSS 后改发 `cache-control: no-store` 并去掉
+  `etag/expires/last-modified`；`FinancePage` 的同源注入样式补充 `!important`
+  的页面高度覆盖（`.quantum-code-page` height/max-height、各 `*-page` min-height
+  → 100vh），即使命中旧缓存也能撑满 iframe。
+
+### Validation
+- 后端 `pytest -q` 782 项通过（新增断言：CSS 响应 `no-store`、无 etag）。
+- Playwright 模拟旧缓存（路由把 CSS 还原为 `calc(100vh - 72px)`）后量子编程页
+  `.quantum-code-page` 高度仍为 894 = iframe innerHeight。
+
 ## 2026-12-16 适配量子金融子页面高度（重写其 CSS 视口高度）（v1.36）
 
 ### Fixed

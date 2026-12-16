@@ -105,6 +105,11 @@ async def _proxy(request: Request) -> Response:
     content = upstream.content
     if _is_css(upstream.headers):
         content = rewrite_css(content)
+        # 上游对 hashed CSS 设了 immutable 长缓存；我们改了内容，必须让浏览器重新取
+        # （否则旧缓存里还是 calc(100vh - 72px)，页面底部会空一截）。
+        for header in ("etag", "expires", "last-modified"):
+            out_headers.pop(header, None)
+        out_headers["cache-control"] = "no-store"
     response = Response(
         content=content,
         status_code=upstream.status_code,

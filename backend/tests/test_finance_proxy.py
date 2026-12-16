@@ -100,5 +100,8 @@ def test_css_viewport_height_rewritten_for_embedded_layout(monkeypatch):
     assert r.text.count("100vh") == 3
     assert "72px" not in r.text and "64px" not in r.text
     assert "calc(100% - 8px)" in r.text  # 非视口高度不动
+    # 改写后的 CSS 不能被长缓存（否则浏览器仍用旧的 calc(100vh - 72px)）
+    assert "no-store" in r.headers["cache-control"]
+    assert "etag" not in r.headers
     html = client.get("/quantumFinance/")
     assert "calc(100vh" not in html.text or "100vh" in html.text  # html 不被改写
