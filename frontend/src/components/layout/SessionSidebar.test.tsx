@@ -34,7 +34,7 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().inspectorPageOpen).toBe(false);
   });
 
-  it('左侧导航含「量子金融」，点击打开金融页并高亮；展开组内子导航切换子路由', () => {
+  it('「量子金融」= 首页（合并）；点右侧下拉小箭头才展开子卡片', () => {
     useUiStore.getState().resetForTest();
     render(<SessionSidebar />);
     expect(screen.queryByTestId('finance-subnav')).toBeNull();
@@ -42,15 +42,33 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().financePageOpen).toBe(true);
     expect(useUiStore.getState().financePath).toBe('/home');
     expect(screen.getByTestId('nav-finance')).toHaveClass('sidebar-nav__item--active');
+    // v1.39：默认收起子卡片；「首页」已并入「量子金融」，不再有独立的首页子项
+    expect(screen.queryByTestId('finance-subnav')).toBeNull();
+    expect(screen.queryByTestId('nav-finance-home')).toBeNull();
+    fireEvent.click(screen.getByTestId('nav-finance-toggle'));
     expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
+    expect(screen.getByTestId('nav-finance-toggle')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByTestId('nav-finance-home')).toBeNull();
     fireEvent.click(screen.getByTestId('nav-finance-quantumChips'));
     expect(useUiStore.getState().financePath).toBe('/quantum-chips');
     expect(screen.getByTestId('nav-finance-quantumChips')).toHaveClass(
       'sidebar-subnav__item--active',
     );
+    fireEvent.click(screen.getByTestId('nav-finance-toggle'));
+    expect(screen.queryByTestId('finance-subnav')).toBeNull();
     fireEvent.click(screen.getByTestId('nav-credits'));
     expect(useUiStore.getState().financePageOpen).toBe(false);
+    expect(useUiStore.getState().financeSubnavOpen).toBe(false);
     expect(screen.queryByTestId('finance-subnav')).toBeNull();
+  });
+
+  it('未在金融页时点下拉箭头：进入金融页并展开子卡片', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('nav-finance-toggle'));
+    expect(useUiStore.getState().financePageOpen).toBe(true);
+    expect(useUiStore.getState().financeSubnavOpen).toBe(true);
+    expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
   });
 
   it('分子画板页也保留侧栏：点击其它导航会清除画板地址', () => {

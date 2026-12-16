@@ -1,3 +1,22 @@
+## 2026-12-16 侧栏「量子金融」合并首页 + 下拉小箭头展开子卡片（v1.39）
+
+### Changed
+- 「首页」并入「量子金融」主条目：点「量子金融」即进量子金融首页（/home），
+  子导航不再有「首页」子项（`FINANCE_ROUTES` 去掉 `home`）。
+- 「量子金融」右侧新增下拉小箭头（`data-testid=nav-finance-toggle`，
+  `uiStore.financeSubnavOpen` / `setFinanceSubnavOpen`）：子卡片默认收起，点箭头才展开，
+  再点收起；不在金融页时点箭头会进入金融页并展开；离开金融页自动收起。
+- 样式 `.sidebar-nav__finance` / `.sidebar-nav__caret` / `.sidebar-nav__caret-icon.is-open`；
+  侧栏折叠时隐藏箭头。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过（SessionSidebar 用例改为：
+  点「量子金融」= 首页、默认无子导航、点箭头才展开、无 `nav-finance-home`；新增
+  「不在金融页点箭头进入并展开」1 项）；`npm run build` 通过。
+- 部署后 Playwright：点「量子金融」进 /home 且 subnav 数量 0、箭头 1 个、无 home 子项；
+  点箭头后出现 6 个子项（量子编程…股票数据导入）；点「量子芯片」iframe 跳到
+  `/quantumFinance/quantum-chips`。
+
 ## 2026-12-16 量子金融：真机配置撑满 + 量子芯片「芯片列表」改横向滑块（v1.38）
 
 ### Fixed

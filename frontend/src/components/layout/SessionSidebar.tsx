@@ -121,9 +121,11 @@ export function SessionSidebar(): JSX.Element {
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
   const financePath = useUiStore((s) => s.financePath);
+  const financeSubnavOpen = useUiStore((s) => s.financeSubnavOpen);
   const openFinancePage = useUiStore((s) => s.openFinancePage);
   const closeFinancePage = useUiStore((s) => s.closeFinancePage);
   const setFinancePath = useUiStore((s) => s.setFinancePath);
+  const setFinanceSubnavOpen = useUiStore((s) => s.setFinanceSubnavOpen);
   const studioOpen = useUiStore((s) => s.studioOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openHardwarePage = useUiStore((s) => s.openHardwarePage);
@@ -240,19 +242,45 @@ export function SessionSidebar(): JSX.Element {
           <DagNavIcon />
           <span className="truncate">{t('inspector.tab.dag')}</span>
         </button>
-        <button
-          type="button"
-          className={`sidebar-nav__item${financePageOpen ? ' sidebar-nav__item--active' : ''}`}
-          data-testid="nav-finance"
-          onClick={() => {
-            leaveStudio();
-            openFinancePage();
-          }}
-        >
-          <FinanceNavIcon />
-          <span className="truncate">{t('nav.finance')}</span>
-        </button>
-        {financePageOpen ? (
+        {/* v1.39：「首页」并入「量子金融」条目（点它即进 /home）；右侧下拉小箭头才展开子卡片 */}
+        <div className="sidebar-nav__finance">
+          <button
+            type="button"
+            className={`sidebar-nav__item${financePageOpen ? ' sidebar-nav__item--active' : ''}`}
+            data-testid="nav-finance"
+            onClick={() => {
+              leaveStudio();
+              openFinancePage();
+            }}
+          >
+            <FinanceNavIcon />
+            <span className="truncate">{t('nav.finance')}</span>
+          </button>
+          <button
+            type="button"
+            className="sidebar-nav__caret"
+            data-testid="nav-finance-toggle"
+            aria-label={t('nav.finance')}
+            aria-expanded={financePageOpen && financeSubnavOpen}
+            onClick={() => {
+              if (!financePageOpen) {
+                leaveStudio();
+                openFinancePage();
+                setFinanceSubnavOpen(true);
+                return;
+              }
+              setFinanceSubnavOpen(!financeSubnavOpen);
+            }}
+          >
+            <span
+              className={`sidebar-nav__caret-icon${financeSubnavOpen ? ' is-open' : ''}`}
+              aria-hidden="true"
+            >
+              ⌄
+            </span>
+          </button>
+        </div>
+        {financePageOpen && financeSubnavOpen ? (
           <div
             className="sidebar-subnav"
             data-testid="finance-subnav"

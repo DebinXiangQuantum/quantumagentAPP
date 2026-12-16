@@ -90,6 +90,8 @@ export interface UiState {
   financePageOpen: boolean;
   /** v1.32：量子金融内的子路由（basename 之后，如 /home、/quantum-chips） */
   financePath: string;
+  /** v1.39：量子金融子导航（下拉卡片）是否展开（点导航右侧小箭头才展开） */
+  financeSubnavOpen: boolean;
   /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
   focusRunId: string | null;
   /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
@@ -117,6 +119,7 @@ export interface UiState {
   openFinancePage: (path?: string) => void;
   closeFinancePage: () => void;
   setFinancePath: (path: string) => void;
+  setFinanceSubnavOpen: (open: boolean) => void;
   toggleTrajSidebar: () => void;
   setTheme: (theme: ThemeId) => void;
   setLanguage: (language: Language) => void;
@@ -137,6 +140,7 @@ export const useUiStore = create<UiState>((set) => ({
   studioOpen: false,
   financePageOpen: false,
   financePath: '/home',
+  financeSubnavOpen: false,
   focusRunId: null,
   trajSidebarOpen: false,
   theme: parseTheme(readStored(THEME_STORAGE)),
@@ -153,10 +157,10 @@ export const useUiStore = create<UiState>((set) => ({
   toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
   selectInspectorTab: (tab) => set({ inspectorTab: tab }),
   openSettings: () =>
-    set({ settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false }),
+    set({ settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false }),
   closeSettings: () => set({ settingsOpen: false }),
   openCredits: () =>
-    set({ creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false }),
+    set({ creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false }),
   closeCredits: () => set({ creditsOpen: false }),
   openTrajectories: (runId?: string) =>
     set({
@@ -166,7 +170,7 @@ export const useUiStore = create<UiState>((set) => ({
       creditsOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
-      financePageOpen: false,
+      financePageOpen: false, financeSubnavOpen: false,
     }),
   closeTrajectories: () =>
     set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }),
@@ -178,7 +182,7 @@ export const useUiStore = create<UiState>((set) => ({
       creditsOpen: false,
       trajectoriesOpen: false,
       studioOpen: false,
-      financePageOpen: false,
+      financePageOpen: false, financeSubnavOpen: false,
     }),
   openDagPage: () =>
     set({
@@ -188,7 +192,7 @@ export const useUiStore = create<UiState>((set) => ({
       creditsOpen: false,
       trajectoriesOpen: false,
       studioOpen: false,
-      financePageOpen: false,
+      financePageOpen: false, financeSubnavOpen: false,
     }),
   closeInspectorPage: () => set({ inspectorPageOpen: false }),
   setStudioOpen: (open) => set({ studioOpen: open }),
@@ -202,8 +206,9 @@ export const useUiStore = create<UiState>((set) => ({
       inspectorPageOpen: false,
       studioOpen: false,
     }),
-  closeFinancePage: () => set({ financePageOpen: false }),
+  closeFinancePage: () => set({ financePageOpen: false, financeSubnavOpen: false }),
   setFinancePath: (path: string) => set({ financePath: path }),
+  setFinanceSubnavOpen: (open: boolean) => set({ financeSubnavOpen: open }),
   toggleTrajSidebar: () => set((s) => ({ trajSidebarOpen: !s.trajSidebarOpen })),
   setTheme: (theme) => {
     writeStored(THEME_STORAGE, theme);
@@ -257,7 +262,7 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
-      financePageOpen: false,
+      financePageOpen: false, financeSubnavOpen: false,
       financePath: '/home',
       focusRunId: null,
       trajSidebarOpen: false,

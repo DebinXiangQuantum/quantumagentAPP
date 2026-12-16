@@ -13,7 +13,7 @@ export interface FinanceRoute {
 }
 
 export const FINANCE_ROUTES: readonly FinanceRoute[] = [
-  { key: 'home', path: '/home' },
+  // v1.39：「首页」并入「量子金融」主条目（点「量子金融」即回 /home），子导航不再重复首页
   { key: 'quantumCircuit', path: '/QuantumCode' },
   { key: 'financialProgramming', path: '/financial-programming' },
   { key: 'quantumChips', path: '/quantum-chips' },
