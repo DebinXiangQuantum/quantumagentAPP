@@ -161,8 +161,12 @@
 .message__artifacts > .artifact-card {
   display: flex;
   flex-direction: column;
+  /* v1.49：单卡按内容自适应高度（不再被锁 460，下方不留大片空白） */
+  height: auto;
+}
+/* v1.48/v1.49：同排 ≥2 张卡时才锁 460 高——兄弟卡片收起/展开时本卡大小不再跟着变 */
+.message__artifacts:has(> .artifact-card + .artifact-card) > .artifact-card:has(.artifact-card__body) {
   height: 100%;
-  /* v1.48：固定 460 高，兄弟卡片收起/展开时本卡大小不再跟着变 */
   min-height: 460px;
   max-height: 460px;
 }
@@ -1215,6 +1219,9 @@
 }
 .code-card__caption {
   color: var(--text-secondary);
+  /* v1.49：独占一行、占满卡片宽度（之前和 PYTHON 徽标挤在同一行，被挤窄后提前折行） */
+  flex: 1 1 100%;
+  min-width: 0;
 }
 .code-card__code {
   margin: 0;

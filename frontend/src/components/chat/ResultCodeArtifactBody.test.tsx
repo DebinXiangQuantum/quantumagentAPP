@@ -4,6 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ResultArtifactBody } from './ResultArtifactBody';
 import { CodeArtifactBody } from './CodeArtifactBody';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// 样式源文本：断言 v1.49 的卡片高度 / caption 换行规则（vitest cwd = frontend/）
+const chatCss = readFileSync(join(process.cwd(), 'src/styles/chat.css'), 'utf-8');
 
 const RESULT = {
   label: 'H₂O 计算结果',
@@ -57,5 +62,19 @@ describe('CodeArtifactBody', () => {
     render(<CodeArtifactBody payload={{ language: 'python', code: 'from pyscf import gto' }} />);
     expect(screen.getByTestId('code-card-code').textContent).toContain('pyscf');
     expect(screen.queryByTestId('code-card-open')).toBeNull();
+  });
+});
+
+describe('v1.49 卡片布局（chat.css 源文本）', () => {
+  it('单卡按内容自适应高度，只有同排 ≥2 张卡时才锁 460 高', () => {
+    expect(chatCss).toContain('.message__artifacts > .artifact-card {');
+    expect(chatCss).toMatch(/\.message__artifacts > \.artifact-card \{[^}]*height: auto;/);
+    expect(chatCss).toMatch(
+      /\.message__artifacts:has\(> \.artifact-card \+ \.artifact-card\) > \.artifact-card:has\(\.artifact-card__body\) \{[^}]*min-height: 460px;/,
+    );
+  });
+
+  it('代码卡片 caption 独占一行、占满卡片宽度（不再被语言徽标挤窄提前折行）', () => {
+    expect(chatCss).toMatch(/\.code-card__caption \{[^}]*flex: 1 1 100%;/);
   });
 });
