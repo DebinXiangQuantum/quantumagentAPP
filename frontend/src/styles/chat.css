@@ -154,7 +154,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
   align-items: stretch;
-  max-width: 640px;
+  /* v1.47：铺满阅读列（不再限宽 640，右边不再空一块） */
+  max-width: none;
 }
 /* v1.46：同一行的卡片等高（拉伸到该行最高）；卡片限高，超出部分卡片内滚动 */
 .message__artifacts > .artifact-card {
@@ -168,6 +169,18 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  /* v1.47：拉高后的空白留给 3D 预览（viewer 撑满卡片剩余高度），不留白 */
+  display: flex;
+  flex-direction: column;
+}
+.message__artifacts > .artifact-card .artifact-card__body > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.message__artifacts .molecule-card__viewer {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 180px;
 }
 /* 收起态（无 body）不参与等高拉伸 */
 .message__artifacts > .artifact-card:not(:has(.artifact-card__body)) {
