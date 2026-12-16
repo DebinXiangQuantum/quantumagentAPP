@@ -1,3 +1,24 @@
+## 2026-12-16 量子金融融入平台统一 UI：隐藏其顶栏 + 侧栏子导航（v1.32）
+
+### Changed
+- 量子金融页（FinancePage）去掉本页标题栏与「在新窗口打开」按钮；iframe 承载区域直接
+  铺满主区（顶栏中央已有「量子金融」标题，不再重复）。
+- 同源注入样式隐藏量子金融自带顶栏（`.top-bar`：品牌区 + 6 个功能入口 + 语言/用户区），
+  并把其 `.main-content` 高度改为 100vh 撑满；令牌失效被跳去 `/quantumFinance/login`
+  时仍自动重新换取会话并重载。
+- 左侧导航「量子金融」展开组内子导航（`finance-subnav`：首页 / 量子编程 / 金融编程 /
+  量子芯片 / 真机配置 / 生成测速 / 股票数据导入，`FINANCE_ROUTES`）；点击切换
+  `uiStore.financePath`，iframe 地址随之变为 `/quantumFinance<path>`。
+- `uiStore` 新增 `financePath`（默认 `/home`）、`setFinancePath`，`openFinancePage(path?)`
+  支持指定子路由；i18n（zh/en/ja）新增 `finance.nav.*` 7 项；新增 `.sidebar-subnav*` 样式。
+- 移除 v1.29 的 `.finance-page__header/…__open` 样式与 `finance-open-new` 按钮。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 440 项通过（更新 `FinancePage.test.tsx`、
+  `SessionSidebar.test.tsx`：子导航展开/切换、无「在新窗口打开」）；`npm run build` 通过。
+- 部署后 Playwright 截图确认：量子金融自带顶栏已隐藏、侧栏出现子导航、点击「量子芯片」
+  iframe 跳到 `/quantumFinance/quantum-chips`。
+
 ## 2026-12-16 重复邮箱注册提示「已注册过」（v1.31）
 
 ### Changed

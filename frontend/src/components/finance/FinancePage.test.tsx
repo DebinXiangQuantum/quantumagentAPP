@@ -1,9 +1,10 @@
-/** FinancePage.test.tsx —— 「量子金融」iframe 页（v1.29 / v1.30）。 */
-import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+/** FinancePage.test.tsx —— 「量子金融」iframe 页（v1.29 / v1.30 / v1.32）。 */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import { FinancePage } from './FinancePage';
 import { setApi } from '../../api';
 import type { ApiClient } from '../../api/client';
+import { useUiStore } from '../../store/uiStore';
 
 function stubFinanceApi(): void {
   setApi({
@@ -15,24 +16,34 @@ function stubFinanceApi(): void {
 }
 
 describe('FinancePage 量子金融', () => {
+  beforeEach(() => {
+    useUiStore.getState().resetForTest();
+  });
   afterEach(() => {
     localStorage.clear();
   });
 
-  it('同步登录态后嵌入 iframe，并把量子金融 token 写入本地存储', async () => {
+  it('同步登录态后嵌入 iframe（按 financePath 定位子路由），并写入量子金融 token', async () => {
     stubFinanceApi();
     render(<FinancePage />);
     expect(screen.getByTestId('finance-page')).toBeInTheDocument();
     const frame = (await screen.findByTestId('finance-frame')) as HTMLIFrameElement;
-    expect(frame.getAttribute('src')).toContain('/quantumFinance/');
-    const link = screen.getByTestId('finance-open-new') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe(frame.getAttribute('src'));
-    expect(link.getAttribute('target')).toBe('_blank');
+    expect(frame.getAttribute('src')).toBe('/quantumFinance/home');
+    // v1.32：统一 UI —— 本页不再有标题栏 /「在新窗口打开」按钮
+    expect(screen.queryByTestId('finance-open-new')).toBeNull();
     // v1.30：登录与平台合并——量子金融前端的 localStorage 键已注入
     expect(localStorage.getItem('token')).toBe('jwt-fin');
     const persisted = JSON.parse(localStorage.getItem('user-storage') ?? '{}');
     expect(persisted.state?.token).toBe('jwt-fin');
     expect(persisted.state?.userInfo?.username).toBe('qap_x');
+  });
+
+  it('左侧子导航切换 financePath 时 iframe 地址随之切换', async () => {
+    stubFinanceApi();
+    render(<FinancePage />);
+    const frame = (await screen.findByTestId('finance-frame')) as HTMLIFrameElement;
+    act(() => useUiStore.getState().setFinancePath('/quantum-chips'));
+    expect(frame.getAttribute('src')).toBe('/quantumFinance/quantum-chips');
   });
 
   it('会话接口失败时仍渲染 iframe（回落量子金融自身登录页）', async () => {
