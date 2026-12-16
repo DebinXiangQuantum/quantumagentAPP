@@ -1,3 +1,15 @@
+## 2026-12-16 代码卡 caption 恢复与 PYTHON 徽标同排（v1.51）
+
+### Fixed
+- v1.49 用 `flex:1 1 100%` 让 caption 独占一行，用户看到的是「文字还是换行了」（徽标下
+  又起了一行）。改回 `flex:1 1 auto; min-width:0`：能放下就和 PYTHON 同一行（852 宽时
+  762px 一行），放不下时整句自然折到徽标下一行并占满整宽。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 445 项通过；`npm run build` 通过。
+- Playwright：1 卡 @852 caption 22 高（一行、与徽标同行）；3 卡 @852 同理（落单 code 卡 110 高）；
+  2 卡 @852（各 414 宽）caption 44 高两行；3 卡 @600 caption 44 高。
+
 ## 2026-12-16 落单占满整行的卡不再锁 460 高（v1.50）
 
 ### Fixed

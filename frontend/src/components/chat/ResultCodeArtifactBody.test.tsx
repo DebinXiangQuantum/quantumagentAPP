@@ -74,7 +74,8 @@ describe('v1.49 卡片布局（chat.css 源文本）', () => {
     );
   });
 
-  it('代码卡片 caption 独占一行、占满卡片宽度（不再被语言徽标挤窄提前折行）', () => {
-    expect(chatCss).toMatch(/\.code-card__caption \{[^}]*flex: 1 1 100%;/);
+  it('代码卡片 caption 与语言徽标同排（不强制独占一行）', () => {
+    expect(chatCss).toMatch(/\.code-card__caption \{[^}]*flex: 1 1 auto;/);
+    expect(chatCss).not.toMatch(/\.code-card__caption \{[^}]*flex: 1 1 100%;/);
   });
 });

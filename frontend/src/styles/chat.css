@@ -1221,8 +1221,9 @@
 }
 .code-card__caption {
   color: var(--text-secondary);
-  /* v1.49：独占一行、占满卡片宽度（之前和 PYTHON 徽标挤在同一行，被挤窄后提前折行） */
-  flex: 1 1 100%;
+  /* v1.51：和 PYTHON 徽标同排（能放下就一行，放不下整句折到下一行占满整宽）；
+     不再强制独占一行 */
+  flex: 1 1 auto;
   min-width: 0;
 }
 .code-card__code {
