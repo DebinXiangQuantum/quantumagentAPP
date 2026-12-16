@@ -1,3 +1,15 @@
+## 2026-12-16 用户气泡宽度上限改挂在 stack 上，短句不再被挤成两行（v1.52）
+
+### Fixed
+- `.message__bubble { max-width: 78% }` 的 78% 是相对 `.message__stack`（宽度是自身
+  max-content 收缩而来）解析的 → "计算 H2 的基态能量" 被限成 78% 自己 → 折成两行。
+- 把 `max-width:78%` 移到 `.message__stack`（相对整条消息流宽），气泡本体
+  `max-width:100%`：短句一行（144px），长句仍限 78%（852 → 665px）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 446 项通过；`npm run build` 通过。
+- Playwright（flow 852）：短气泡 144×22（一行）；长气泡 665×44（=78%）。
+
 ## 2026-12-16 代码卡 caption 恢复与 PYTHON 徽标同排（v1.51）
 
 ### Fixed

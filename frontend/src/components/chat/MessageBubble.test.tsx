@@ -14,6 +14,11 @@ import { MessageBubble } from './MessageBubble';
 import { setApi } from '../../api';
 import { createFakeApi } from '../../test/fakeApi';
 import type { Message } from '../../types/domain';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// 样式源文本：断言 v1.52 气泡宽度规则（vitest cwd = frontend/）
+const chatCss = readFileSync(join(process.cwd(), 'src/styles/chat.css'), 'utf-8');
 
 const base: Message = {
   id: 'm-1',
@@ -84,5 +89,12 @@ describe('MessageBubble Markdown 管线（v1.5）', () => {
     const bubble = document.querySelector('.message__bubble');
     expect(bubble?.querySelector('strong')).toHaveTextContent('H2 基态能量');
     expect(bubble?.textContent).not.toContain('**');
+  });
+});
+
+describe('v1.52 用户气泡宽度（chat.css 源文本）', () => {
+  it('最大宽度 78% 放在 .message__stack 上，气泡本体 max-width:100%（短句不再被挤成两行）', () => {
+    expect(chatCss).toMatch(/\.message__stack \{[^}]*max-width: 78%;/);
+    expect(chatCss).toMatch(/\.message__bubble \{[^}]*max-width: 100%;/);
   });
 });
