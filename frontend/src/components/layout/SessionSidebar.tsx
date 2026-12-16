@@ -10,7 +10,6 @@ import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
-import { FINANCE_ROUTES } from '../finance/financeRoutes';
 
 /** 齿轮图标（16px，stroke 跟随文字色）。 */
 /** IBM Carbon "settings" 齿轮图标（16px，外齿圈 + 中孔，经典齿轮形状）。 */
@@ -120,10 +119,8 @@ export function SessionSidebar(): JSX.Element {
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
-  const financePath = useUiStore((s) => s.financePath);
   const openFinancePage = useUiStore((s) => s.openFinancePage);
   const closeFinancePage = useUiStore((s) => s.closeFinancePage);
-  const setFinancePath = useUiStore((s) => s.setFinancePath);
   const studioOpen = useUiStore((s) => s.studioOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openHardwarePage = useUiStore((s) => s.openHardwarePage);
@@ -252,28 +249,6 @@ export function SessionSidebar(): JSX.Element {
           <FinanceNavIcon />
           <span className="truncate">{t('nav.finance')}</span>
         </button>
-        {financePageOpen ? (
-          <div
-            className="sidebar-subnav"
-            data-testid="finance-subnav"
-            role="group"
-            aria-label={t('nav.finance')}
-          >
-            {FINANCE_ROUTES.map((route) => (
-              <button
-                key={route.key}
-                type="button"
-                className={`sidebar-subnav__item${
-                  financePath === route.path ? ' sidebar-subnav__item--active' : ''
-                }`}
-                data-testid={`nav-finance-${route.key}`}
-                onClick={() => setFinancePath(route.path)}
-              >
-                <span className="truncate">{t(`finance.nav.${route.key}`)}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
       </nav>
       <div className="session-sidebar__footer">
         <button

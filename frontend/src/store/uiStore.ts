@@ -88,8 +88,6 @@ export interface UiState {
   studioOpen: boolean;
   /** v1.29：左侧导航「量子金融」页（iframe 嵌入量子金融平台） */
   financePageOpen: boolean;
-  /** v1.32：量子金融内的子路由（basename 之后，如 /home、/quantum-chips） */
-  financePath: string;
   /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
   focusRunId: string | null;
   /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
@@ -114,9 +112,8 @@ export interface UiState {
   openDagPage: () => void;
   closeInspectorPage: () => void;
   setStudioOpen: (open: boolean) => void;
-  openFinancePage: (path?: string) => void;
+  openFinancePage: () => void;
   closeFinancePage: () => void;
-  setFinancePath: (path: string) => void;
   toggleTrajSidebar: () => void;
   setTheme: (theme: ThemeId) => void;
   setLanguage: (language: Language) => void;
@@ -136,7 +133,6 @@ export const useUiStore = create<UiState>((set) => ({
   inspectorPageOpen: false,
   studioOpen: false,
   financePageOpen: false,
-  financePath: '/home',
   focusRunId: null,
   trajSidebarOpen: false,
   theme: parseTheme(readStored(THEME_STORAGE)),
@@ -192,10 +188,9 @@ export const useUiStore = create<UiState>((set) => ({
     }),
   closeInspectorPage: () => set({ inspectorPageOpen: false }),
   setStudioOpen: (open) => set({ studioOpen: open }),
-  openFinancePage: (path?: string) =>
+  openFinancePage: () =>
     set({
       financePageOpen: true,
-      financePath: path ?? '/home',
       settingsOpen: false,
       creditsOpen: false,
       trajectoriesOpen: false,
@@ -203,7 +198,6 @@ export const useUiStore = create<UiState>((set) => ({
       studioOpen: false,
     }),
   closeFinancePage: () => set({ financePageOpen: false }),
-  setFinancePath: (path: string) => set({ financePath: path }),
   toggleTrajSidebar: () => set((s) => ({ trajSidebarOpen: !s.trajSidebarOpen })),
   setTheme: (theme) => {
     writeStored(THEME_STORAGE, theme);
@@ -258,7 +252,6 @@ export const useUiStore = create<UiState>((set) => ({
       inspectorPageOpen: false,
       studioOpen: false,
       financePageOpen: false,
-      financePath: '/home',
       focusRunId: null,
       trajSidebarOpen: false,
       theme: 'light',
