@@ -5,9 +5,9 @@
  * 职责：在主区用 iframe 嵌入量子金融平台（默认同源 /quantumFinance/，由后端代理）。
  *      v1.30：进入前用平台登录态向后端换取量子金融会话并写入 localStorage，
  *      iframe 打开即已登录（登录与平台合并，无需二次登录）。
- *      v1.32：去掉本页自身的标题栏与「在新窗口打开」按钮；量子金融各子页面改由左侧
- *      导航的组内子项切换（iframe src 指向 /quantumFinance<path>）。
- *      v1.34：量子金融自带顶栏保留（不隐藏），同侧栏子导航一起作为入口。
+ *      v1.32：统一 UI —— 同源注入样式隐藏量子金融自带的顶栏（品牌/导航/语言/用户区），
+ *      去掉本页自身的标题栏与「在新窗口打开」按钮；量子金融各子页面改由左侧导航的
+ *      组内子项切换（iframe src 指向 /quantumFinance<path>）。
  * Props 契约：无 props。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +18,23 @@ import { useUiStore } from '../../store/uiStore';
 import { DEFAULT_FINANCE_URL, financeUrlFor } from './financeRoutes';
 
 export { DEFAULT_FINANCE_URL };
+
+/** 隐藏量子金融自带顶栏并把主内容撑满 iframe（同源注入，路由切换后仍生效）。 */
+const FRAME_STYLE_ID = 'qap-finance-embed-style';
+const FRAME_CSS = '.top-bar{display:none !important}.main-content{height:100vh !important}';
+
+function injectFrameStyle(frame: HTMLIFrameElement | null): void {
+  try {
+    const doc = frame?.contentDocument;
+    if (!doc || !doc.head || doc.getElementById(FRAME_STYLE_ID)) return;
+    const style = doc.createElement('style');
+    style.id = FRAME_STYLE_ID;
+    style.textContent = FRAME_CSS;
+    doc.head.appendChild(style);
+  } catch {
+    /* 跨域（VITE_QFINANCE_URL 指向外部）时无法注入，忽略 */
+  }
+}
 
 export function FinancePage(): JSX.Element {
   const t = useTranslate();
@@ -64,10 +81,11 @@ export function FinancePage(): JSX.Element {
   const retryTokenRef = useRef<string | null>(null);
 
   /**
-   * iframe 载入后：若量子金融令牌失效被重定向到其登录页（/quantumFinance/login），
-   * 重新换取会话并重载一次 iframe。
+   * iframe 载入后：注入隐藏顶栏的样式；若量子金融令牌失效被重定向到其登录页
+   * （/quantumFinance/login），重新换取会话并重载一次 iframe。
    */
   const handleFrameLoad = (): void => {
+    injectFrameStyle(frameRef.current);
     try {
       const path = frameRef.current?.contentWindow?.location.pathname ?? '';
       if (!path.startsWith('/quantumFinance/login')) return;
