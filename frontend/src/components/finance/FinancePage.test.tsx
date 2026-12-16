@@ -1,7 +1,7 @@
-/** FinancePage.test.tsx —— 「量子金融」iframe 页（v1.29 / v1.30 / v1.32）。 */
+/** FinancePage.test.tsx —— 「量子金融」iframe 页（v1.29 / v1.30 / v1.32 / v1.38）。 */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
-import { FinancePage } from './FinancePage';
+import { FRAME_CSS, FinancePage, enhanceChipsSlider } from './FinancePage';
 import { setApi } from '../../api';
 import type { ApiClient } from '../../api/client';
 import { useUiStore } from '../../store/uiStore';
@@ -55,5 +55,28 @@ describe('FinancePage 量子金融', () => {
     render(<FinancePage />);
     expect(await screen.findByTestId('finance-frame')).toBeInTheDocument();
     expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('v1.38：注入样式覆盖真机配置页高度（min-height:100vh）', () => {
+    expect(FRAME_CSS).toContain('.real-machine-config-page');
+    expect(FRAME_CSS).toContain('{min-height:100vh !important}');
+  });
+
+  it('v1.38：量子芯片「芯片列表」改成轮播滑块（加类名 + 箭头 + 计数）', () => {
+    document.body.innerHTML =
+      '<div class="qchip-resource-board">' +
+      '<div class="qchip-pane-head"></div>' +
+      '<div class="qchip-card-grid"><article>a</article><article>b</article><article>c</article></div>' +
+      '</div>';
+    enhanceChipsSlider(document);
+    const grid = document.querySelector<HTMLElement>('.qchip-card-grid')!;
+    expect(grid.classList.contains('qap-chip-slider')).toBe(true);
+    expect(document.querySelectorAll('.qap-chip-slider-btn')).toHaveLength(2);
+    expect(document.querySelector('.qap-chip-slider-ind')?.textContent).toBe('1 / 3');
+    // 再次调用不重复插入
+    enhanceChipsSlider(document);
+    expect(document.querySelectorAll('.qap-chip-slider-nav')).toHaveLength(1);
+    expect(FRAME_CSS).toContain('qap-chip-slider');
+    document.body.innerHTML = '';
   });
 });

@@ -1,3 +1,26 @@
+## 2026-12-16 量子金融：真机配置撑满 + 量子芯片「芯片列表」改横向滑块（v1.38）
+
+### Fixed
+- 真机配置页底部仍留白：该页根容器只写 `min-height:100%`，父级没有确定高度时解析成
+  auto（实测 `.real-machine-config-page` 高 753 < iframe 可视 894）。同源注入样式
+  把 `.real-machine-config-page` 补进「min-height:100vh」清单，页面撑满 iframe。
+
+### Changed
+- 量子芯片页改版：原先 8 张芯片卡在左栏竖排，页面被撑到 1999px 高，右侧/下方大片空白。
+  同源注入样式把 `qchip-workbench` 改为单列：筛选栏 + 「芯片列表」横向滑块通栏置顶，
+  参数详情铺满下方；芯片卡一行 3~4 张（按宽度响应式），`scroll-snap` 吸附。
+- 同源 DOM 增强（`enhanceChipsSlider`，MutationObserver 兜路由懒加载/筛选重渲染）：
+  卡片网格加 `qap-chip-slider` 类，插入左右箭头 + 「当前 / 总数」计数指示，
+  点击按一张卡步长滚动；指示器/箭头禁用态随滚动更新。
+- 导出 `FRAME_CSS`、`enhanceChipsSlider` 便于单测。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 442 项通过（新增 2 项：真机配置高度样式、
+  芯片滑块类名/箭头/计数）；`npm run build` 通过。
+- 部署后 Playwright 实测：真机配置 `.real-machine-config-page` 高 894 = iframe
+  innerHeight（原 753）；量子芯片页 `docH` 1999 → 1577（8 张卡 3 张/屏、指示 1 / 8，
+  点下一个 → 2 / 8）。
+
 ## 2026-12-16 量子金融子页面高度：兜底浏览器缓存的旧 CSS（v1.37）
 
 ### Fixed
