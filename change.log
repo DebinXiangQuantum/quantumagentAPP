@@ -1,3 +1,21 @@
+## 2026-12-16 对话页对齐豆包阅读列 + 缩小内容卡片（v1.41）
+
+### Changed
+- 对话列回到居中的阅读列宽（`--chat-max-width: 820px`，撤销 v1.40 的 100%），
+  与豆包等主流对话页一致；两侧留白由消息列居中自然分配，不再整屏拉满。
+- 内容卡片缩小（「卡片有点大」）：
+  - `.message__artifacts` 限宽 `640px`（卡片不再铺满整个阅读列）；
+  - 分子 3D 预览 `molecule-card__viewer` 240 → 180px（蛋白 300 → 220px）；
+  - 结果卡指标 `minmax(150px,1fr)`（原 200）、行文本 max-height 180 → 140；
+  - 代码块 max-height 320 → 240；
+  - 引导页 `chat-hero__cards` 限宽 720px。
+- `ChatPanel.tsx` 文档注释同步。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过（tokens 用例回到断言 820px）；
+  `npm run build` 通过。
+- 部署后 Playwright（1500×950）：`.chat-panel__inner` 宽 820、左 316、居中于 988 的对话区。
+
 ## 2026-12-16 对话页铺满主区（去掉 820px 上限）（v1.40）
 
 ### Changed

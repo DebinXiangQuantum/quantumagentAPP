@@ -152,6 +152,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
+  /* v1.41：卡片别铺满整个阅读列，限宽后与正文形成层次（参考豆包：内容卡比正文窄） */
+  max-width: 640px;
 }
 
 /* ============ 思考过程折叠块（design.md §5 v1.1） ============ */
@@ -1022,7 +1024,7 @@
 }
 .molecule-card__viewer {
   position: relative;
-  height: 240px;
+  height: 180px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-base);
@@ -1069,7 +1071,7 @@
   align-items: center;
 }
 .molecule-card__viewer--protein {
-  height: 300px;
+  height: 220px;
 }
 .molecule-card__source {
   margin: 0;
@@ -1089,7 +1091,7 @@
 }
 .result-card__metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--space-8) var(--space-12);
   margin: 0;
 }
@@ -1119,7 +1121,7 @@
 .result-card__lines {
   margin: 0;
   padding: var(--space-8);
-  max-height: 180px;
+  max-height: 140px;
   overflow: auto;
   font-size: var(--fs-caption);
   line-height: var(--lh-data);
@@ -1161,7 +1163,7 @@
 .code-card__code {
   margin: 0;
   padding: var(--space-8);
-  max-height: 320px;
+  max-height: 240px;
   overflow: auto;
   font-size: var(--fs-caption);
   line-height: var(--lh-data);
@@ -1411,7 +1413,7 @@
   gap: var(--space-16);
   margin-top: var(--space-24);
   width: 100%;
-  max-width: 100%;
+  max-width: 720px;
 }
 .chat-hero__card {
   display: flex;
