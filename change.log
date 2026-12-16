@@ -1,3 +1,23 @@
+## 2026-12-16 量子金融登录合并（SSO）（v1.30）
+
+### Added
+- 后端 `qap/api/finance_sso.py`：`POST /api/v1/finance/session`（需平台登录）→ 为当前
+  平台用户换取量子金融 JWT。首次访问自动在上游注册派生账号（用户名
+  `qap_<sha256(user_id)[:12]>`，随机 20 位强密码），账号映射持久化到私有数据目录
+  `finance_sso_accounts.json`（不入库）；令牌按 JWT exp 进程内缓存；上游不可达 → 502。
+- `AppState.finance_sso_store`（`FinanceSsoStore`）在 `build_app_state` 装配。
+- 前端 `api/financeAuth.ts`：把会话写入同源 localStorage 的 `token` 与 `user-storage`
+  （量子金融前端的登录态键）。`FinancePage` 进页先同步会话再挂 iframe；iframe 被重定向
+  到 `/quantumFinance/login`（令牌失效）时自动重新换取并重挂；登录/退出/换号时清除
+  量子金融登录态（`authStore`）。
+- `ApiClient.financeSession()`（RestClient / fakeApi 同步实现）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 439 项通过，`npm run build` 通过。
+- 后端 `pytest -q` 781 项通过（新增 `tests/test_finance_sso.py` 5 项）。
+- 部署后实测：admin 调 `POST /api/v1/finance/session` 返回量子金融 JWT（上游自动建号
+  `qap_766af56dfdf6`）；Playwright 截图确认点开「量子金融」后 iframe 顶部显示该账号已登录。
+
 ## 2026-12-16 量子金融平台合并为左侧导航功能（v1.29）
 
 ### Added

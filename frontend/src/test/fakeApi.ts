@@ -13,7 +13,7 @@
  *    provider 仅 openai|anthropic、基底渠道不可删、builtin 插件不可卸载）。
  * 失败行为：无网络依赖；dispose() 清理全部定时器与订阅（afterEach 调用）。
  */
-import { ApiError, type ApiClient } from '../api/client';
+import { ApiError, type ApiClient, type FinanceSession } from '../api/client';
 import type {
   AgentInfo,
   AttachmentMeta,
@@ -343,6 +343,13 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
     },
     async authLogout(): Promise<void> {
       currentAuthUser = null;
+    },
+    async financeSession(): Promise<FinanceSession> {
+      if (!currentAuthUser) throw new ApiError(401, '未登录', null);
+      return {
+        token: 'fake-finance-token',
+        user: { id: 1, username: 'qap_fake', email: 'fake@quantumagent.local', role: 'USER' },
+      };
     },
     async listAgents(): Promise<AgentInfo[]> {
       return clone(TEST_AGENTS);

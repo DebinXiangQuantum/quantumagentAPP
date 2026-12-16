@@ -120,6 +120,8 @@ class AppState:
     #: v1.20：人在回路确认闸门（request_confirmation 工具挂起等待，POST
     #: /conversations/{cid}/confirmations/{id} 唤醒）。
     confirmations: ConfirmationRegistry = None  # type: ignore[assignment]
+    #: v1.30：量子金融 SSO 账号映射（平台 user_id → 上游账号），私有数据目录 JSON。
+    finance_sso_store: "FinanceSsoStore | None" = None
 
     def spawn_run(self, run_id: str, coroutine) -> None:
         """登记并启动一次后台 Agent 运行。"""
@@ -447,6 +449,10 @@ def build_app_state(
     from qap.core.config import ModelConfig as _ModelCfg
 
     tenant_model_store = TenantModelStore(Path(data_dir) / "tenant_model_channels.json")
+    # v1.30：量子金融 SSO 账号映射（user_id → 上游 username/password）
+    from qap.api.finance_sso import FinanceSsoStore
+
+    finance_sso_store = FinanceSsoStore(Path(data_dir) / "finance_sso_accounts.json")
     tenant_models: dict[str, dict[str, _ModelCfg]] = {}
     for _tid, _channels in tenant_model_store.load_all().items():
         bucket: dict[str, _ModelCfg] = {}
@@ -602,4 +608,5 @@ def build_app_state(
         billing=billing,
         email_verification=email_verification,
         confirmations=confirmations,
+        finance_sso_store=finance_sso_store,
     )

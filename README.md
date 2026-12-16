@@ -168,7 +168,10 @@ cancel 立即停止后续计算（Runtime 直接结束工具循环）；默认 6
 浏览器不能直接加载内网地址的 iframe，故后端提供同源反向代理：`/quantumFinance/`
 （页面与静态资源）和 `/janus/`（该平台 API）转发到 `QAP_QFINANCE_UPSTREAM`
 （默认 `https://janusq.zju.edu.cn`），前端可用 `VITE_QFINANCE_URL` 覆盖 iframe 地址。
-量子金融是独立系统，其登录态与本平台相互独立。
+量子金融登录也并入本平台（v1.30）：`POST /api/v1/finance/session` 用当前平台登录用户
+向后端换量子金融 JWT（首次自动在上游注册派生账号，账号映射存私有数据目录
+`finance_sso_accounts.json`），前端写入同源 localStorage 的 `token` / `user-storage`，
+iframe 打开即已登录，无需二次登录。
 
 或构建后由后端同源托管：
 

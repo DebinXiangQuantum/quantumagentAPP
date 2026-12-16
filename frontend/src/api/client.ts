@@ -110,6 +110,13 @@ export function buildGlobalStreamUrl(base: string, apiKey?: string): string {
 }
 
 /** 平台统一 API 面（真实后端与 Mock 实现同一契约）。 */
+/** 量子金融会话（v1.30）：平台登录用户换取的上游登录态（写入同源 localStorage）。 */
+export interface FinanceSession {
+  token: string;
+  /** 量子金融前端 UserInfoDTO：{id, username, email, avatar, role}。 */
+  user: Record<string, unknown>;
+}
+
 export interface ApiClient {
   /** 发送注册邮箱验证码（真实 SMTP 投递）。 */
   authSendCode(req: {
@@ -139,6 +146,8 @@ export interface ApiClient {
   authMe(): Promise<{ user: AuthUser; expires_at: string }>;
   /** 撤销当前令牌。 */
   authLogout(): Promise<void>;
+  /** v1.30：取当前登录用户的量子金融会话（必要时后端自动开通上游账号）。 */
+  financeSession(): Promise<FinanceSession>;
   listAgents(): Promise<AgentInfo[]>;
   getTenant(): Promise<TenantInfo>;
   listConversations(limit?: number): Promise<Conversation[]>;
@@ -457,6 +466,10 @@ export class RestClient implements ApiClient {
 
   async authLogout(): Promise<void> {
     await this.request<void>('/api/v1/auth/logout', { method: 'POST' });
+  }
+
+  async financeSession(): Promise<FinanceSession> {
+    return this.request<FinanceSession>('/api/v1/finance/session', { method: 'POST' });
   }
 
   listAgents(): Promise<AgentInfo[]> {

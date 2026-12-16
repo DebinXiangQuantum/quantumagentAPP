@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter
 
+from qap.api import finance_sso  # v1.30：量子金融 SSO 会话
+
 from qap.api.routers import (
     admin,
     agents,
@@ -33,5 +35,6 @@ api_router.include_router(chemflow.router)
 api_router.include_router(events.router)
 api_router.include_router(admin.router)
 api_router.include_router(billing.router)
+api_router.include_router(finance_sso.router)  # v1.30：量子金融 SSO 会话
 
 __all__ = ["api_router"]

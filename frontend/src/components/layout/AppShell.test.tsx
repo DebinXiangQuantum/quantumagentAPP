@@ -45,11 +45,12 @@ describe('AppShell 常驻侧栏 + 主区页面切换', () => {
     expect(useUiStore.getState().inspectorTab).toBe('hardware');
   });
 
-  it('左侧导航「量子金融」进入金融页', () => {
+  it('左侧导航「量子金融」进入金融页', async () => {
     render(<AppShell />);
     fireEvent.click(screen.getByTestId('nav-finance'));
     expect(screen.getByTestId('finance-page')).toBeInTheDocument();
-    expect(screen.getByTestId('finance-frame')).toBeInTheDocument();
+    // v1.30：先同步量子金融会话再挂 iframe
+    expect(await screen.findByTestId('finance-frame')).toBeInTheDocument();
   });
 
   it('点击左侧导航切换主区，侧栏始终常驻', () => {
