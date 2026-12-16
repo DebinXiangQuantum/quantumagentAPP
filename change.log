@@ -1,3 +1,20 @@
+## 2026-12-16 量子金融下拉箭头与条目一体；点一下进首页、再点一下展开（v1.43）
+
+### Changed
+- 去掉独立的箭头按钮（`nav-finance-toggle` / `.sidebar-nav__caret`），把 `⌄` 放进
+  「量子金融」同一个 button 里（`.sidebar-nav__chevron`，`margin-left:auto` 靠右），
+  蓝色高亮/圆角背景把箭头一起包住，视觉上一体；展开时箭头旋转。
+- 点击逻辑：不在金融页 → 进金融页（/home）；在金融子页 → 回 /home；
+  已在 /home → 展开/收起子卡片（"点击两下展开"）。`aria-expanded` 同步。
+- 删除 `.sidebar-nav__finance` / `.sidebar-nav__caret*` 旧样式。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 442 项通过（SessionSidebar 用例改为：
+  点一下 nav-finance 进 /home、再点一下展开子卡片；无 `nav-finance-toggle`；
+  子页点回首页）；`npm run build` 通过。
+- 部署后 Playwright：第 1 次点击 subnav 0、第 2 次 subnav 1 且 aria-expanded=true；
+  箭头在 button 内（chevron right 217 / item right 223）。
+
 ## 2026-12-16 对话框放大：输入框圆角大卡片 + 对话列 820 → 900（v1.42）
 
 ### Changed

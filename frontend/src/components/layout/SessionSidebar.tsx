@@ -242,44 +242,36 @@ export function SessionSidebar(): JSX.Element {
           <DagNavIcon />
           <span className="truncate">{t('inspector.tab.dag')}</span>
         </button>
-        {/* v1.39：「首页」并入「量子金融」条目（点它即进 /home）；右侧下拉小箭头才展开子卡片 */}
-        <div className="sidebar-nav__finance">
-          <button
-            type="button"
-            className={`sidebar-nav__item${financePageOpen ? ' sidebar-nav__item--active' : ''}`}
-            data-testid="nav-finance"
-            onClick={() => {
+        {/* v1.43：下拉箭头与「量子金融」高亮一体（同一个 button）；点一下进首页，再点一下展开子卡片 */}
+        <button
+          type="button"
+          className={`sidebar-nav__item sidebar-nav__item--submenu${
+            financePageOpen ? ' sidebar-nav__item--active' : ''
+          }`}
+          data-testid="nav-finance"
+          aria-expanded={financePageOpen && financeSubnavOpen}
+          onClick={() => {
+            if (!financePageOpen) {
               leaveStudio();
               openFinancePage();
-            }}
+              return;
+            }
+            if (financePath !== '/home') {
+              setFinancePath('/home');
+              return;
+            }
+            setFinanceSubnavOpen(!financeSubnavOpen);
+          }}
+        >
+          <FinanceNavIcon />
+          <span className="truncate">{t('nav.finance')}</span>
+          <span
+            className={`sidebar-nav__chevron${financeSubnavOpen ? ' is-open' : ''}`}
+            aria-hidden="true"
           >
-            <FinanceNavIcon />
-            <span className="truncate">{t('nav.finance')}</span>
-          </button>
-          <button
-            type="button"
-            className="sidebar-nav__caret"
-            data-testid="nav-finance-toggle"
-            aria-label={t('nav.finance')}
-            aria-expanded={financePageOpen && financeSubnavOpen}
-            onClick={() => {
-              if (!financePageOpen) {
-                leaveStudio();
-                openFinancePage();
-                setFinanceSubnavOpen(true);
-                return;
-              }
-              setFinanceSubnavOpen(!financeSubnavOpen);
-            }}
-          >
-            <span
-              className={`sidebar-nav__caret-icon${financeSubnavOpen ? ' is-open' : ''}`}
-              aria-hidden="true"
-            >
-              ⌄
-            </span>
-          </button>
-        </div>
+            ⌄
+          </span>
+        </button>
         {financePageOpen && financeSubnavOpen ? (
           <div
             className="sidebar-subnav"
