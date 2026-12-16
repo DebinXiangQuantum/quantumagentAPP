@@ -169,6 +169,7 @@ cancel 立即停止后续计算（Runtime 直接结束工具循环）；默认 6
 对话内 artifact 卡片（v1.45）：`.message__artifacts` 两列 grid，一行两张卡
 并排卡片等高（v1.46）：`align-items:stretch`，卡片纵向 flex、限高 460px 正文内滚动。
 并排卡片铺满阅读列 + 3D 预览撑满空白（v1.47）：去掉 640 限宽（各约 420px），
+卡片固定 460 高（v1.48）：一张收起时旁边展开的卡不再缩水（收起态按头部高度）。
 `.molecule-card__viewer` 随卡片等高拉伸（flex）。
 （整体限宽 640px；单卡/落单占满整行；≤720px 退回单列）。
 会话列表可收起（`conversationPanelOpen`），点「查看旧对话」重新打开。

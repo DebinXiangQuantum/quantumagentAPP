@@ -1,3 +1,17 @@
+## 2026-12-16 卡片收起时另一张不再缩水（固定 460 高）（v1.48）
+
+### Fixed
+- v1.46 用 `align-items:stretch` + 行高自适应：一张卡收起后该行高度塌了，
+  旁边展开的分子卡也跟着变小（"收起来大小还会变"）。
+- `.message__artifacts > .artifact-card` 改 `min-height:460px`（+ 原 `max-height:460px`），
+  有正文的卡固定 460 高，不随兄弟卡片收起/展开变化；收起态（无 body）
+  `min-height:0; height:auto; align-self:start` 仍按头部高度渲染。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 443 项通过；`npm run build` 通过。
+- 部署后 Playwright：两张都开 [460,460]；一张收起 [460,36]（展开的那张仍 460）；
+  两张都收起 [36,36]。
+
 ## 2026-12-16 并排卡片铺满阅读列；分子卡空白交给 3D 预览（v1.47）
 
 ### Changed
