@@ -1,3 +1,16 @@
+## 2026-12-16 并排卡片等高（v1.46）
+
+### Changed
+- `.message__artifacts` 的 `align-items: start` → `stretch`；同一行两张卡等高等宽。
+- `.message__artifacts > .artifact-card` 改为纵向 flex、`height:100%`、`max-height:460px`；
+  正文区 `flex:1 1 auto; min-height:0; overflow:auto`（高的卡片在卡内滚动，不把页面拉长）。
+- 收起态（无 `.artifact-card__body`）`align-self:start; height:auto; max-height:none`，
+  不参与等高拉伸。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 443 项通过；`npm run build` 通过。
+- 部署后 Playwright 合成两张高度差异很大的卡片：高度均 460（等高）。
+
 ## 2026-12-16 对话内卡片一行两张（v1.45）
 
 ### Changed
