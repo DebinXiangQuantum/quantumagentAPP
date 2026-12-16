@@ -1,3 +1,15 @@
+## 2026-12-16 对话内卡片一行两张（v1.45）
+
+### Changed
+- `.message__artifacts` 由竖排 flex 改为两列 grid（`repeat(2, minmax(0,1fr))`，整体
+  max-width 640px，每张约 314px）；分子结构 / 计算结果 / 代码 等 artifact 卡片可并排。
+- 只有一张卡或最后一张落单时 `grid-column: 1 / -1` 占满整行；窄屏（≤720px）退回单列。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过；`npm run build` 通过。
+- 部署后 Playwright 计算样式：display=grid、两列 314/314、max-width 640、
+  第 3 张（落单）grid-column=1 / -1。
+
 ## 2026-12-16 对话引导页改两张卡：进入新对话 / 查看旧对话（v1.44）
 
 ### Changed

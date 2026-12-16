@@ -149,11 +149,22 @@
   }
 }
 .message__artifacts {
-  display: flex;
-  flex-direction: column;
+  /* v1.45：一行放两张卡（分子结构 / 计算结果 / 代码 并排），整体限宽 640px */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
-  /* v1.41：卡片别铺满整个阅读列，限宽后与正文形成层次（参考豆包：内容卡比正文窄） */
+  align-items: start;
   max-width: 640px;
+}
+/* 只有一张卡、或最后一张落单时占满整行 */
+.message__artifacts > :only-child,
+.message__artifacts > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .message__artifacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ============ 思考过程折叠块（design.md §5 v1.1） ============ */
