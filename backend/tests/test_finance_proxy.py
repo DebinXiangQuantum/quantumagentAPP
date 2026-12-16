@@ -80,3 +80,25 @@ def test_upstream_error_returns_502(monkeypatch):
     r = client.get("/janus/stock-data/status")
     assert r.status_code == 502
     assert "量子金融" in r.json()["detail"]
+
+
+def test_css_viewport_height_rewritten_for_embedded_layout(monkeypatch):
+    """隐藏量子金融自带顶栏后，其 calc(100vh - 72px/64px) 要改成 100vh 撑满 iframe。"""
+    css = (
+        b".quantum-code-page{height:calc(100vh - 72px);max-height:calc(100vh - 72px)}"
+        b".other{min-height:calc(100vh - 64px)}.keep{width:calc(100% - 8px)}"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".css"):
+            return httpx.Response(200, content=css, headers={"content-type": "text/css"})
+        return httpx.Response(200, text="<html></html>", headers={"content-type": "text/html"})
+
+    client = _client(handler, monkeypatch)
+    r = client.get("/quantumFinance/assets/index.css")
+    assert r.status_code == 200
+    assert r.text.count("100vh") == 3
+    assert "72px" not in r.text and "64px" not in r.text
+    assert "calc(100% - 8px)" in r.text  # 非视口高度不动
+    html = client.get("/quantumFinance/")
+    assert "calc(100vh" not in html.text or "100vh" in html.text  # html 不被改写

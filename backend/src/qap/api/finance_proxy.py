@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import os
+import re
 from urllib.parse import urljoin
 
 import httpx
@@ -56,6 +57,21 @@ def _make_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=60.0, follow_redirects=False)
 
 
+#: 量子金融各页面的高度按「上方有 72px（移动端 64px）自带顶栏」写死为
+#: ``calc(100vh - 72px)``。v1.32 起该顶栏在本平台里被隐藏（v1.35），
+#: 视口高度全部可用 → 把这类视口高度改写为 ``100vh``，页面才能撑满 iframe。
+_CSS_VH_RE = re.compile(rb"calc\(\s*100vh\s*-\s*(?:72|64)px\s*\)")
+
+
+def rewrite_css(content: bytes) -> bytes:
+    """把量子金融 CSS 里按「有顶栏」假设写的视口高度改为撑满（100vh）。"""
+    return _CSS_VH_RE.sub(b"100vh", content)
+
+
+def _is_css(headers) -> bool:
+    return "text/css" in (headers.get("content-type") or "").lower()
+
+
 async def _proxy(request: Request) -> Response:
     path = request.url.path
     if path == "/quantumFinance":
@@ -86,8 +102,11 @@ async def _proxy(request: Request) -> Response:
     out_headers = {
         k: v for k, v in upstream.headers.items() if k.lower() not in _DROP_HEADERS
     }
+    content = upstream.content
+    if _is_css(upstream.headers):
+        content = rewrite_css(content)
     response = Response(
-        content=upstream.content,
+        content=content,
         status_code=upstream.status_code,
         headers=out_headers,
     )

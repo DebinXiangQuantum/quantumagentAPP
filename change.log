@@ -1,3 +1,17 @@
+## 2026-12-16 适配量子金融子页面高度（重写其 CSS 视口高度）（v1.36）
+
+### Fixed
+- 隐藏量子金融自带顶栏后，其子页面仍按「顶栏 72px（窄屏 64px）」写死
+  `height: calc(100vh - 72px)`，导致底部空出 72px 且内容溢出出现滚动条。
+- `qap/api/finance_proxy.py` 对上游 `text/css` 响应做改写：
+  `calc(100vh - 72px)` / `calc(100vh - 64px)` → `100vh`（`rewrite_css`），
+  其它 `calc(...)` 不动；页面即可撑满 iframe。
+
+### Validation
+- 后端 `pytest -q` 782 项通过（新增 `test_css_viewport_height_rewritten_for_embedded_layout`）。
+- 部署后 Playwright 实测：量子编程 `.quantum-code-page` 高度 822 → 894（=iframe 可视高），
+  `document.scrollHeight == innerHeight`（不再溢出）；首页/真机配置同样撑满。
+
 ## 2026-12-16 去掉量子金融自带顶栏，导航统一走侧栏子导航（v1.35）
 
 ### Changed
