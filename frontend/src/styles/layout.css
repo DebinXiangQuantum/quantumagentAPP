@@ -740,6 +740,41 @@
   color: var(--shell-accent);
   font-weight: 600;
 }
+
+/* v1.32：量子金融组内子导航（侧栏当前页的子页面切换） */
+.sidebar-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 var(--space-4);
+  padding-left: 26px;
+}
+.sidebar-subnav__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 5px var(--space-8);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+.sidebar-subnav__item:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.sidebar-subnav__item--active {
+  color: var(--shell-accent);
+  font-weight: 600;
+}
 .sidebar-section-label {
   padding: var(--space-8) var(--space-16) var(--space-4);
   font-size: var(--fs-caption);
