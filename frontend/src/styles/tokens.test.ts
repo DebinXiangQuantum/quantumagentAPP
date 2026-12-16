@@ -89,11 +89,11 @@ describe('design tokens（design.md §2–§4）', () => {
     expect(TOKENS.motion.barGrow).toBe('160ms');
   });
 
-  it('布局尺寸：顶栏 56 / 侧栏 264 / 检查器 360 / 对话 820（§5）', () => {
+  it('布局尺寸：顶栏 56 / 侧栏 264 / 检查器 360 / 对话铺满（§5，v1.40 去掉 820 上限）', () => {
     expect(TOKENS.layout.topbarHeight).toBe('56px');
     expect(TOKENS.layout.sidebarWidth).toBe('264px');
     expect(TOKENS.layout.inspectorWidth).toBe('360px');
-    expect(TOKENS.layout.chatMaxWidth).toBe('820px');
+    expect(TOKENS.layout.chatMaxWidth).toBe('100%');
   });
 
   it('buildTokenCss 生成完整 :root 块：变量齐全、无重复、以已知值收尾', () => {

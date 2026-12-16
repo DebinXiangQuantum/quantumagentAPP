@@ -120,7 +120,7 @@ export const TOKENS = {
     topbarHeight: '56px',
     sidebarWidth: '264px',
     inspectorWidth: '360px',
-    chatMaxWidth: '820px',
+    chatMaxWidth: '100%',
   },
   /** §6.1 线路画布几何：单位格 72×36（容纳 RY(1.57) 等角度标签）；>32 qubits 截断。 */
   circuit: {

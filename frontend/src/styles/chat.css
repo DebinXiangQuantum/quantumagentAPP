@@ -1411,7 +1411,7 @@
   gap: var(--space-16);
   margin-top: var(--space-24);
   width: 100%;
-  max-width: 820px;
+  max-width: 100%;
 }
 .chat-hero__card {
   display: flex;

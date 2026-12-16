@@ -1,3 +1,17 @@
+## 2026-12-16 对话页铺满主区（去掉 820px 上限）（v1.40）
+
+### Changed
+- 对话页太空旷：`.chat-panel__inner` 原先 `max-width: var(--chat-max-width)` = 820px，
+  主区宽 1000+ 时两侧大片留白。`TOKENS.layout.chatMaxWidth` 改为 `100%`（铺满主区），
+  消息流 / 输入框 / 卡片随之变宽；引导页 `chat-hero__cards` 的 max-width 也改为 100%。
+- `ChatPanel.tsx` 文档注释同步。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 60 文件 443 项通过（tokens 用例改为断言 `100%`）；
+  `npm run build` 通过。
+- 部署后 Playwright（1500×950）：`.chat-panel__inner` 宽 988 = `.chat-panel` 宽 988
+  （原先被限制在 820）。
+
 ## 2026-12-16 侧栏「量子金融」合并首页 + 下拉小箭头展开子卡片（v1.39）
 
 ### Changed
