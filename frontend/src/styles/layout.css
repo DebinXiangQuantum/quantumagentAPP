@@ -11,6 +11,8 @@
 .app-shell {
   /* v1.27：外壳侧栏略窄，贴近 LangSmith 比例（tokens 的 --sidebar-width 保持不变） */
   --shell-sidebar-width: 232px;
+  /* v1.54：折叠态 = 图标收边栏（LangSmith 风格），不再整个消失 */
+  --shell-sidebar-rail-width: 56px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -136,7 +138,7 @@
   min-height: 0;
 }
 .app-main--sidebar-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar-rail-width) minmax(0, 1fr);
 }
 
 /* ============ 会话侧栏 ============ */
@@ -149,8 +151,31 @@
   overflow: hidden;
   transition: grid-template-columns var(--motion-panel) var(--ease-out);
 }
-.session-sidebar[data-collapsed='true'] {
-  border-right-width: 0;
+/* v1.54：折叠态 = 56px 图标收边栏（隐藏文字、图标居中） */
+.session-sidebar[data-collapsed='true'] .sidebar-workspace {
+  justify-content: center;
+  padding: var(--space-12) 0 var(--space-8);
+}
+.session-sidebar[data-collapsed='true'] .sidebar-workspace__name,
+.session-sidebar[data-collapsed='true'] .sidebar-workspace__collapse,
+.session-sidebar[data-collapsed='true'] .sidebar-nav__item > span.truncate,
+.session-sidebar[data-collapsed='true'] .sidebar-nav__chevron,
+.session-sidebar[data-collapsed='true'] .sidebar-subnav,
+.session-sidebar[data-collapsed='true'] .session-sidebar__settings > span,
+.session-sidebar[data-collapsed='true'] .sidebar-user__name {
+  display: none;
+}
+.session-sidebar[data-collapsed='true'] .sidebar-nav__item {
+  justify-content: center;
+  padding: 10px 0;
+}
+.session-sidebar[data-collapsed='true'] .session-sidebar__settings {
+  justify-content: center;
+  padding: 10px 0;
+}
+.session-sidebar[data-collapsed='true'] .sidebar-user {
+  justify-content: center;
+  padding: 10px 0;
 }
 .session-sidebar__list {
   flex: 1;

@@ -1,3 +1,18 @@
+## 2026-12-17 折叠侧栏改为 56px 图标收边栏（v1.54）
+
+### Changed
+- 之前 `.app-main--sidebar-collapsed { grid-template-columns: 0 … }` 一点收纳就整个消失
+  （用户："收起来是这样的" 发来 LangSmith 的图标收边栏截图）。新增
+  `--shell-sidebar-rail-width: 56px`，折叠列宽 = 56px。
+- 折叠态（`[data-collapsed='true']`）隐藏文字：工作区名/收纳按钮/导航 label/子导航/
+  「设置」文字/用户名；图标居中（nav 条目 `justify-content:center`、`padding:10px 0`），
+  保留工作区图标与底部齿轮、用户头像。展开仍由顶栏汉堡按钮 `toggleSidebar`。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 449 项通过；`npm run build` 通过。
+- 部署后 Playwright：点收纳 → 侧栏 56px 宽、图标水平居中（left 20 / 16px 宽）、
+  data-collapsed=true；点顶栏切换 → 恢复 232px。
+
 ## 2026-12-17 侧栏：收纳按钮 / 设置与用户贴底 / 量子金融紫色高亮 / 条目内边距加宽（v1.53）
 
 ### Changed

@@ -108,3 +108,18 @@ describe('v1.53 侧栏：收纳按钮 / 底部设置用户 / 量子金融配色 
     );
   });
 });
+
+describe('v1.54 折叠态 = 56px 图标收边栏', () => {
+  it('折叠列宽改为 rail 变量（不再为 0），隐藏文字、图标居中', () => {
+    expect(layoutCss).toMatch(/--shell-sidebar-rail-width: 56px;/);
+    expect(layoutCss).toMatch(
+      /\.app-main--sidebar-collapsed \{\s*grid-template-columns: var\(--shell-sidebar-rail-width\) minmax\(0, 1fr\);/,
+    );
+    expect(layoutCss).toMatch(
+      /\.session-sidebar\[data-collapsed='true'\] \.sidebar-nav__item \{\s*justify-content: center;/,
+    );
+    expect(layoutCss).toMatch(
+      /\.session-sidebar\[data-collapsed='true'\] \.sidebar-nav__item > span\.truncate/,
+    );
+  });
+});
