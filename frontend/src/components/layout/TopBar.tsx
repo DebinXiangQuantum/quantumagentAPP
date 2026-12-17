@@ -72,6 +72,14 @@ export function TopBar(): JSX.Element {
   const createConversation = useAppStore((s) => s.createConversation);
   /** v1.58：通知弹层（暂无通知）——原 chat-topbar 的控件并入顶栏 */
   const [notifOpen, setNotifOpen] = useState(false);
+  /** v1.59：搜索 / 通知 / + 新对话 / 全部 Agent 只在「对话」页显示；其它页面不显示这些对话专属操作 */
+  const inChatPage =
+    !settingsOpen &&
+    !creditsOpen &&
+    !trajectoriesOpen &&
+    !inspectorPageOpen &&
+    !financePageOpen &&
+    !studioOpen;
 
   return (
     <header className="topbar">
@@ -91,17 +99,19 @@ export function TopBar(): JSX.Element {
           </svg>
         </button>
         <span className="topbar__product">{t('topbar.product')}</span>
-        {/* v1.58：原 chat-topbar 的「全部 Agent」并入同一行顶栏 */}
-        <button type="button" className="topbar__agents" data-testid="chat-topbar-agents">
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-            <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-            <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-            <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-          </svg>
-          <span className="truncate">{t('chat.topbar.allAgents')}</span>
-          <span className="topbar__chev" aria-hidden="true">⌄</span>
-        </button>
+        {/* v1.58/v1.59：「全部 Agent」只在对话页显示 */}
+        {inChatPage ? (
+          <button type="button" className="topbar__agents" data-testid="chat-topbar-agents">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+              <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+              <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+              <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+            </svg>
+            <span className="truncate">{t('chat.topbar.allAgents')}</span>
+            <span className="topbar__chev" aria-hidden="true">⌄</span>
+          </button>
+        ) : null}
       </div>
 
       <div className="topbar__center">
@@ -123,6 +133,8 @@ export function TopBar(): JSX.Element {
       </div>
 
       <div className="topbar__right">
+        {inChatPage ? (
+          <>
         <button
           type="button"
           className="topbar__icon"
@@ -174,6 +186,8 @@ export function TopBar(): JSX.Element {
         >
           + {t('hero.newChatShort')}
         </button>
+          </>
+        ) : null}
         <div
           className="segmented segmented--topbar"
           role="group"

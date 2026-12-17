@@ -102,3 +102,24 @@ describe('v1.58 顶栏合并原 chat-topbar 控件（一条顶栏）', () => {
     expect(screen.queryByTestId('chat-topbar')).toBeNull();
   });
 });
+
+describe('v1.59 顶栏对话专属操作随页面变化', () => {
+  it('非对话页（如设置）不显示 全部 Agent / 搜索 / 通知 / + 新对话', () => {
+    useUiStore.setState({ settingsOpen: true });
+    render(<TopBar />);
+    expect(screen.queryByTestId('chat-topbar-agents')).toBeNull();
+    expect(screen.queryByTestId('chat-topbar-search')).toBeNull();
+    expect(screen.queryByTestId('chat-topbar-notifications')).toBeNull();
+    expect(screen.queryByTestId('hero-new-chat-top')).toBeNull();
+    // 主题 / 语言仍在
+    expect(screen.getByTestId('topbar-theme-light')).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-language')).toBeInTheDocument();
+  });
+
+  it('回到对话页又显示这些按钮', () => {
+    useUiStore.setState({ settingsOpen: false });
+    render(<TopBar />);
+    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
+    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+  });
+});
