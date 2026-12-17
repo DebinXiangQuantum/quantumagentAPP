@@ -65,6 +65,13 @@ export const zh: Record<string, string> = {
   'sidebar.deleteConfirm': '删除会话“{title}”？消息、任务和附件会一并删除，且不可恢复。',
   'sidebar.deleteError': '删除会话失败：{message}',
   'sidebar.settings': '设置',
+  // —— 左下角用户菜单（v1.56）——
+  'usermenu.aria': '用户菜单',
+  'usermenu.invitations': '邀请',
+  'usermenu.theme': '主题',
+  'usermenu.documentation': '文档',
+  'usermenu.getHelp': '获取帮助',
+  'usermenu.logout': '退出登录',
   'sidebar.aria': '会话侧栏',
 
   // —— v1.23 LangSmith 风格导航 / 引导页 ——

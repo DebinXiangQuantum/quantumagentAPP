@@ -1,3 +1,19 @@
+## 2026-12-17 左下角用户弹出菜单；删除顶栏用户/退出/租户号/连接灯（v1.56）
+
+### Changed
+- 点击侧栏左下角用户行（`sidebar-user`）弹出菜单（`sidebar-user-menu`，参考 LangSmith）：
+  头像 + 显示名 + 邮箱；邀请（GitHub invitations）、主题（展开 浅色/深色/护眼）、
+  文档、获取帮助、退出登录（调用 `authStore.logout`）。点外部 / Esc 关闭。
+- 删除顶栏右侧的 `auth-user`（用户名 + 退出）、`tenant-badge`（租户编号 + 管理员徽标）、
+  `ConnectionLight`（已连接灯）——v1.56 顶栏右侧只剩主题分段 + 语言下拉。
+- 折叠态（56px rail）允许用户菜单溢出显示（`overflow: visible`）。
+- i18n 新增 `usermenu.*`（zh/en/ja）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 453 项通过；`npm run build` 通过。
+- 部署后 Playwright：顶栏 auth-user / tenant-badge 计数 0；点用户行弹出菜单（含邮箱、
+  邀请/主题/文档/获取帮助/退出登录）；主题展开三档可切。
+
 ## 2026-12-17 收纳按钮 = 左侧工作区图标；收/展过渡平滑（v1.55）
 
 ### Changed

@@ -63,6 +63,13 @@ export const ja: Record<string, string> = {
   'sidebar.deleteConfirm': 'セッション「{title}」を削除しますか？メッセージ、タスク、添付も削除され、元に戻せません。',
   'sidebar.deleteError': 'セッションの削除に失敗しました：{message}',
   'sidebar.settings': '設定',
+  // —— 左下ユーザーメニュー（v1.56）——
+  'usermenu.aria': 'ユーザーメニュー',
+  'usermenu.invitations': '招待',
+  'usermenu.theme': 'テーマ',
+  'usermenu.documentation': 'ドキュメント',
+  'usermenu.getHelp': 'ヘルプ',
+  'usermenu.logout': 'ログアウト',
   'sidebar.aria': 'セッションサイドバー',
 
   // —— v1.23 LangSmith 風ナビゲーション / ヒーロー ——

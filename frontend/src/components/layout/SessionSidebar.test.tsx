@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SessionSidebar } from './SessionSidebar';
 import { useUiStore } from '../../store/uiStore';
+import { useAuthStore } from '../../store/authStore';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -142,5 +143,32 @@ describe('v1.55 收纳按钮 = 左侧工作区图标 + 平滑过渡', () => {
     expect(layoutCss).toMatch(
       /\.app-main \{[^}]*transition: grid-template-columns var\(--motion-panel\) var\(--ease-out\);/,
     );
+  });
+});
+
+describe('v1.56 左下角用户菜单（替代顶栏的用户/退出/租户号/连接灯）', () => {
+  it('点击用户行弹出菜单：姓名 + 邮箱 + 邀请/主题/文档/获取帮助/退出登录', () => {
+    useUiStore.getState().resetForTest();
+    useAuthStore.setState({
+      status: 'authenticated',
+      user: { id: 'u1', username: 'alice', email: 'alice@example.com', display_name: 'Alice' },
+    });
+    render(<SessionSidebar />);
+    expect(screen.queryByTestId('sidebar-user-menu')).toBeNull();
+    fireEvent.click(screen.getByTestId('sidebar-user'));
+    const menu = screen.getByTestId('sidebar-user-menu');
+    expect(menu.textContent).toContain('Alice');
+    expect(menu.textContent).toContain('alice@example.com');
+    expect(menu.textContent).toContain('邀请');
+    expect(menu.textContent).toContain('文档');
+    expect(menu.textContent).toContain('获取帮助');
+    expect(screen.getByTestId('usermenu-logout')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('usermenu-theme'));
+    fireEvent.click(screen.getByTestId('usermenu-theme-dark'));
+    expect(useUiStore.getState().theme).toBe('dark');
+    // 再点用户行收起
+    fireEvent.click(screen.getByTestId('sidebar-user'));
+    expect(screen.queryByTestId('sidebar-user-menu')).toBeNull();
+    useAuthStore.setState({ user: null, status: 'anonymous' });
   });
 });

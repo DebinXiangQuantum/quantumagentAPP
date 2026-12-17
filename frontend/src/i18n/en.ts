@@ -63,6 +63,13 @@ export const en: Record<string, string> = {
   'sidebar.deleteConfirm': 'Delete “{title}”? Messages, tasks, and attachments will also be deleted permanently.',
   'sidebar.deleteError': 'Failed to delete session: {message}',
   'sidebar.settings': 'Settings',
+  // —— bottom-left user menu (v1.56) ——
+  'usermenu.aria': 'User menu',
+  'usermenu.invitations': 'Invitations',
+  'usermenu.theme': 'Theme',
+  'usermenu.documentation': 'Documentation',
+  'usermenu.getHelp': 'Get help',
+  'usermenu.logout': 'Log out',
   'sidebar.aria': 'Session sidebar',
 
   // —— v1.23 LangSmith-style navigation / hero ——

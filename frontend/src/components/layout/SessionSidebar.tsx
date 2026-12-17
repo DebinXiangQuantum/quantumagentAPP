@@ -3,9 +3,10 @@
  *
  * 背景：会话列表已移到对话区右侧（见 ConversationPanel），左侧只保留竖排导航。
  * 职责：工作区行 + 主要功能导航（对话/分子画板/分子轨迹/积分与倍率/硬件拓扑/任务 DAG）
- *      + 底部齿轮「设置」入口 + 用户行。
+ *      + 底部齿轮「设置」入口 + 用户行（v1.56 点击弹出菜单：邀请/主题/文档/帮助/退出）。
  * Props 契约：无 props（状态来自 uiStore / appStore）。
  */
+import { useEffect, useRef, useState } from 'react';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
@@ -134,6 +135,34 @@ export function SessionSidebar(): JSX.Element {
   const closeInspectorPage = useUiStore((s) => s.closeInspectorPage);
   const tenant = useAppStore((s) => s.tenant);
   const authUser = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const theme = useUiStore((s) => s.theme);
+  const setTheme = useUiStore((s) => s.setTheme);
+  /** v1.56：左下角用户菜单（点击头像弹出：邀请 / 主题 / 文档 / 帮助 / 退出） */
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onDocDown = (e: MouseEvent): void => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+        setThemeMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false);
+        setThemeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [userMenuOpen]);
   /** 离开分子画板：清掉 #/molecule-studio 地址并把画板页关掉（侧栏常驻可随时切换）。 */
   const leaveStudio = (): void => {
     if (typeof window !== 'undefined' && window.location.hash === '#/molecule-studio') {
@@ -304,7 +333,7 @@ export function SessionSidebar(): JSX.Element {
           </div>
         ) : null}
       </nav>
-      <div className="session-sidebar__footer">
+      <div className="session-sidebar__footer" ref={userMenuRef}>
         <button
           type="button"
           className="session-sidebar__settings"
@@ -319,13 +348,108 @@ export function SessionSidebar(): JSX.Element {
           <span className="truncate">{t('sidebar.settings')}</span>
         </button>
         {authUser ? (
-          <div className="sidebar-user" data-testid="sidebar-user" title={authUser.username}>
-            <span className="sidebar-user__avatar" aria-hidden="true">
-              {((authUser.display_name || authUser.username || 'U').trim().slice(0, 1) || 'U').toUpperCase()}
-            </span>
-            <span className="sidebar-user__name truncate">
-              {authUser.display_name || authUser.username}
-            </span>
+          <div className="sidebar-user-wrap">
+            {userMenuOpen ? (
+              <div className="sidebar-user-menu" data-testid="sidebar-user-menu" role="menu">
+                <div className="sidebar-user-menu__head">
+                  <span className="sidebar-user-menu__avatar" aria-hidden="true">
+                    {((authUser.display_name || authUser.username || 'U').trim().slice(0, 1) || 'U').toUpperCase()}
+                  </span>
+                  <span className="sidebar-user-menu__meta">
+                    <span className="sidebar-user-menu__name truncate">
+                      {authUser.display_name || authUser.username}
+                    </span>
+                    {authUser.email ? (
+                      <span className="sidebar-user-menu__email truncate">{authUser.email}</span>
+                    ) : null}
+                  </span>
+                </div>
+                <div className="sidebar-user-menu__sep" />
+                <a
+                  className="sidebar-user-menu__item"
+                  href="https://github.com/DebinXiangQuantum/quantumagentAPP/invitations"
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                >
+                  {t('usermenu.invitations')}
+                </a>
+                <button
+                  type="button"
+                  className="sidebar-user-menu__item"
+                  data-testid="usermenu-theme"
+                  role="menuitem"
+                  aria-expanded={themeMenuOpen}
+                  onClick={() => setThemeMenuOpen((v) => !v)}
+                >
+                  {t('usermenu.theme')}
+                </button>
+                {themeMenuOpen ? (
+                  <div className="sidebar-user-menu__themes" data-testid="usermenu-themes">
+                    {(['light', 'dark', 'sepia'] as const).map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`sidebar-user-menu__theme${theme === id ? ' sidebar-user-menu__theme--active' : ''}`}
+                        data-testid={`usermenu-theme-${id}`}
+                        aria-pressed={theme === id}
+                        onClick={() => setTheme(id)}
+                      >
+                        {t(`theme.${id}`)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <a
+                  className="sidebar-user-menu__item"
+                  href="https://github.com/DebinXiangQuantum/quantumagentAPP#readme"
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                >
+                  {t('usermenu.documentation')}
+                </a>
+                <a
+                  className="sidebar-user-menu__item"
+                  href="https://github.com/DebinXiangQuantum/quantumagentAPP/issues"
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                >
+                  {t('usermenu.getHelp')}
+                </a>
+                <div className="sidebar-user-menu__sep" />
+                <button
+                  type="button"
+                  className="sidebar-user-menu__item sidebar-user-menu__item--danger"
+                  data-testid="usermenu-logout"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setThemeMenuOpen(false);
+                    void logout();
+                  }}
+                >
+                  {t('usermenu.logout')}
+                </button>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="sidebar-user sidebar-user--btn"
+              data-testid="sidebar-user"
+              title={authUser.username}
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              onClick={() => setUserMenuOpen((v) => !v)}
+            >
+              <span className="sidebar-user__avatar" aria-hidden="true">
+                {((authUser.display_name || authUser.username || 'U').trim().slice(0, 1) || 'U').toUpperCase()}
+              </span>
+              <span className="sidebar-user__name truncate">
+                {authUser.display_name || authUser.username}
+              </span>
+            </button>
           </div>
         ) : null}
       </div>

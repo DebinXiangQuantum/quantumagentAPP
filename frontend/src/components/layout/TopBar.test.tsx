@@ -65,28 +65,18 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
     expect(localStorage.getItem('qap.language')).toBe('en');
   });
 
-  it('租户徽标：admin 显示「管理员」徽标；user 不显示', () => {
-    const { rerender } = render(<TopBar />);
-    expect(screen.getByTestId('tenant-badge').textContent).toContain('demo');
-    expect(screen.getByTestId('tenant-role-badge').textContent).toBe('管理员');
-
-    act(() => {
-      useAppStore.setState({ tenant: { ...TENANT_ADMIN, role: 'user' } });
-    });
-    rerender(<TopBar />);
+  it('v1.56：顶栏不再显示用户名/退出、租户编号徽标、SSE 连接灯（收进左下角用户菜单）', () => {
+    render(<TopBar />);
+    expect(screen.queryByTestId('auth-user')).toBeNull();
+    expect(screen.queryByTestId('tenant-badge')).toBeNull();
     expect(screen.queryByTestId('tenant-role-badge')).toBeNull();
-    // 角色未知（旧后端缺字段）→ 按 user 降级，不显示徽标
-    act(() => {
-      useAppStore.setState({ tenant: { ...TENANT_ADMIN, role: undefined } });
-    });
-    rerender(<TopBar />);
-    expect(screen.queryByTestId('tenant-role-badge')).toBeNull();
+    expect(screen.queryByTestId('conn-light')).toBeNull();
+    expect(screen.queryByText('退出')).toBeNull();
   });
 
-  it('产品名与 SSE 连接灯保留', () => {
+  it('产品名保留', () => {
     render(<TopBar />);
     expect(screen.getByText('QuantumAgent · 异构量子智能体平台')).toBeInTheDocument();
-    expect(screen.getByTestId('conn-light')).toBeInTheDocument();
   });
 
   it('v1.24：顶栏不再重复左侧导航入口（分子画板 / 设置 / 积分 / 轨迹）', () => {

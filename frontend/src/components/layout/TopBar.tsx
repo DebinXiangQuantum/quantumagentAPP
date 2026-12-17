@@ -6,18 +6,13 @@
  *  - 中：**常驻外观控件**——主题三档分段图标（dark/light/sepia，即时切换
  *    <html data-theme>）+ 语言三选下拉（self-name 文案，即时生效持久化）；
  *    **模型/思考选择器不在顶栏**（v1.3 迁入 composer 工具条，见 MessageInput）；
- *  - 右：租户徽标（含角色：admin 显示「管理员」徽标、user 不显示）、
- *    SSE 连接状态灯（store.connection）、检查器开关。
+ *  - 右：v1.56 起只留外观控件（用户菜单已移到侧栏左下角头像）。
  *
  * Props 契约：无 props；全部来自 useAppStore / useUiStore。
  * 降级行为：tenant 未知时显示占位「—」；role 缺失按 user 降级（仅 UX 可见性）。
  */
 import { useUiStore, type Language } from '../../store/uiStore';
-import { useAppStore } from '../../store/appStore';
-import { useAuthStore } from '../../store/authStore';
-import { ConnectionLight } from './ConnectionLight';
 import { useTranslate } from '../../i18n';
-import { parseTenantRole } from '../../types/domain';
 
 /** 主题分段图标（16px 手写 SVG，token 着色）。 */
 const THEME_ICONS: Record<string, JSX.Element> = {
@@ -71,12 +66,6 @@ export function TopBar(): JSX.Element {
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const language = useUiStore((s) => s.language);
   const setLanguage = useUiStore((s) => s.setLanguage);
-
-  const tenant = useAppStore((s) => s.tenant);
-  const connection = useAppStore((s) => s.connection);
-  const authUser = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
-  const role = parseTenantRole(tenant?.role);
 
   return (
     <header className="topbar">
@@ -150,34 +139,8 @@ export function TopBar(): JSX.Element {
             </option>
           ))}
         </select>
-        {authUser ? (
-          <span className="topbar-user" data-testid="auth-user" title={authUser.username}>
-            {authUser.display_name}
-            <button
-              type="button"
-              className="topbar-user__logout"
-              onClick={() => void logout()}
-              title={t('auth.logout')}
-            >
-              {t('auth.logout')}
-            </button>
-          </span>
-        ) : null}
-        <span
-          className="tenant-badge mono"
-          data-testid="tenant-badge"
-          title={t('topbar.tenant', {
-            name: tenant?.name ?? t('topbar.tenantUnknown'),
-          })}
-        >
-          {tenant?.id ?? '—'}
-          {role === 'admin' ? (
-            <span className="tenant-badge__role" data-testid="tenant-role-badge">
-              {t('topbar.role.admin')}
-            </span>
-          ) : null}
-        </span>
-        <ConnectionLight status={connection} />
+        {/* v1.56：顶栏右侧的用户/退出、租户编号、连接灯已删除——
+            用户操作（含退出登录）收进左下角用户头像的弹出菜单 */}
       </div>
     </header>
   );
