@@ -11,7 +11,9 @@
  * Props 契约：无 props；全部来自 useAppStore / useUiStore。
  * 降级行为：tenant 未知时显示占位「—」；role 缺失按 user 降级（仅 UX 可见性）。
  */
+import { useState } from 'react';
 import { useUiStore, type Language } from '../../store/uiStore';
+import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 
 /** 主题分段图标（16px 手写 SVG，token 着色）。 */
@@ -66,6 +68,10 @@ export function TopBar(): JSX.Element {
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const language = useUiStore((s) => s.language);
   const setLanguage = useUiStore((s) => s.setLanguage);
+  const setConversationPanelOpen = useUiStore((s) => s.setConversationPanelOpen);
+  const createConversation = useAppStore((s) => s.createConversation);
+  /** v1.58：通知弹层（暂无通知）——原 chat-topbar 的控件并入顶栏 */
+  const [notifOpen, setNotifOpen] = useState(false);
 
   return (
     <header className="topbar">
@@ -85,6 +91,17 @@ export function TopBar(): JSX.Element {
           </svg>
         </button>
         <span className="topbar__product">{t('topbar.product')}</span>
+        {/* v1.58：原 chat-topbar 的「全部 Agent」并入同一行顶栏 */}
+        <button type="button" className="topbar__agents" data-testid="chat-topbar-agents">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+            <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+            <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+            <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+          </svg>
+          <span className="truncate">{t('chat.topbar.allAgents')}</span>
+          <span className="topbar__chev" aria-hidden="true">⌄</span>
+        </button>
       </div>
 
       <div className="topbar__center">
@@ -106,6 +123,57 @@ export function TopBar(): JSX.Element {
       </div>
 
       <div className="topbar__right">
+        <button
+          type="button"
+          className="topbar__icon"
+          data-testid="chat-topbar-search"
+          aria-label={t('chat.topbar.search')}
+          title={t('chat.topbar.search')}
+          onClick={() => {
+            setConversationPanelOpen(true);
+            requestAnimationFrame(() => {
+              const el = document.getElementById('conversation-search') as HTMLInputElement | null;
+              el?.focus();
+            });
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.6" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+            <line x1="10.5" y1="10.5" x2="14" y2="14" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="topbar__icon"
+          data-testid="chat-topbar-notifications"
+          aria-label={t('chat.topbar.notifications')}
+          title={t('chat.topbar.notifications')}
+          onClick={() => setNotifOpen((v) => !v)}
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 2a4 4 0 0 0-4 4v2.2L2.8 11h10.4L12 8.2V6a4 4 0 0 0-4-4z"
+              fill="none"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+              className="svg-stroke-current"
+            />
+            <path d="M6.4 12.6a1.8 1.8 0 0 0 3.2 0" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+          </svg>
+        </button>
+        {notifOpen ? (
+          <span className="topbar__notif" data-testid="chat-topbar-notif-pop">
+            {t('chat.topbar.noNotifications')}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          data-testid="hero-new-chat-top"
+          onClick={() => void createConversation()}
+        >
+          + {t('hero.newChatShort')}
+        </button>
         <div
           className="segmented segmented--topbar"
           role="group"

@@ -87,3 +87,18 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
     expect(screen.queryByTestId('open-trajectories')).toBeNull();
   });
 });
+
+describe('v1.58 顶栏合并原 chat-topbar 控件（一条顶栏）', () => {
+  it('同一行：全部 Agent / 搜索 / 通知（点开出弹层）/ + 新对话；不再有独立 chat-topbar', () => {
+    render(<TopBar />);
+    expect(screen.getByTestId('chat-topbar-agents').textContent).toContain('全部 Agent');
+    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
+    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-topbar-notif-pop')).toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByTestId('chat-topbar-notifications'));
+    });
+    expect(screen.getByTestId('chat-topbar-notif-pop')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-topbar')).toBeNull();
+  });
+});

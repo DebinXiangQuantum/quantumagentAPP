@@ -194,8 +194,8 @@ describe('ChatPanel', () => {
     // v1.23：无历史会话时显示 LangSmith 风格引导页（ChatHero）
     expect(screen.getByTestId('chat-hero')).toBeInTheDocument();
     expect(screen.getByText('你想从哪里开始？')).toBeInTheDocument();
-    // v1.27：引导态左上角有「+ 新对话」按钮，且不显示底部输入框（对齐 LangSmith 概览页）
-    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+    // v1.58：「+ 新对话」按钮已并入顶栏（TopBar），ChatPanel 里不再有 chat-topbar
+    expect(screen.queryByTestId('chat-topbar')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
@@ -326,31 +326,3 @@ describe('ChatPanel 流式 artifact 插卡（v1.4）', () => {
   });
 });
 
-describe('v1.57 对话区顶栏', () => {
-  it('渲染 全部 Agent / 会话标题 / 搜索 / 通知 / + 新对话；点通知出弹层', () => {
-    useAppStore.setState({
-      activeConversationId: 'c-1',
-      conversations: [
-        {
-          id: 'c-1',
-          title: 'T',
-          agent_id: 'algorithm-designer',
-          tenant_id: 'demo',
-          created_at: '2026-10-13T08:00:00Z',
-        },
-      ],
-      messagesByCid: { 'c-1': [] },
-      streamingByCid: {},
-      loadedCids: { 'c-1': true },
-    });
-    render(<ChatPanel />);
-    expect(screen.getByTestId('chat-topbar')).toBeInTheDocument();
-    expect(screen.getByTestId('chat-topbar-agents').textContent).toContain('全部 Agent');
-    expect(screen.getByTestId('chat-topbar-title').textContent).toBe('T');
-    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
-    expect(screen.queryByTestId('chat-topbar-notif-pop')).toBeNull();
-    fireEvent.click(screen.getByTestId('chat-topbar-notifications'));
-    expect(screen.getByTestId('chat-topbar-notif-pop')).toBeInTheDocument();
-    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
-  });
-});

@@ -1,3 +1,18 @@
+## 2026-12-17 原 chat-topbar 控件并入顶栏（一条顶栏，v1.58）
+
+### Changed
+- 之前「顶栏（hamburger + 产品名 + 对话）」和「chat-topbar（全部 Agent | 对话 | 搜索 …）」
+  叠成两条（用户："这两个应该是一体的"）。删除 ChatPanel 里的 `chat-topbar`，
+  把「全部 Agent」「搜索」「通知（暂无通知弹层）」「+ 新对话」全部并入 TopBar 同一行：
+  左 = 汉堡 + 产品名 + 全部 Agent；中 = 页面标题（对话）；右 = 搜索 / 通知 / + 新对话 /
+  主题分段 / 语言下拉。`hero-new-chat-top` 也移到顶栏（始终可见）。
+- chat.css 里 `.chat-topbar*` 样式搬到 layout.css 的 `.topbar__agents / __icon / __notif`。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 455 项通过；`npm run build` 通过。
+- 部署后 Playwright：`chat-topbar` 计数 0；`chat-topbar-agents/search`、`hero-new-chat-top`
+  各 1；点通知出弹层。
+
 ## 2026-12-17 对话区顶栏（全部 Agent / 标题 / 搜索 / 通知 / + 新对话）（v1.57）
 
 ### Added

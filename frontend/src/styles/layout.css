@@ -80,6 +80,64 @@
   font-size: var(--fs-caption);
   white-space: nowrap;
 }
+/* v1.58：原 chat-topbar 控件并入顶栏（同一条 56px 顶栏） */
+.topbar__right {
+  position: relative;
+}
+.topbar__agents {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px var(--space-8);
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+.topbar__agents:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.topbar__chev {
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+}
+.topbar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+.topbar__icon:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.topbar__notif {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 92px;
+  z-index: var(--z-drawer);
+  padding: var(--space-8) var(--space-12);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
 .select--topbar {
   width: auto;
   min-width: 160px;
