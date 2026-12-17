@@ -1,3 +1,15 @@
+## 2026-12-17 量子金融子卡片一直展开（v1.60）
+
+### Changed
+- 之前要进量子金融页后再点第二下才展开子卡片（`financeSubnavOpen` 开关）。
+  现在 `financePageOpen` 时子卡片（量子编程/金融编程/量子芯片/真机配置/生成测速/股票数据导入）
+  直接展开（`sidebar-subnav` 一直显示），`aria-expanded` / 箭头 `is-open` 跟着 financePageOpen。
+- 点击逻辑：没进过 → 打开量子金融（首页）；在子页 → 回首页；其它情况不再切换收起。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 457 项通过；`npm run build` 通过。
+- 部署后 Playwright：点一次「量子金融」subnav 就在（1），再点仍在（1）。
+
 ## 2026-12-17 顶栏的对话专属操作随页面变化（v1.59）
 
 ### Fixed

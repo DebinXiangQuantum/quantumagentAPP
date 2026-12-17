@@ -40,7 +40,7 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().inspectorPageOpen).toBe(false);
   });
 
-  it('「量子金融」= 首页（合并）；点一下进首页、再点一下展开子卡片（箭头与高亮一体）', () => {
+  it('「量子金融」= 首页（合并）；子卡片一直展开（v1.60）', () => {
     useUiStore.getState().resetForTest();
     render(<SessionSidebar />);
     expect(screen.queryByTestId('finance-subnav')).toBeNull();
@@ -48,26 +48,22 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().financePageOpen).toBe(true);
     expect(useUiStore.getState().financePath).toBe('/home');
     expect(screen.getByTestId('nav-finance')).toHaveClass('sidebar-nav__item--active');
-    // v1.39：默认收起子卡片；「首页」已并入「量子金融」，不再有独立的首页子项
-    expect(screen.queryByTestId('finance-subnav')).toBeNull();
-    expect(screen.queryByTestId('nav-finance-home')).toBeNull();
-    // v1.43：没有独立的箭头按钮，箭头在「量子金融」按钮内部
-    expect(screen.queryByTestId('nav-finance-toggle')).toBeNull();
-    fireEvent.click(screen.getByTestId('nav-finance'));
+    // v1.60：进了量子金融页，子卡片直接展开（不用再点第二下）
     expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
     expect(screen.getByTestId('nav-finance')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByTestId('nav-finance-home')).toBeNull();
+    // v1.43：没有独立的箭头按钮，箭头在「量子金融」按钮内部
+    expect(screen.queryByTestId('nav-finance-toggle')).toBeNull();
     fireEvent.click(screen.getByTestId('nav-finance-quantumChips'));
     expect(useUiStore.getState().financePath).toBe('/quantum-chips');
     expect(screen.getByTestId('nav-finance-quantumChips')).toHaveClass(
       'sidebar-subnav__item--active',
     );
-    // 在子页点「量子金融」→ 回首页（首页合并）
+    // 在子页点「量子金融」→ 回首页（首页合并），子卡片仍展开
     fireEvent.click(screen.getByTestId('nav-finance'));
     expect(useUiStore.getState().financePath).toBe('/home');
-    // 再点一下 → 收起子卡片
     fireEvent.click(screen.getByTestId('nav-finance'));
-    expect(screen.queryByTestId('finance-subnav')).toBeNull();
+    expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('nav-credits'));
     expect(useUiStore.getState().financePageOpen).toBe(false);
     expect(useUiStore.getState().financeSubnavOpen).toBe(false);

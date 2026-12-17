@@ -123,11 +123,9 @@ export function SessionSidebar(): JSX.Element {
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
   const financePath = useUiStore((s) => s.financePath);
-  const financeSubnavOpen = useUiStore((s) => s.financeSubnavOpen);
   const openFinancePage = useUiStore((s) => s.openFinancePage);
   const closeFinancePage = useUiStore((s) => s.closeFinancePage);
   const setFinancePath = useUiStore((s) => s.setFinancePath);
-  const setFinanceSubnavOpen = useUiStore((s) => s.setFinanceSubnavOpen);
   const studioOpen = useUiStore((s) => s.studioOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openHardwarePage = useUiStore((s) => s.openHardwarePage);
@@ -280,14 +278,14 @@ export function SessionSidebar(): JSX.Element {
           <DagNavIcon />
           <span className="truncate">{t('inspector.tab.dag')}</span>
         </button>
-        {/* v1.43：下拉箭头与「量子金融」高亮一体（同一个 button）；点一下进首页，再点一下展开子卡片 */}
+        {/* v1.43/v1.60：下拉箭头与「量子金融」高亮一体；子卡片一直展开（不再点第二下收起） */}
         <button
           type="button"
           className={`sidebar-nav__item sidebar-nav__item--submenu${
             financePageOpen ? ' sidebar-nav__item--active' : ''
           }`}
           data-testid="nav-finance"
-          aria-expanded={financePageOpen && financeSubnavOpen}
+          aria-expanded={financePageOpen}
           onClick={() => {
             if (!financePageOpen) {
               leaveStudio();
@@ -296,21 +294,19 @@ export function SessionSidebar(): JSX.Element {
             }
             if (financePath !== '/home') {
               setFinancePath('/home');
-              return;
             }
-            setFinanceSubnavOpen(!financeSubnavOpen);
           }}
         >
           <FinanceNavIcon />
           <span className="truncate">{t('nav.finance')}</span>
           <span
-            className={`sidebar-nav__chevron${financeSubnavOpen ? ' is-open' : ''}`}
+            className={`sidebar-nav__chevron${financePageOpen ? ' is-open' : ''}`}
             aria-hidden="true"
           >
             ⌄
           </span>
         </button>
-        {financePageOpen && financeSubnavOpen ? (
+        {financePageOpen ? (
           <div
             className="sidebar-subnav"
             data-testid="finance-subnav"
