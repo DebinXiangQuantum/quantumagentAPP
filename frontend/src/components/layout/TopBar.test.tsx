@@ -8,11 +8,13 @@
  *  3. 租户徽标含角色：admin 显示「管理员」徽标；user 不显示；
  *  4. SSE 连接灯与产品名保留。
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { TopBar } from './TopBar';
 import { useAppStore } from '../../store/appStore';
 import { useUiStore } from '../../store/uiStore';
+import { setApi } from '../../api';
+import { createFakeApi } from '../../test/fakeApi';
 
 const TENANT_ADMIN = {
   id: 'demo',
@@ -104,14 +106,11 @@ describe('v1.58 顶栏合并原 chat-topbar 控件（一条顶栏）', () => {
 });
 
 describe('v1.59 顶栏对话专属操作随页面变化', () => {
-  it('非对话页（如设置）不显示 全部 Agent / 搜索 / 通知 / + 新对话', () => {
+  it('非对话页（如设置）只隐藏 全部 Agent / + 新对话；主题 / 语言仍在', () => {
     useUiStore.setState({ settingsOpen: true });
     render(<TopBar />);
     expect(screen.queryByTestId('chat-topbar-agents')).toBeNull();
-    expect(screen.queryByTestId('chat-topbar-search')).toBeNull();
-    expect(screen.queryByTestId('chat-topbar-notifications')).toBeNull();
     expect(screen.queryByTestId('hero-new-chat-top')).toBeNull();
-    // 主题 / 语言仍在
     expect(screen.getByTestId('topbar-theme-light')).toBeInTheDocument();
     expect(screen.getByTestId('topbar-language')).toBeInTheDocument();
   });
@@ -119,7 +118,47 @@ describe('v1.59 顶栏对话专属操作随页面变化', () => {
   it('回到对话页又显示这些按钮', () => {
     useUiStore.setState({ settingsOpen: false });
     render(<TopBar />);
-    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-topbar-agents')).toBeInTheDocument();
     expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+  });
+});
+
+describe('v1.61 全局搜索 / 通知（每个页面都有）', () => {
+  it('设置页也显示 搜索 / 通知 按钮', () => {
+    useUiStore.setState({ settingsOpen: true });
+    render(<TopBar />);
+    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-topbar-notifications')).toBeInTheDocument();
+  });
+
+  it('点搜索 → 打开全局命令面板', () => {
+    render(<TopBar />);
+    expect(screen.queryByTestId('command-palette')).toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByTestId('chat-topbar-search'));
+    });
+    expect(screen.getByTestId('command-palette')).toBeInTheDocument();
+    expect(screen.getByTestId('cmd-search-input')).toBeInTheDocument();
+  });
+
+  it('点通知 → 弹层显示积分余额与最近积分变动', async () => {
+    const api = createFakeApi();
+    const base = await api.getMyCredits();
+    vi.spyOn(api, 'getMyCredits').mockResolvedValue({
+      ...base,
+      balance: 12.5,
+      ledger: [
+        { id: 'l1', ts: '2026-12-17T15:42:00Z', kind: 'chat', amount: -0.5, balance_after: 12.5 },
+      ],
+    });
+    setApi(api);
+    render(<TopBar />);
+    act(() => {
+      fireEvent.click(screen.getByTestId('chat-topbar-notifications'));
+    });
+    expect(screen.getByTestId('chat-topbar-notif-pop')).toBeInTheDocument();
+    expect(await screen.findByText('积分消耗')).toBeInTheDocument();
+    expect(screen.getByText('当前积分余额：12.5')).toBeInTheDocument();
+    api.dispose();
   });
 });

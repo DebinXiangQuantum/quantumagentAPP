@@ -53,10 +53,10 @@ describe('ConversationPanel 会话列表', () => {
     expect(useAppStore.getState().activeConversationId).toBe('c-1');
   });
 
-  it('v1.44：点收起按钮 → conversationPanelOpen=false', () => {
+  it('v1.61：会话面板头部的「+ 新建」与「›」按钮已移除', () => {
     render(<ConversationPanel />);
-    fireEvent.click(screen.getByTestId('conversation-panel-close'));
-    expect(useUiStore.getState().conversationPanelOpen).toBe(false);
+    expect(screen.queryByTestId('conversation-panel-close')).toBeNull();
+    expect(screen.queryByText('+ 新建')).toBeNull();
   });
 });
 

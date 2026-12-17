@@ -11,10 +11,13 @@
  * Props 契约：无 props；全部来自 useAppStore / useUiStore。
  * 降级行为：tenant 未知时显示占位「—」；role 缺失按 user 降级（仅 UX 可见性）。
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUiStore, type Language } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
+import { getApi } from '../../api';
+import type { MyCredits } from '../../types/domain';
+import { CommandPalette } from './CommandPalette';
 
 /** 主题分段图标（16px 手写 SVG，token 着色）。 */
 const THEME_ICONS: Record<string, JSX.Element> = {
@@ -68,10 +71,32 @@ export function TopBar(): JSX.Element {
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const language = useUiStore((s) => s.language);
   const setLanguage = useUiStore((s) => s.setLanguage);
-  const setConversationPanelOpen = useUiStore((s) => s.setConversationPanelOpen);
   const createConversation = useAppStore((s) => s.createConversation);
-  /** v1.58：通知弹层（暂无通知）——原 chat-topbar 的控件并入顶栏 */
+  /** v1.61：通知弹层（显示积分余额 + 最近积分消耗/充值账本） */
   const [notifOpen, setNotifOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [myCredits, setMyCredits] = useState<MyCredits | null>(null);
+  const [notifError, setNotifError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notifOpen) return;
+    let cancelled = false;
+    setNotifError(null);
+    try {
+      getApi()
+        .getMyCredits()
+        .then((c) => {
+          if (!cancelled) setMyCredits(c);
+        })
+        .catch((e) => {
+          if (!cancelled) setNotifError(e instanceof Error ? e.message : String(e));
+        });
+    } catch (e) {
+      setNotifError(e instanceof Error ? e.message : String(e));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [notifOpen]);
   /** v1.59：搜索 / 通知 / + 新对话 / 全部 Agent 只在「对话」页显示；其它页面不显示这些对话专属操作 */
   const inChatPage =
     !settingsOpen &&
@@ -82,7 +107,8 @@ export function TopBar(): JSX.Element {
     !studioOpen;
 
   return (
-    <header className="topbar">
+    <>
+      <header className="topbar">
       <div className="topbar__left">
         <button
           type="button"
@@ -133,21 +159,14 @@ export function TopBar(): JSX.Element {
       </div>
 
       <div className="topbar__right">
-        {inChatPage ? (
-          <>
+        {/* v1.61：搜索 / 通知 每个页面都有；+ 新对话 仍只在对话页 */}
         <button
           type="button"
           className="topbar__icon"
           data-testid="chat-topbar-search"
           aria-label={t('chat.topbar.search')}
           title={t('chat.topbar.search')}
-          onClick={() => {
-            setConversationPanelOpen(true);
-            requestAnimationFrame(() => {
-              const el = document.getElementById('conversation-search') as HTMLInputElement | null;
-              el?.focus();
-            });
-          }}
+          onClick={() => setPaletteOpen(true)}
         >
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="7" cy="7" r="4.6" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
@@ -174,19 +193,54 @@ export function TopBar(): JSX.Element {
           </svg>
         </button>
         {notifOpen ? (
-          <span className="topbar__notif" data-testid="chat-topbar-notif-pop">
-            {t('chat.topbar.noNotifications')}
-          </span>
+          <div className="topbar__notif" data-testid="chat-topbar-notif-pop" role="status">
+            <div className="topbar__notif-head">{t('notifications.title')}</div>
+            {myCredits ? (
+              <>
+                <div className="topbar__notif-balance">
+                  {t('notifications.balance', {
+                    balance: Math.round(myCredits.balance * 1000) / 1000,
+                  })}
+                </div>
+                {myCredits.ledger.length === 0 ? (
+                  <div className="topbar__notif-empty">{t('notifications.empty')}</div>
+                ) : (
+                  <ul className="topbar__notif-list">
+                    {myCredits.ledger.slice(0, 6).map((e) => (
+                      <li key={e.id} className="topbar__notif-item">
+                        <span className="topbar__notif-kind">
+                          {e.amount >= 0 ? t('notifications.topup') : t('notifications.charge')}
+                        </span>
+                        <span
+                          className={`topbar__notif-amount mono${e.amount >= 0 ? ' is-pos' : ''}`}
+                        >
+                          {e.amount >= 0 ? '+' : ''}
+                          {Math.round(e.amount * 1000) / 1000}
+                        </span>
+                        <span className="topbar__notif-time mono">
+                          {e.ts.replace('T', ' ').slice(5, 16)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : notifError ? (
+              <div className="topbar__notif-empty">{notifError}</div>
+            ) : (
+              <div className="topbar__notif-empty">{t('notifications.loading')}</div>
+            )}
+          </div>
         ) : null}
-        <button
-          type="button"
-          className="btn btn--primary btn--sm"
-          data-testid="hero-new-chat-top"
-          onClick={() => void createConversation()}
-        >
-          + {t('hero.newChatShort')}
-        </button>
-          </>
+        {inChatPage ? (
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            data-testid="hero-new-chat-top"
+            onClick={() => void createConversation()}
+          >
+            + {t('hero.newChatShort')}
+          </button>
         ) : null}
         <div
           className="segmented segmented--topbar"
@@ -224,6 +278,8 @@ export function TopBar(): JSX.Element {
         {/* v1.56：顶栏右侧的用户/退出、租户编号、连接灯已删除——
             用户操作（含退出登录）收进左下角用户头像的弹出菜单 */}
       </div>
-    </header>
+      </header>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </>
   );
 }
