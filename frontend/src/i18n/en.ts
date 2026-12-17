@@ -52,7 +52,9 @@ export const en: Record<string, string> = {
   'auth.logout': 'Sign out',
 
   // —— Sidebar ——
-  'sidebar.title': 'Sessions',
+  'sidebar.title': 'Conversations',
+  'sidebar.searchPlaceholder': 'Search conversations…',
+  'sidebar.searchEmpty': 'No matching conversations',
   'sidebar.new': '+ New',
   'sidebar.newTitle': 'New session',
   'sidebar.empty.title': 'No sessions yet',
@@ -101,7 +103,11 @@ export const en: Record<string, string> = {
   'hero.history.desc': 'Open the conversation list and continue an earlier chat.',
 
   // —— Chat ——
-  'chat.aria': 'Conversation',
+  'chat.aria': 'Chat area',
+  'chat.topbar.allAgents': 'All agents',
+  'chat.topbar.search': 'Search conversations',
+  'chat.topbar.notifications': 'Notifications',
+  'chat.topbar.noNotifications': 'No notifications',
   'chat.error.clear': 'Dismiss',
   'chat.emptyConv.title': 'No session',
   'chat.emptyConv.hint': 'Create a session on the left, or wait for data to load.',

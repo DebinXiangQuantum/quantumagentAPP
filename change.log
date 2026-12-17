@@ -1,3 +1,19 @@
+## 2026-12-17 对话区顶栏（全部 Agent / 标题 / 搜索 / 通知 / + 新对话）（v1.57）
+
+### Added
+- `ChatPanel` 顶部新增 `chat-topbar`（对齐 LangSmith 截图的排布）：
+  左「全部 Agent」chip（`chat-topbar-agents`）、中会话标题（`chat-topbar-title`，
+  无标题回退「对话」）、右 搜索（`chat-topbar-search`）/ 通知（`chat-topbar-notifications`，
+  点开 `chat-topbar-notif-pop` 显示「暂无通知」）/ `+ 新对话`（沿用 `hero-new-chat-top`）。
+- 顶栏取代原来的 `chat-hero-actions` 左上按钮（该块删除）。
+- 右侧会话面板加搜索框（`conversation-search`，按标题过滤，无匹配提示「没有匹配的会话」）；
+  「搜索」按钮会打开会话面板并聚焦该输入框。
+- i18n 新增 `chat.topbar.*`、`sidebar.searchPlaceholder/searchEmpty`（zh/en/ja）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 455 项通过；`npm run build` 通过。
+- 部署后 Playwright：chat-topbar 存在；点通知出弹层；点搜索后 activeElement = conversation-search。
+
 ## 2026-12-17 左下角用户弹出菜单；删除顶栏用户/退出/租户号/连接灯（v1.56）
 
 ### Changed

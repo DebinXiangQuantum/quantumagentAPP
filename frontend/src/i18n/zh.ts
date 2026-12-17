@@ -55,6 +55,8 @@ export const zh: Record<string, string> = {
 
   // —— 侧栏 ——
   'sidebar.title': '会话',
+  'sidebar.searchPlaceholder': '搜索会话…',
+  'sidebar.searchEmpty': '没有匹配的会话',
   'sidebar.new': '+ 新建',
   'sidebar.newTitle': '新建会话',
   'sidebar.empty.title': '暂无会话',
@@ -104,6 +106,10 @@ export const zh: Record<string, string> = {
 
   // —— 对话区 ——
   'chat.aria': '对话区',
+  'chat.topbar.allAgents': '全部 Agent',
+  'chat.topbar.search': '搜索对话',
+  'chat.topbar.notifications': '通知',
+  'chat.topbar.noNotifications': '暂无通知',
   'chat.error.clear': '清除',
   'chat.emptyConv.title': '暂无会话',
   'chat.emptyConv.hint': '在左侧新建一个会话，或等待数据加载完成。',

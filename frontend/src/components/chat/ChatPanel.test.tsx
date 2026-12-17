@@ -325,3 +325,32 @@ describe('ChatPanel 流式 artifact 插卡（v1.4）', () => {
     expect(screen.getByText('正在合成线路')).toBeInTheDocument();
   });
 });
+
+describe('v1.57 对话区顶栏', () => {
+  it('渲染 全部 Agent / 会话标题 / 搜索 / 通知 / + 新对话；点通知出弹层', () => {
+    useAppStore.setState({
+      activeConversationId: 'c-1',
+      conversations: [
+        {
+          id: 'c-1',
+          title: 'T',
+          agent_id: 'algorithm-designer',
+          tenant_id: 'demo',
+          created_at: '2026-10-13T08:00:00Z',
+        },
+      ],
+      messagesByCid: { 'c-1': [] },
+      streamingByCid: {},
+      loadedCids: { 'c-1': true },
+    });
+    render(<ChatPanel />);
+    expect(screen.getByTestId('chat-topbar')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-topbar-agents').textContent).toContain('全部 Agent');
+    expect(screen.getByTestId('chat-topbar-title').textContent).toBe('T');
+    expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-topbar-notif-pop')).toBeNull();
+    fireEvent.click(screen.getByTestId('chat-topbar-notifications'));
+    expect(screen.getByTestId('chat-topbar-notif-pop')).toBeInTheDocument();
+    expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+  });
+});

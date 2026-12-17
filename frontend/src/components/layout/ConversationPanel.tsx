@@ -30,6 +30,12 @@ export function ConversationPanel(): JSX.Element {
   const bootError = useAppStore((s) => s.bootError);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** v1.57：会话搜索（对话顶栏的放大镜聚焦到这里），按标题过滤 */
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const visibleConversations = q
+    ? conversations.filter((c) => (c.title ?? '').toLowerCase().includes(q))
+    : conversations;
 
   const agentName = (agentId: string): string =>
     agents.find((a) => a.id === agentId)?.name ?? agentId;
@@ -86,6 +92,18 @@ export function ConversationPanel(): JSX.Element {
           ›
         </button>
       </div>
+      <div className="conversation-search">
+        <input
+          id="conversation-search"
+          data-testid="conversation-search"
+          className="input conversation-search__input"
+          type="search"
+          value={query}
+          placeholder={t('sidebar.searchPlaceholder')}
+          aria-label={t('sidebar.searchPlaceholder')}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
       <div className="conversation-panel__list" data-testid="conversation-list">
         {!booted && !bootError ? (
           <ConversationListSkeleton count={4} />
@@ -101,6 +119,10 @@ export function ConversationPanel(): JSX.Element {
               {t('sidebar.empty.action')}
             </button>
           </div>
+        ) : visibleConversations.length === 0 ? (
+          <div className="empty-state">
+            <p className="empty-state__hint">{t('sidebar.searchEmpty')}</p>
+          </div>
         ) : (
           <>
             {deleteError ? (
@@ -109,7 +131,7 @@ export function ConversationPanel(): JSX.Element {
               </p>
             ) : null}
             <ul className="conversation-list">
-              {conversations.map((conv) => (
+              {visibleConversations.map((conv) => (
                 <li key={conv.id} className="conversation-row">
                   <button
                     type="button"

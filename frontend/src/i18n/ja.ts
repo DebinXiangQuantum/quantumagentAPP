@@ -52,7 +52,9 @@ export const ja: Record<string, string> = {
   'auth.logout': 'ログアウト',
 
   // —— サイドバー ——
-  'sidebar.title': 'セッション',
+  'sidebar.title': '会話',
+  'sidebar.searchPlaceholder': '会話を検索…',
+  'sidebar.searchEmpty': '一致する会話がありません',
   'sidebar.new': '+ 新規',
   'sidebar.newTitle': '新規セッション',
   'sidebar.empty.title': 'セッションなし',
@@ -101,7 +103,11 @@ export const ja: Record<string, string> = {
   'hero.history.desc': '会話一覧を開き、以前の会話を続けます。',
 
   // —— 対話エリア ——
-  'chat.aria': '対話エリア',
+  'chat.aria': 'チャット領域',
+  'chat.topbar.allAgents': 'すべての Agent',
+  'chat.topbar.search': '会話を検索',
+  'chat.topbar.notifications': '通知',
+  'chat.topbar.noNotifications': '通知はありません',
   'chat.error.clear': '閉じる',
   'chat.emptyConv.title': 'セッションなし',
   'chat.emptyConv.hint': '左側でセッションを作成するか、データの読み込みをお待ちください。',

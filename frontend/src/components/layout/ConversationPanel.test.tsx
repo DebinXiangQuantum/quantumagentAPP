@@ -59,3 +59,24 @@ describe('ConversationPanel 会话列表', () => {
     expect(useUiStore.getState().conversationPanelOpen).toBe(false);
   });
 });
+
+describe('v1.57 会话搜索', () => {
+  it('输入关键词按标题过滤，清空恢复全部', () => {
+    useAppStore.setState({
+      booted: true,
+      conversations: structuredClone(TEST_CONVERSATIONS),
+      activeConversationId: 'c-2',
+      messagesByCid: structuredClone(TEST_MESSAGES_BY_CID),
+      loadedCids: { 'c-2': true },
+    });
+    render(<ConversationPanel />);
+    const input = screen.getByTestId('conversation-search');
+    fireEvent.change(input, { target: { value: 'VQE' } });
+    expect(screen.getByText('H2 分子 VQE 基态能量')).toBeInTheDocument();
+    expect(screen.queryByText('Q0 单比特校准')).toBeNull();
+    fireEvent.change(input, { target: { value: '不存在的词' } });
+    expect(screen.getByText('没有匹配的会话')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByText('Q0 单比特校准')).toBeInTheDocument();
+  });
+});
