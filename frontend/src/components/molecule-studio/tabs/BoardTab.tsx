@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+/** 一份受控的结构快照驱动可编辑 Ketcher 和 3Dmol。输入未改变化学结构时保留原始坐标。 */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 // 只引入类型：ketcher-core 体积很大，运行时代码随画板一起懒加载，不进首屏主包
 import type { Ketcher, SupportedFormat } from 'ketcher-core';
 import { scopeWarnings } from '../chem/build';
@@ -8,15 +9,14 @@ import { parseMolfileRecord } from '../chem/parsers';
 import { KetcherBoard } from '../components/board/KetcherBoard';
 import { Alert } from '../components/common/Alert';
 import { ChargeSpinFields } from '../components/common/ChargeSpinFields';
-import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ViewerPanel } from '../components/viewer/ViewerPanel';
 import { t } from '../i18n';
-import { useAppStore, type BoardHandoff } from '../store/appStore';
+import { useAppStore, type BoardSnapshot } from '../store/appStore';
+import type { Structure } from '../qcl/usePreview';
 import { errorMessage, sentence } from '../utils/format';
 
 /** 画板停止编辑多久后重新生成 3D（毫秒）。 */
 const REGENERATE_DELAY_MS = 500;
-const TOAST_MS = 3000;
 
 /**
  * 读取画板结构。含芳香键时先用 Ketcher 自带的 Indigo 转成 Kekulé 结构：
@@ -60,207 +60,215 @@ function summarize(mol: MoleculeData) {
   return { formalCharge, nuclearCharge, unpaired };
 }
 
-/** 标签 1：Ketcher 2D 画板 + 3D 预览。 */
-export function BoardTab() {
-  const ketcherRef = useRef<Ketcher | null>(null);
-  const releaseEditor = useRef<(() => void) | null>(null);
-  const timerRef = useRef<number | undefined>(undefined);
-  const requestRef = useRef(0);
-  /** 从标签 2/3 送来的分子：画板结构未改动时沿用它的 3D 坐标 */
-  const pinnedRef = useRef<{ idcode: string; molecule: MoleculeData } | null>(null);
+interface Props {
+  /** undefined 表示由用户绘制，null 表示清空，否则显示传入结构。 */
+  value: Structure | null | undefined;
+  onEdit: () => void;
+  stale: boolean;
+  tools: ReactNode;
+  separator: ReactNode;
+  enlarged: boolean;
+  onEnlarge: () => void;
+}
 
-  const [ready, setReady] = useState(false);
-  const [molecule, setMolecule] = useState<MoleculeData | null>(null);
+const EMPTY = '\n  QCL\n\n  0  0  0  0  0  0  0  0  0  0999 V2000\nM  END\n';
+
+/** 切换来源只更新同一个 Ketcher 实例，不销毁 WebGL 视口或订阅。 */
+export function BoardTab({ value, onEdit, stale, tools, separator, enlarged, onEnlarge }: Props) {
+  const [editor, setEditor] = useState<Ketcher | null>(null);
+  const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [boardNotice, setBoardNotice] = useState<string | null>(null);
-  const [chargeOverride, setChargeOverride] = useState<number | null>(null);
-  const [multOverride, setMultOverride] = useState<number | null>(null);
-  const [pendingHandoff, setPendingHandoff] = useState<BoardHandoff | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const handoff = useAppStore((s) => s.handoff);
-  const clearHandoff = useAppStore((s) => s.clearHandoff);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(false);
+  const [charge, setCharge] = useState<number | null>(null);
+  const [mult, setMult] = useState<number | null>(null);
   const setCurrent = useAppStore((s) => s.setCurrent);
+  const loaded = useRef<Structure | null>(null);
+  const revision = useRef(0);
+  const request = useRef(0);
+  const writing = useRef(false);
+  const queue = useRef(Promise.resolve());
+  const timer = useRef<number>();
+  const handleReady = useCallback((k: Ketcher) => setEditor(k), []);
+  const onNotice = useCallback((message: string) => setNotice(message), []);
 
-  const summary = molecule ? summarize(molecule) : null;
-  const totalCharge = chargeOverride ?? summary?.formalCharge ?? 0;
-  const electrons = summary ? summary.nuclearCharge - totalCharge : null;
-  const multiplicity =
-    multOverride ??
-    (summary ? (summary.unpaired > 0 ? summary.unpaired + 1 : defaultMultiplicity(electrons!)) : 1);
+  useLayoutEffect(() => {
+    if (value === undefined) return;
+    window.clearTimeout(timer.current);
+    request.current++;
+    setSnapshot(value);
+    setCharge(value?.molecule.totalCharge ?? null);
+    setMult(value?.molecule.multiplicity ?? null);
+    setBusy(false);
+    setError('');
+    setNotice('');
+    if (!editor) return;
+    if (!writing.current && (value === loaded.current || (value && loaded.current?.molfile2d === value.molfile2d))) {
+      loaded.current = value;
+      setPending(false);
+      return;
+    }
+    const token = ++revision.current;
+    writing.current = true;
+    setPending(true);
+    // 串行化 setMolecule，避免旧异步导入晚于新导入完成时覆盖画布。
+    queue.current = queue.current.then(async () => {
+      if (token !== revision.current) return;
+      try {
+        await editor.setMolecule(value?.molfile2d ?? EMPTY);
+        if (token !== revision.current) return;
+        await nextFrames(2);
+        if (token === revision.current) loaded.current = value;
+      } catch (err) {
+        if (token === revision.current) {
+          loaded.current = null;
+          setError('二维结构载入失败。' + errorMessage(err));
+        }
+      } finally {
+        if (token === revision.current) {
+          writing.current = false;
+          setPending(false);
+        }
+      }
+    });
+  }, [editor, value]);
 
-  const regenerate = useCallback(async () => {
-    const k = ketcherRef.current;
-    if (!k) return;
-    const req = ++requestRef.current;
-    const service = getChemService();
-    try {
-      const molfile = await readBoardMolfile(k);
-      const pinned = pinnedRef.current;
-      if (pinned) {
-        const idcode = await service.idcode(molfile);
-        if (req !== requestRef.current) return;
-        if (idcode === pinned.idcode) {
-          setError(null);
-          setMolecule(pinned.molecule);
-          setBusy(false);
+  useEffect(() => {
+    if (!editor) return;
+    const host = window as unknown as { ketcher?: Ketcher };
+    host.ketcher = editor;
+    const regenerate = async (token: number) => {
+      try {
+        const molfile = await readBoardMolfile(editor);
+        const service = getChemService();
+        if (token !== request.current) return;
+        const pinned = loaded.current;
+        if (pinned) {
+          const same = (await service.idcode(molfile)) === pinned.idcode;
+          if (token !== request.current) return;
+          if (same) {
+            setSnapshot({ ...pinned, molfile2d: molfile });
+            return;
+          }
+          loaded.current = null;
+        }
+        const res = await service.generate3D(molfile);
+        if (token !== request.current) return;
+        if (!res) {
+          setSnapshot(null);
+          setMult(null);
+          setCharge(null);
           return;
         }
-        pinnedRef.current = null;
+        const molecule: MoleculeData = {
+          name: '',
+          ...res.molecule,
+          totalCharge: 0,
+          multiplicity: 1,
+          geometryGenerated: true,
+          bondsPerceived: false,
+          source: { kind: 'board', label: t('tabs.board') },
+          warnings: [
+            ...res.warnings,
+            ...scopeWarnings(
+              res.molecule.atoms.map((a) => a.element),
+              false,
+            ),
+          ],
+        };
+        const next = { molecule, molfile2d: molfile, label: '手绘结构', idcode: res.idcode };
+        loaded.current = next;
+        setSnapshot(next);
+        setCharge(null);
+        setMult(null);
+      } catch (err) {
+        if (token === request.current) setError(t('board.generateFailed', { message: sentence(errorMessage(err)) }));
+      } finally {
+        if (token === request.current) setBusy(false);
       }
+    };
+    const sub = editor.editor.subscribe('change', () => {
+      if (writing.current) return;
+      setNotice('');
+      setError('');
       setBusy(true);
-      const res = await service.generate3D(molfile);
-      if (req !== requestRef.current) return;
-      setError(null);
-      setBusy(false);
-      if (!res) {
-        setMolecule(null);
-        setCurrent(null);
-        setChargeOverride(null);
-        setMultOverride(null);
-        return;
-      }
-      const next: MoleculeData = {
-        name: '',
-        atoms: res.molecule.atoms,
-        bonds: res.molecule.bonds,
-        coords: res.molecule.coords,
-        totalCharge: 0,
-        multiplicity: 1,
-        source: { kind: 'board', label: t('tabs.board') },
-        bondsPerceived: false,
-        geometryGenerated: true,
-        warnings: [...res.warnings, ...scopeWarnings(res.molecule.atoms.map((a) => a.element), false)],
-      };
-      setMolecule(next);
-      setCurrent({ molecule: next, molfile2d: molfile, label: t('tabs.board') });
-    } catch (e) {
-      if (req !== requestRef.current) return;
-      setBusy(false);
-      setError(t('board.generateFailed', { message: sentence(errorMessage(e)) }));
+      setCurrent(null);
+      onEdit();
+      window.clearTimeout(timer.current);
+      const token = ++request.current;
+      timer.current = window.setTimeout(() => void regenerate(token), REGENERATE_DELAY_MS);
+    });
+    return () => {
+      editor.changeEvent.remove(sub.handler);
+      if (host.ketcher === editor) delete host.ketcher;
+      request.current++;
+      revision.current++;
+      writing.current = false;
+      loaded.current = null;
+      window.clearTimeout(timer.current);
+    };
+  }, [editor, onEdit, setCurrent]);
+
+  const mol = snapshot?.molecule;
+  const summary = mol ? summarize(mol) : null;
+  const total = charge ?? summary?.formalCharge ?? 0;
+  const electrons = summary ? summary.nuclearCharge - total : null;
+  const multiplicity = mult ?? (summary?.unpaired ? summary.unpaired + 1 : defaultMultiplicity(electrons ?? 0));
+
+  useLayoutEffect(() => {
+    if (!snapshot || error || busy || pending || stale || !editor) {
+      setCurrent(null);
+      return;
     }
-  }, []);
-
-  const schedule = useCallback(() => {
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => void regenerate(), REGENERATE_DELAY_MS);
-  }, [regenerate]);
-
-  const handleReady = useCallback(
-    (k: Ketcher) => {
-      releaseEditor.current?.();
-      ketcherRef.current = k;
-      // Ketcher 内部（日志、部分渲染逻辑）直接读取全局 window.ketcher，官方示例也要求在 onInit 中设置
-      const host = window as unknown as { ketcher?: Ketcher };
-      host.ketcher = k;
-      const subscription = k.editor.subscribe('change', () => {
-        setBoardNotice(null);
-        schedule();
-      });
-      releaseEditor.current = () => {
-        // Ketcher 3.7 把 change 的包装回调注册在实例的 changeEvent 上。
-        k.changeEvent.remove(subscription.handler);
-        if (host.ketcher === k) delete host.ketcher;
-        ketcherRef.current = null;
-        releaseEditor.current = null;
-      };
-      setReady(true);
-    },
-    [schedule],
-  );
-
-  useEffect(() => () => {
-    requestRef.current++;
-    window.clearTimeout(timerRef.current);
-    releaseEditor.current?.();
-  }, []);
-
-  const applyHandoff = useCallback(
-    async (h: BoardHandoff) => {
-      const k = ketcherRef.current;
-      clearHandoff();
-      setPendingHandoff(null);
-      if (!k) return;
-      requestRef.current++; // 作废进行中的生成
-      pinnedRef.current = { idcode: h.idcode, molecule: h.molecule };
-      setMolecule(h.molecule);
-      setCurrent({ molecule: h.molecule, molfile2d: h.molfile2d, label: h.label });
-      setBusy(false);
-      setError(null);
-      setChargeOverride(h.molecule.totalCharge);
-      setMultOverride(h.molecule.multiplicity);
-      try {
-        // 画板刚从隐藏变为可见：等两帧让 Ketcher 量到真实画布尺寸，再载入并居中结构
-        await nextFrames(2);
-        await k.setMolecule(h.molfile2d);
-        setToast(t('board.loadedFrom', { label: h.label }));
-      } catch (e) {
-        setError(t('board.generateFailed', { message: sentence(errorMessage(e)) }));
-      }
-    },
-    [clearHandoff, setCurrent],
-  );
-
-  useEffect(() => {
-    if (!handoff || !ready) return;
-    const k = ketcherRef.current;
-    if (!k) return;
-    const empty = k.editor.struct().atoms.size === 0;
-    if (empty) void applyHandoff(handoff);
-    else setPendingHandoff(handoff);
-  }, [handoff, ready, applyHandoff]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), TOAST_MS);
-    return () => window.clearTimeout(id);
-  }, [toast]);
-
-  const warnings = molecule?.warnings ?? [];
+    setCurrent({ ...snapshot, molecule: { ...snapshot.molecule, totalCharge: total, multiplicity } });
+    return () => setCurrent(null);
+  }, [snapshot, editor, setCurrent, total, multiplicity, error, busy, pending, stale]);
 
   return (
     <>
-      <div className="strip">
-        <ChargeSpinFields
-          charge={totalCharge}
-          multiplicity={multiplicity}
-          onChargeChange={setChargeOverride}
-          onMultiplicityChange={setMultOverride}
-          electrons={electrons}
-          formalChargeSum={summary?.formalCharge}
-          disabled={!molecule}
-        />
-        {boardNotice && <Alert tone="warning">{t('board.ketcherError', { message: boardNotice })}</Alert>}
-        {warnings.length > 0 && <Alert tone="warning">{warnings.join(' ')}</Alert>}
-      </div>
-
-      <section className="panel" aria-label={t('tabs.board')}>
-        <div className="panel-body">
-          <KetcherBoard onReady={handleReady} onError={setBoardNotice} />
+      <section className="panel studio-board" aria-label="二维分子画板">
+        <header className="panel-header">
+          <strong className="panel-title">2D 画板</strong>
+          {tools}
+          <div className="panel-tools">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={onEnlarge}
+              aria-label={enlarged ? '还原画板' : '放大画板'}
+              title={enlarged ? '还原画板' : '放大画板'}
+            >
+              {enlarged ? '还原' : '放大'}
+            </button>
+          </div>
+        </header>
+        <div className="panel-body" aria-busy={pending}>
+          <KetcherBoard onReady={handleReady} onError={onNotice} />
+          {pending && <div className="studio-loading">正在载入结构…</div>}
+        </div>
+        <div className="studio-properties">
+          <ChargeSpinFields
+            charge={total}
+            multiplicity={multiplicity}
+            electrons={electrons}
+            formalChargeSum={summary?.formalCharge}
+            disabled={!mol || pending || busy}
+            onChargeChange={(v) => {
+              onEdit();
+              setCharge(v);
+            }}
+            onMultiplicityChange={(v) => {
+              onEdit();
+              setMult(v);
+            }}
+          />
+          {notice && <Alert tone="warning">{notice}</Alert>}
+          {mol?.warnings.length ? <Alert tone="warning">{mol.warnings.join(' ')}</Alert> : null}
         </div>
       </section>
-
-      <ViewerPanel molecule={molecule} emptyText={t('board.empty3d')} busy={busy} error={error} />
-
-      {pendingHandoff && (
-        <ConfirmDialog
-          title={t('board.replaceTitle')}
-          body={t('board.replaceBody', { label: pendingHandoff.label })}
-          confirmLabel={t('common.replace')}
-          cancelLabel={t('common.cancel')}
-          onConfirm={() => void applyHandoff(pendingHandoff)}
-          onCancel={() => {
-            setPendingHandoff(null);
-            clearHandoff();
-          }}
-        />
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {separator}
+      <ViewerPanel molecule={mol ?? null} emptyText={t('board.empty3d')} busy={busy} error={error || null} />
     </>
   );
 }

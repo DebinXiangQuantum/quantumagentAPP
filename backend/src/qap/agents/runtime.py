@@ -188,7 +188,10 @@ class AgentRuntime:
         effective_ref = model_ref or self._model_ref_alias(plugin.model_ref)
         provider = self._provider_for(effective_ref)
         level = thinking_level or self._default_thinking_for(effective_ref)
+        # 画板的修改请求带固定开头。只检查本轮用户消息，避免旧请求限制后续计算。
+        user_input = next((m.content for m in reversed(history) if m.role == "user"), "")
         context = ToolContext(
+            studio_edit_only=user_input.lstrip().startswith("【分子画板 · 仅修改代码】"),
             conversation_id=conversation.id,
             tenant_id=conversation.tenant_id,
             agent_id=plugin.id,
@@ -238,6 +241,7 @@ class AgentRuntime:
             created_at=utcnow_iso(),
         )
         sub_context = ToolContext(
+            studio_edit_only=parent.studio_edit_only,
             conversation_id=parent.conversation_id,
             tenant_id=parent.tenant_id,
             agent_id=plugin.id,
@@ -327,7 +331,7 @@ class AgentRuntime:
             timeline = _StepTimeline(self._events, conversation.id, assistant.id)
         # 子运行共享主运行的时间线（dispatch 专家的思考/工具调用按序并入）
         context.step_timeline = timeline
-        tool_specs = self._combined_tool_specs(plugin)
+        tool_specs = [spec for spec in self._combined_tool_specs(plugin) if context.allows_tool(spec["name"])]
         failure: str | None = None
         try:
             for turn_index in range(MAX_TOOL_LOOP_TURNS):

@@ -25,6 +25,7 @@ import { formatHM } from '../../utils/format';
 import { getApi } from '../../api';
 import type { SubagentActivity } from '../../store/appStore';
 import { ArtifactCard } from './ArtifactCard';
+import { linkResult } from '../molecule-studio/utils/history';
 import { AttachmentStrip } from './AttachmentStrip';
 import { MarkdownContent } from './MarkdownContent';
 import { ReasoningBlock } from './ReasoningBlock';
@@ -117,7 +118,7 @@ export function MessageBubble(props: {
               {artifacts.map((artifact, i) => (
                 <ArtifactCard
                   key={typeof artifact?.id === 'string' ? artifact.id : `artifact-${i}`}
-                  artifact={artifact}
+                  artifact={linkResult(artifact, artifacts)}
                 />
               ))}
             </div>

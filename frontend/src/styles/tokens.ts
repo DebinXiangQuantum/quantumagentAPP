@@ -255,11 +255,15 @@ export const CSS_VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ['inspector-width', TOKENS.layout.inspectorWidth],
   ['chat-max-width', TOKENS.layout.chatMaxWidth],
   // 分子画板沿用平台色板和间距，以下为编辑器专用的布局尺寸。
-  ['studio-tabbar-height', '44px'],
   ['studio-control-height', '32px'],
-  ['studio-min-width', '1280px'],
   ['studio-side-width', '400px'],
   ['studio-dialog-width', '440px'],
+  ['studio-work-height', '660px'],
+  ['studio-editor-min', '104px'],
+  ['studio-board-min', '320px'],
+  ['studio-viewer-min', '216px'],
+  ['studio-example-width', '152px'],
+  ['studio-split', '14px'],
   ['studio-backdrop', 'rgba(0, 0, 0, 0.45)'],
 ];
 

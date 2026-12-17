@@ -65,6 +65,12 @@ class ToolContext:
     step_timeline: object | None = None
     #: v1.20：用户在确认闸门选择「取消」→ True（Runtime 立即停止工具循环）。
     cancelled_by_user: bool = False
+    #: 本轮来自工作台的「让 Agent 修改」。仅能委派编写、交付源码，不能触发计算。
+    studio_edit_only: bool = False
+
+    def allows_tool(self, name: str) -> bool:
+        """声明和调度使用相同白名单。模型即便输出隐藏的工具名，也不会执行。"""
+        return not self.studio_edit_only or name in {"dispatch_agent", "open_molecule_board"}
 
 
 class HardwareSnapshotFn(Protocol):
@@ -337,9 +343,8 @@ def extract_qcl_molecule(code: str) -> tuple[str, str]:
 _MOLECULE_BOARD_SPEC = {
     "name": "open_molecule_board",
     "description": (
-        "把结构文件或 QCL 代码送到前端「分子画板」并打开对应页面：结构文件（"
-        "molfile/sdf/xyz/mol2/pdb）进入「上传文件」页并按真实文件载入（文件信息 + "
-        "2D/3D 预览）；QCL 进入「QCL 代码」页。用户可查看、编辑、生成 3D 并把结果"
+        "把结构文件或 QCL 代码送到前端「分子画板」。结构文件（molfile/sdf/xyz/mol2/pdb）"
+        "载入右侧 2D 画板与 3D 预览，QCL 进入左侧编辑器。用户可主动运行代码并把结构"
         "发回对话。content 为文件全文或 QCL 源码（≤200KB）。"
         "当 format='qcl' 时，content 必须是真实的 Qchemflow QCL 源码："
         "用 `qcl.Molecule('原子坐标字符串', '基组', charge=0, spin=0, unit='angstrom')` "
@@ -750,6 +755,13 @@ class PlatformTools:
             return json.dumps({"error": "invalid_arguments", "message": str(exc)}, ensure_ascii=False)
         if not isinstance(args, dict):
             return json.dumps({"error": "invalid_arguments", "message": "arguments must be an object"})
+        if not context.allows_tool(name) or (
+            context.studio_edit_only and name == "open_molecule_board" and args.get("format") != "qcl"
+        ):
+            return json.dumps({
+                "error": "studio_edit_only",
+                "message": "用户只要求编写代码。请用 open_molecule_board(format='qcl') 返回源码，等待用户自行运行。",
+            }, ensure_ascii=False)
         handlers = {
             "emit_artifact": self._emit_artifact,
             "submit_task": self._submit_task,
@@ -1427,7 +1439,7 @@ class PlatformTools:
             metrics.append({"label": "退出码", "value": result.get("returncode")})
         if result.get("elapsed_s") is not None:
             metrics.append({"label": "耗时", "value": f"{float(result.get('elapsed_s')):.3f}", "unit": "s"})
-        self.record_result_artifact(
+        card = self.record_result_artifact(
             context,
             label="QCL 计算结果",
             kind="qcl",
@@ -1436,12 +1448,17 @@ class PlatformTools:
             lines=[line[:400] for line in lines[:40]],
             notes=["运行输出见下方 stdout 摘要。"] if ok else ["执行失败，stderr 摘要见下方。"],
         )
+        # 代码与结果按同一编号回放，图表不依赖卡片的 40 行摘要或消息排列顺序。
+        run_id = f"qcl-{card.id}"
+        card.payload.update(run_id=run_id, stdout=stdout, stderr=stderr,
+                            elapsed_s=result.get("elapsed_s"), timed_out=result.get("timed_out", False))
         self.record_code_artifact(
             context,
             code=code,
+            run_id=run_id,
             label="QCL 代码",
             language="qcl",
-            caption="本次实际执行的 QCL 源码；可在分子画板「QCL」标签里继续编辑/运行。",
+            caption="本次实际执行的 QCL 源码，可在分子画板查看并重新运行。",
         )
         return result
 

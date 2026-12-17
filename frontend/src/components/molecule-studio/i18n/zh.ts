@@ -1,8 +1,6 @@
 /** 界面中文文案。只覆盖界面本身；分子名、文件名等用户内容不翻译。 */
 export const zh = {
-  'app.name': '分子画板与预览',
-  'app.nameNote': '暂定名',
-  'app.stage': '第一阶段',
+  'app.name': '分子画板',
   'topbar.backToPlatform': '返回平台',
   'topbar.sendToChat': '把结构发给 Agent',
   'topbar.sending': '发送中…',
@@ -52,7 +50,7 @@ export const zh = {
 
   'board.loading': '正在加载画板（首次约需数秒）…',
   'board.loadFailed': '画板加载失败：{message}',
-  'board.empty3d': '在左侧画一个分子，3D 结构会显示在这里',
+  'board.empty3d': '绘制分子、导入文件或选择 QCL 示例，即可查看 3D 结构',
   'board.generateFailed': '无法生成 3D 结构：{message}已保留上一次的结果。',
   'board.replaceTitle': '替换画板上的结构？',
   'board.replaceBody': '画板上已有结构。要替换为「{label}」吗？当前画板内容不会保存。',

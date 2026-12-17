@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useUiStore } from '../../../../store/uiStore';
 import { useAppStore as useStudioStore } from '../../store/appStore';
@@ -8,7 +9,16 @@ import type { ThemeName } from '../../styles/tokens';
 import { LeafIcon, MoonIcon, SunIcon } from '../common/icons';
 import { Segmented } from '../common/Segmented';
 
-export function TopBar({ embedded = false }: { embedded?: boolean } = {}) {
+/** 主区已有平台标题和主题开关时，仅展示上传、下载与 Agent 操作。 */
+export function TopBar({
+  embedded = false,
+  actions,
+  blocked = false,
+}: {
+  embedded?: boolean;
+  actions?: ReactNode;
+  blocked?: boolean;
+}) {
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const current = useStudioStore((s) => s.current);
@@ -26,6 +36,7 @@ export function TopBar({ embedded = false }: { embedded?: boolean } = {}) {
     setSending(true);
     try {
       await useChatStore.getState().sendMessage(message);
+      if (useChatStore.getState().sendError) throw new Error(useChatStore.getState().sendError!);
       backToPlatform();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -36,7 +47,7 @@ export function TopBar({ embedded = false }: { embedded?: boolean } = {}) {
 
   return (
     <header className={`topbar${embedded ? ' topbar--embedded' : ''}`}>
-      {!embedded ? (
+      {!embedded && (
         <div className="topbar-left">
           <button
             type="button"
@@ -48,36 +59,63 @@ export function TopBar({ embedded = false }: { embedded?: boolean } = {}) {
           </button>
           <div className="brand">
             <span className="brand-name">{t('app.name')}</span>
-            <span className="brand-note">（{t('app.nameNote')}）</span>
-            <span className="badge">{t('app.stage')}</span>
           </div>
         </div>
-      ) : null}
+      )}
       <div className="studio-actions">
-        {error ? <span className="studio-actions__error" role="alert">{error}</span> : null}
+        {actions}
+        {error ? (
+          <span className="studio-actions__error" role="alert">
+            {error}
+          </span>
+        ) : null}
         <button
           type="button"
           className="studio-btn studio-btn--primary"
           onClick={() => void sendToChat()}
-          disabled={!current || sending}
+          disabled={!current || sending || blocked}
           title={t('topbar.sendHint')}
           data-testid="studio-send-to-chat"
         >
           {sending ? t('topbar.sending') : t('topbar.sendToChat')}
         </button>
       </div>
-      {!embedded ? (
+      {!embedded && (
         <Segmented<ThemeName>
           label={t('theme.label')}
           value={theme}
           onChange={setTheme}
           options={[
-            { value: 'dark', label: <><MoonIcon size={14} />{t('theme.dark')}</> },
-            { value: 'light', label: <><SunIcon size={14} />{t('theme.light')}</> },
-            { value: 'sepia', label: <><LeafIcon size={14} />{t('theme.sepia')}</> },
+            {
+              value: 'dark',
+              label: (
+                <>
+                  <MoonIcon size={14} />
+                  {t('theme.dark')}
+                </>
+              ),
+            },
+            {
+              value: 'light',
+              label: (
+                <>
+                  <SunIcon size={14} />
+                  {t('theme.light')}
+                </>
+              ),
+            },
+            {
+              value: 'sepia',
+              label: (
+                <>
+                  <LeafIcon size={14} />
+                  {t('theme.sepia')}
+                </>
+              ),
+            },
           ]}
         />
-      ) : null}
+      )}
     </header>
   );
 }

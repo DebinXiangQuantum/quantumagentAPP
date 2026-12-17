@@ -1074,6 +1074,8 @@ export const useAppStore = create<AppDataState>((set, get) => {
     },
 
     resetForTest: () => {
+      // 登录切换和退出同样经过这里，不能把上一个用户的代码和结果带到下一次会话。
+      useStudioStore.setState(useStudioStore.getInitialState());
       stopAllStreamingPollers();
       convHandle?.close();
       convHandle = null;

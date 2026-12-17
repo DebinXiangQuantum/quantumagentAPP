@@ -1,0 +1,263 @@
+/* 所有色彩、字形及界面尺寸沿用平台 token；仅作用于分子画板。 */
+.molecule-studio .results-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font: var(--fs-body)/var(--lh-body) var(--font-ui);
+  overflow: hidden;
+}
+.molecule-studio .results-header,
+.molecule-studio .results-heading,
+.molecule-studio .results-actions,
+.molecule-studio .results-series-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+.molecule-studio .results-header {
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-12);
+  border-bottom: 1px solid var(--border-default);
+}
+.molecule-studio .results-heading strong {
+  font-size: var(--fs-body);
+}
+.molecule-studio .results-actions,
+.molecule-studio .results-series-heading > span {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.molecule-studio .results-panel button,
+.molecule-studio .results-panel select {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font: inherit;
+  min-height: var(--studio-control-height);
+  padding: var(--space-4) var(--space-8);
+  cursor: pointer;
+}
+.molecule-studio .results-panel button:hover,
+.molecule-studio .results-panel button[aria-pressed='true'] {
+  color: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  background: var(--bg-inset);
+}
+.molecule-studio .results-panel :is(button, select, pre):focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+.molecule-studio .results-status {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.molecule-studio .results-status-ok {
+  color: var(--success);
+}
+.molecule-studio .results-status-running {
+  color: var(--accent-cyan);
+}
+.molecule-studio .results-status-failed,
+.molecule-studio .results-status-timeout {
+  color: var(--danger);
+}
+.molecule-studio .results-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-12);
+  border-bottom: 1px solid var(--border-default);
+}
+.molecule-studio .results-toolbar button {
+  flex: 1 1 auto;
+}
+.molecule-studio .results-notice,
+.molecule-studio .results-error,
+.molecule-studio .results-muted {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+.molecule-studio .results-notice {
+  color: var(--warning);
+  background: var(--bg-inset);
+}
+.molecule-studio .results-error {
+  color: var(--danger);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.molecule-studio .results-muted {
+  color: var(--text-secondary);
+}
+.molecule-studio .results-empty {
+  padding: var(--space-24) var(--space-12);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: var(--space-12);
+  text-align: center;
+}
+.molecule-studio .results-series-heading {
+  padding: var(--space-4) var(--space-12);
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.molecule-studio .results-series-heading label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.molecule-studio .results-series-heading select {
+  min-width: 0;
+  max-width: 100%;
+}
+.molecule-studio .results-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: calc(var(--space-48) * 3);
+  overflow: visible;
+}
+.molecule-studio .results-chart text {
+  fill: var(--text-secondary);
+  font: var(--fs-caption) var(--font-data);
+}
+.molecule-studio .results-chart .results-axis-label {
+  font-family: var(--font-ui);
+}
+.molecule-studio .results-axis {
+  fill: none;
+  stroke: var(--border-strong);
+}
+.molecule-studio .results-grid {
+  fill: none;
+  stroke: var(--border-default);
+  stroke-dasharray: 4 4;
+}
+.molecule-studio .results-line {
+  fill: none;
+  stroke: var(--accent-cyan);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.molecule-studio .results-point {
+  cursor: pointer;
+  outline: none;
+  fill: var(--bg-surface);
+  stroke: var(--accent-cyan);
+  stroke-width: 2;
+}
+.molecule-studio .results-point .results-point-hit {
+  fill: transparent;
+  stroke: transparent;
+}
+.molecule-studio .results-point[aria-pressed='true'],
+.molecule-studio .results-point:hover {
+  fill: var(--accent-cyan);
+}
+.molecule-studio .results-point:focus-visible .results-point-hit {
+  stroke: var(--accent-violet);
+  stroke-dasharray: 3 2;
+}
+.molecule-studio .results-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-4) var(--space-12);
+  border-top: 1px solid var(--border-default);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.molecule-studio .results-selection strong {
+  color: var(--text-primary);
+}
+.molecule-studio .results-mono {
+  font-family: var(--font-data);
+}
+.molecule-studio .results-table-wrap {
+  overflow: auto;
+  max-height: calc(var(--space-48) * 6);
+}
+.molecule-studio .results-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-caption);
+}
+.molecule-studio .results-panel caption {
+  text-align: left;
+  color: var(--text-secondary);
+  padding: var(--space-4) var(--space-12);
+}
+.molecule-studio .results-panel :is(th, td) {
+  text-align: left;
+  padding: var(--space-4) var(--space-8);
+  border-bottom: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+.molecule-studio .results-panel td {
+  font-family: var(--font-data);
+}
+.molecule-studio .results-panel thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-inset);
+}
+.molecule-studio .results-panel tr[data-selected='true'] {
+  background: var(--bg-elevated);
+  color: var(--accent-cyan);
+}
+.molecule-studio .results-images {
+  padding: var(--space-12);
+}
+.molecule-studio .results-images figure {
+  margin: 0 0 var(--space-12);
+}
+.molecule-studio .results-images img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-sm);
+}
+.molecule-studio .results-images figcaption {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.molecule-studio .results-logs {
+  padding: var(--space-12);
+  min-width: 0;
+}
+.molecule-studio .results-logs h4 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.molecule-studio .results-logs pre {
+  margin: 0 0 var(--space-12);
+  padding: var(--space-8);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  font: var(--fs-caption)/var(--lh-data) var(--font-data);
+  max-height: calc(var(--space-48) * 5);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.molecule-studio .results-logs .results-stderr {
+  color: var(--danger);
+}

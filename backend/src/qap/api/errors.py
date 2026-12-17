@@ -25,6 +25,7 @@ _STATUS_BY_CODE = {
     "not_found": 404,
     "conflict": 409,
     "quota_exceeded": 429,
+    "studio_unavailable": 503,
     "validation_failed": 422,
     # 真机计费拒绝（logicalcloud HTTP 402）：与「参数非法」区分，前端提示充值
     "qpu_insufficient_balance": 402,

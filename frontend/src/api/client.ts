@@ -109,6 +109,16 @@ export function buildGlobalStreamUrl(base: string, apiKey?: string): string {
   return `${base.replace(/\/+$/, '')}/api/v1/events${suffix}`;
 }
 
+/** 隔离 CPU 任务的状态；未验证的 stdout、stderr 仅按文本渲染。 */
+export interface StudioRun {
+  run_id: string;
+  status: 'running' | 'ok' | 'failed' | 'cancelled' | 'timeout';
+  stdout: string;
+  stderr: string;
+  elapsed_s?: number;
+  images?: Array<{name: string; data: string}>;
+}
+
 /** 平台统一 API 面（真实后端与 Mock 实现同一契约）。 */
 /** 量子金融会话（v1.30）：平台登录用户换取的上游登录态（写入同源 localStorage）。 */
 export interface FinanceSession {
@@ -118,6 +128,9 @@ export interface FinanceSession {
 }
 
 export interface ApiClient {
+  startStudioRun(code: string): Promise<StudioRun>;
+  getStudioRun(id: string): Promise<StudioRun>;
+  cancelStudioRun(id: string): Promise<StudioRun>;
   /** 发送注册邮箱验证码（真实 SMTP 投递）。 */
   authSendCode(req: {
     email: string;
@@ -595,6 +608,18 @@ export class RestClient implements ApiClient {
 
   listHardware(): Promise<HardwareResponse> {
     return this.request<HardwareResponse>('/api/v1/hardware');
+  }
+
+  startStudioRun(code: string): Promise<StudioRun> {
+    return this.request('/api/v1/chemflow/studio/runs', {method: 'POST', body: JSON.stringify({code})});
+  }
+
+  getStudioRun(id: string): Promise<StudioRun> {
+    return this.request('/api/v1/chemflow/studio/runs/' + encodeURIComponent(id));
+  }
+
+  cancelStudioRun(id: string): Promise<StudioRun> {
+    return this.request('/api/v1/chemflow/studio/runs/' + encodeURIComponent(id) + '/cancel', {method:'POST'});
   }
 
   listChemflowSkills(): Promise<ChemflowSkillList> {

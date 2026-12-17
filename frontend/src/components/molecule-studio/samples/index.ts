@@ -9,6 +9,7 @@ import qclN2Curve from './files/qcl/n2_curve.py?raw';
 import qclN2Point from './files/qcl/n2_point.py?raw';
 import qclReaction from './files/qcl/reaction_energy.py?raw';
 import qclWater from './files/qcl/water_zmatrix.py?raw';
+import { ORGANIC_SAMPLES } from './organic';
 import waterMol2 from './files/water.mol2?raw';
 import waterPdb from './files/water.pdb?raw';
 import waterSdf from './files/water.sdf?raw';
@@ -35,8 +36,9 @@ export const SAMPLE_FILES: SampleFile[] = [
 
 /** QCL 示例程序：写法与 Qchemflow 仓库 qcl/apps/ 中的程序一致。 */
 export const QCL_SAMPLES: SampleFile[] = [
-  { fileName: 'n2_point.py', label: 'N₂ 单个键长（截图示例，compile 传入 d）', content: qclN2Point },
-  { fileName: 'n2_curve.py', label: 'N₂ 解离曲线（for 循环遍历 8 个键长）', content: qclN2Curve },
+  ...ORGANIC_SAMPLES,
+  { fileName: 'n2_point.py', label: 'N₂ · 单点能量', content: qclN2Point },
+  { fileName: 'n2_curve.py', label: 'N₂ · 键长扫描与能量曲线', content: qclN2Curve },
   { fileName: 'reaction_energy.py', label: 'H₂ → 2 H 反应能（两个分子，含开壳层）', content: qclReaction },
   { fileName: 'water_zmatrix.py', label: '水（Z-matrix，bohr 单位）', content: qclWater },
 ];

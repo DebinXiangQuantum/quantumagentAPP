@@ -536,6 +536,9 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
     async listHardware(): Promise<HardwareResponse> {
       return { nodes: clone(nodes) };
     },
+    async startStudioRun() { throw new Error('演示环境没有 QCL 运行时。'); },
+    async getStudioRun() { throw new Error('未找到计算任务。'); },
+    async cancelStudioRun() { throw new Error('未找到计算任务。'); },
     async listChemflowSkills(): Promise<ChemflowSkillList> {
       return clone(options.chemflowSkills ?? { skills: [], qpu_available: false });
     },

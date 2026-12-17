@@ -12,6 +12,7 @@ from pathlib import Path
 
 from qap.agents.plugin_manager import PluginManager
 from qap.agents.qcl_runtime import QclRunner
+from qap.agents.studio_jobs import StudioJobs
 from qap.agents.plugins import PluginRegistry
 from qap.agents.chemflow_runtime import ChemFlowRuntime
 from qap.agents.confirmations import ConfirmationRegistry
@@ -122,6 +123,7 @@ class AppState:
     confirmations: ConfirmationRegistry = None  # type: ignore[assignment]
     #: v1.30：量子金融 SSO 账号映射（平台 user_id → 上游账号），私有数据目录 JSON。
     finance_sso_store: "FinanceSsoStore | None" = None
+    studio_runs: StudioJobs | None = None
 
     def spawn_run(self, run_id: str, coroutine) -> None:
         """登记并启动一次后台 Agent 运行。"""
@@ -174,6 +176,8 @@ class AppState:
         """优雅关停：模拟器停止 + 未完成运行取消。"""
         if self.confirmations is not None:
             self.confirmations.cancel_all()  # v1.20：挂起确认按取消收束，防悬挂
+        if self.studio_runs is not None:
+            await self.studio_runs.close()
         await self.simulator.stop()
         for task in list(self.runs.values()):
             task.cancel()
@@ -609,4 +613,5 @@ def build_app_state(
         email_verification=email_verification,
         confirmations=confirmations,
         finance_sso_store=finance_sso_store,
+        studio_runs=StudioJobs.configured(app_config.chemflow),
     )

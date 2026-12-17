@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import type { MoleculeData } from '../chem/model';
 
-export type TabId = 'board' | 'qcl' | 'upload';
+import type { StructureFile } from '../components/files/utils';
+import type { StudioRun } from '../../../api/client';
 
-/** 「在画板中编辑」时从标签 2 / 3 送到标签 1 的内容。 */
+/** 各输入来源交给同一画板的坐标与拓扑。 */
 export interface BoardHandoff {
   nonce: number;
   /** 2D Molfile（隐去氢原子），送入 Ketcher */
@@ -17,19 +18,13 @@ export interface BoardHandoff {
 /** Agent（或子 Agent）通过 `open_molecule_board` 推送到画板的内容。 */
 export interface StudioInjection {
   nonce: number;
+  history?: StudioRun;
   format: 'qcl' | 'molfile' | 'sdf' | 'xyz' | 'mol2' | 'pdb';
   content: string;
   label: string;
 }
 
 export type StudioFormat = StudioInjection['format'];
-
-/** Agent 推送的结构文件：上传标签直接按真实文件载入。 */
-export interface UploadDraft {
-  nonce: number;
-  fileName: string;
-  content: string;
-}
 
 const FILE_EXT: Record<Exclude<StudioFormat, 'qcl'>, string> = {
   molfile: 'mol',
@@ -56,53 +51,44 @@ export interface BoardSnapshot {
   molecule: MoleculeData;
   /** 2D Molfile；画板尚未生成时为 null */
   molfile2d: string | null;
+  idcode?: string;
   label: string;
 }
 
+/** 仅保存在当前登录会话；用源码快照识别过期结果，不在浏览器永久存储科学数据。 */
+export interface RunSnapshot {
+  code: string;
+  result: StudioRun;
+  fromAgent?: boolean;
+}
+/** 仅在内存中保存最近一次有效结构。返回对话再进画板时恢复独立工作区。 */
+export type Loaded = {
+  kind: 'file' | 'result';
+  file: StructureFile;
+  index: number;
+  structure: Omit<BoardHandoff, 'nonce'>;
+};
+export type StudioSource = Loaded | { kind: 'board'; structure?: Omit<BoardHandoff, 'nonce'> } | null;
+
 interface AppState {
-  activeTab: TabId;
-  setActiveTab: (tab: TabId) => void;
-  handoff: BoardHandoff | null;
-  sendToBoard: (h: Omit<BoardHandoff, 'nonce'>) => void;
-  clearHandoff: () => void;
-  /** Agent 推送的内容（MoleculeStudio 消费后调用 clearInjection）。 */
+  draft: StudioSource;
+  program: string;
+  run: RunSnapshot | null;
   injection: StudioInjection | null;
   injectFromAgent: (i: Omit<StudioInjection, 'nonce'>) => void;
   clearInjection: () => void;
-  /** QCL 标签的预填代码（Agent 推送时写入）。 */
-  qclDraft: { text: string; nonce: number } | null;
-  /** Agent 推送的结构文件草稿（UploadTab 消费后清空）。 */
-  uploadDraft: UploadDraft | null;
-  clearUploadDraft: () => void;
-  /** 画板当前结构快照。 */
   current: BoardSnapshot | null;
   setCurrent: (c: BoardSnapshot | null) => void;
 }
-
 let nonce = 0;
 
 export const useAppStore = create<AppState>((set) => ({
-  activeTab: 'board',
-  setActiveTab: (activeTab) => set({ activeTab }),
-  handoff: null,
-  sendToBoard: (h) => set({ handoff: { ...h, nonce: ++nonce }, activeTab: 'board' }),
-  clearHandoff: () => set({ handoff: null }),
+  draft: null,
+  program: '',
+  run: null,
   injection: null,
-  injectFromAgent: (i) =>
-    set(() => {
-      const n = ++nonce;
-      if (i.format === 'qcl') {
-        return { injection: { ...i, nonce: n }, qclDraft: { text: i.content, nonce: n } };
-      }
-      return {
-        injection: { ...i, nonce: n },
-        uploadDraft: { nonce: n, fileName: draftFileName(i), content: i.content },
-      };
-    }),
+  injectFromAgent: (i) => set({ injection: { ...i, nonce: ++nonce } }),
   clearInjection: () => set({ injection: null }),
-  qclDraft: null,
-  uploadDraft: null,
-  clearUploadDraft: () => set({ uploadDraft: null }),
   current: null,
   setCurrent: (current) => set({ current }),
 }));
