@@ -176,6 +176,7 @@ caption 同排（v1.51）：代码卡 caption 与 PYTHON 徽标同一行（`flex
 用户气泡宽度（v1.52）：`max-width:78%` 移到 `.message__stack`，气泡本体 100%，短句不再被挤成两行。
 侧栏（v1.53）：工作区名字右边是收纳按钮；设置+用户行贴到底部（nav flex:1）；条目内边距加宽；量子金融激活态用紫色区分。
 折叠收边栏（v1.54）：折叠时 56px 图标 rail（隐藏文字、图标居中），不再整个消失。
+收纳按钮（v1.55）：左侧工作区图标本身即收纳按钮（toggle）；grid-columns 过渡动画让收/展连贯。
 `.molecule-card__viewer` 随卡片等高拉伸（flex）。
 （整体限宽 640px；单卡/落单占满整行；≤720px 退回单列）。
 会话列表可收起（`conversationPanelOpen`），点「查看旧对话」重新打开。

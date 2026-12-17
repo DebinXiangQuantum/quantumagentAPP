@@ -136,6 +136,8 @@
   display: grid;
   grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
   min-height: 0;
+  /* v1.55：收/展时列宽平滑过渡，衔接连贯 */
+  transition: grid-template-columns var(--motion-panel) var(--ease-out);
 }
 .app-main--sidebar-collapsed {
   grid-template-columns: var(--shell-sidebar-rail-width) minmax(0, 1fr);
@@ -149,7 +151,14 @@
   background: var(--bg-surface);
   border-right: 1px solid var(--border-default);
   overflow: hidden;
-  transition: grid-template-columns var(--motion-panel) var(--ease-out);
+}
+/* v1.55：收起时文字淡出，避免瞬间消失 */
+.sidebar-workspace__name,
+.sidebar-nav__item > span.truncate,
+.session-sidebar__settings > span,
+.sidebar-user__name,
+.sidebar-nav__chevron {
+  transition: opacity var(--motion-fast) var(--ease-out);
 }
 /* v1.54：折叠态 = 56px 图标收边栏（隐藏文字、图标居中） */
 .session-sidebar[data-collapsed='true'] .sidebar-workspace {
@@ -157,7 +166,6 @@
   padding: var(--space-12) 0 var(--space-8);
 }
 .session-sidebar[data-collapsed='true'] .sidebar-workspace__name,
-.session-sidebar[data-collapsed='true'] .sidebar-workspace__collapse,
 .session-sidebar[data-collapsed='true'] .sidebar-nav__item > span.truncate,
 .session-sidebar[data-collapsed='true'] .sidebar-nav__chevron,
 .session-sidebar[data-collapsed='true'] .sidebar-subnav,
@@ -721,33 +729,26 @@
   border: 1px solid var(--border-default);
   flex-shrink: 0;
 }
+/* v1.55：工作区图标 = 收纳按钮（hover 高亮，聚焦态可点） */
+.sidebar-workspace__avatar--btn {
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
+}
+.sidebar-workspace__avatar--btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
 .sidebar-workspace__name {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-body);
   font-weight: 600;
-  color: var(--text-primary);
-}
-/* v1.53：工作区行右侧 = 收纳（折叠）侧栏按钮 */
-.sidebar-workspace__collapse {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-faint);
-  cursor: pointer;
-  transition:
-    background var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out);
-}
-.sidebar-workspace__collapse:hover {
-  background: var(--bg-elevated);
   color: var(--text-primary);
 }
 

@@ -151,33 +151,21 @@ export function SessionSidebar(): JSX.Element {
     >
       {/* v1.23 LangSmith 风格：工作区选择 + 主要功能导航 */}
       <div className="sidebar-workspace" data-testid="sidebar-workspace">
-        <span className="sidebar-workspace__avatar" aria-hidden="true">
+        {/* v1.55：左侧工作区图标本身就是收纳按钮（点一下收起 / 再点展开） */}
+        <button
+          type="button"
+          className="sidebar-workspace__avatar sidebar-workspace__avatar--btn"
+          data-testid="sidebar-collapse"
+          aria-label={t('topbar.toggleSidebar')}
+          aria-expanded={!collapsed}
+          title={t('topbar.toggleSidebar')}
+          onClick={() => setSidebarCollapsed(!collapsed)}
+        >
           <GridIcon />
-        </span>
+        </button>
         <span className="sidebar-workspace__name truncate">
           {tenant?.name ?? t('nav.workspace')}
         </span>
-        {/* v1.53：名字右侧 = 收纳（折叠侧栏）按钮 */}
-        <button
-          type="button"
-          className="sidebar-workspace__collapse"
-          data-testid="sidebar-collapse"
-          aria-label={t('topbar.toggleSidebar')}
-          title={t('topbar.toggleSidebar')}
-          onClick={() => setSidebarCollapsed(true)}
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="M9.5 4 5.5 8l4 4"
-              fill="none"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="svg-stroke-current"
-            />
-            <line x1="12.5" y1="3.2" x2="12.5" y2="12.8" strokeWidth="1.4" className="svg-stroke-current" />
-          </svg>
-        </button>
       </div>
       <nav className="sidebar-nav" aria-label={t('sidebar.aria')}>
         <button

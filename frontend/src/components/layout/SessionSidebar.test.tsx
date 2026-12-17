@@ -94,12 +94,15 @@ describe('v1.53 侧栏：收纳按钮 / 底部设置用户 / 量子金融配色 
     expect(document.querySelector('.sidebar-workspace__chevron')).toBeNull();
     fireEvent.click(screen.getByTestId('sidebar-collapse'));
     expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+    // v1.55：再点一次（同一个图标）展开
+    fireEvent.click(screen.getByTestId('sidebar-collapse'));
+    expect(useUiStore.getState().sidebarCollapsed).toBe(false);
   });
 
   it('nav 撑满剩余高度（设置 / 用户行贴底），条目内边距加大', () => {
     expect(layoutCss).toMatch(/\.sidebar-nav \{[^}]*flex: 1 1 auto;/);
     expect(layoutCss).toMatch(/\.sidebar-nav__item \{[^}]*padding: 10px var\(--space-12\);/);
-    expect(layoutCss).toMatch(/\.sidebar-workspace__collapse \{/);
+    expect(layoutCss).toMatch(/\.sidebar-workspace__avatar--btn \{/);
   });
 
   it('量子金融激活态用紫色，与其它蓝色激活项区分', () => {
@@ -120,6 +123,24 @@ describe('v1.54 折叠态 = 56px 图标收边栏', () => {
     );
     expect(layoutCss).toMatch(
       /\.session-sidebar\[data-collapsed='true'\] \.sidebar-nav__item > span\.truncate/,
+    );
+  });
+});
+
+describe('v1.55 收纳按钮 = 左侧工作区图标 + 平滑过渡', () => {
+  it('收纳按钮就是 sidebar-workspace__avatar（button），不再是右侧单独按钮', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    const btn = screen.getByTestId('sidebar-collapse');
+    expect(btn).toHaveClass('sidebar-workspace__avatar');
+    expect(btn.tagName).toBe('BUTTON');
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    expect(document.querySelector('.sidebar-workspace__collapse')).toBeNull();
+  });
+
+  it('.app-main 的 grid-template-columns 有过渡动画', () => {
+    expect(layoutCss).toMatch(
+      /\.app-main \{[^}]*transition: grid-template-columns var\(--motion-panel\) var\(--ease-out\);/,
     );
   });
 });

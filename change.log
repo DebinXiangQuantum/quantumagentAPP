@@ -1,3 +1,18 @@
+## 2026-12-17 收纳按钮 = 左侧工作区图标；收/展过渡平滑（v1.55）
+
+### Changed
+- v1.53 的右侧 `sidebar-workspace__collapse` 按钮删掉；左侧工作区图标（avatar）
+  改成 `<button data-testid="sidebar-collapse">`，点一下收起、再点展开（toggle，
+  `aria-expanded`）。折叠 rail 里还能点同一个图标展开。
+- `.app-main` 加 `transition: grid-template-columns var(--motion-panel) var(--ease-out)`
+  （之前 transition 加在 `.session-sidebar` 的 grid-template-columns 上，无效），
+  chip 文字（名字/导航标签/设置文字/用户名/箭头）加 opacity 过渡。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 452 项通过；`npm run build` 通过。
+- 部署后 Playwright：transitionProperty=grid-template-columns；点击后宽度采样
+  232→183→113→81→66→59→56，折叠态 56；再点图标回 232。
+
 ## 2026-12-17 折叠侧栏改为 56px 图标收边栏（v1.54）
 
 ### Changed
