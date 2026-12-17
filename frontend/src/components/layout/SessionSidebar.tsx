@@ -108,6 +108,7 @@ function FinanceNavIcon(): JSX.Element {
 export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed);
   const openSettings = useUiStore((s) => s.openSettings);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeSettings = useUiStore((s) => s.closeSettings);
@@ -156,7 +157,27 @@ export function SessionSidebar(): JSX.Element {
         <span className="sidebar-workspace__name truncate">
           {tenant?.name ?? t('nav.workspace')}
         </span>
-        <span className="sidebar-workspace__chevron" aria-hidden="true">⌄</span>
+        {/* v1.53：名字右侧 = 收纳（折叠侧栏）按钮 */}
+        <button
+          type="button"
+          className="sidebar-workspace__collapse"
+          data-testid="sidebar-collapse"
+          aria-label={t('topbar.toggleSidebar')}
+          title={t('topbar.toggleSidebar')}
+          onClick={() => setSidebarCollapsed(true)}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M9.5 4 5.5 8l4 4"
+              fill="none"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="svg-stroke-current"
+            />
+            <line x1="12.5" y1="3.2" x2="12.5" y2="12.8" strokeWidth="1.4" className="svg-stroke-current" />
+          </svg>
+        </button>
       </div>
       <nav className="sidebar-nav" aria-label={t('sidebar.aria')}>
         <button

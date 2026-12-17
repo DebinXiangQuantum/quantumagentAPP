@@ -1,3 +1,17 @@
+## 2026-12-17 侧栏：收纳按钮 / 设置与用户贴底 / 量子金融紫色高亮 / 条目内边距加宽（v1.53）
+
+### Changed
+- 工作区行右侧的 `⌄` 改成「收纳侧栏」按钮（`sidebar-collapse`，点击 `setSidebarCollapsed(true)`）。
+- `.sidebar-nav` 加 `flex:1 1 auto; min-height:0; overflow-y:auto` → 设置 + 用户行被推到侧栏最底。
+- 导航条目内边距 7px/8px → 10px/12px（gap 2→4px，子导航 5→7px、左缩进 26→28px），不再空旷。
+- 量子金融（`sidebar-nav__item--submenu`）激活态改紫色 `--accent-violet`（底 14%、悬停 20%、
+  箭头同色），与其它蓝色激活项区分。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 449 项通过；`npm run build` 通过。
+- 部署后 Playwright：侧栏 844 高，nav 703 / footer 贴底（top 803）；条目高 38px；
+  量子金融激活实测为紫色，其余条目蓝色。
+
 ## 2026-12-16 用户气泡宽度上限改挂在 stack 上，短句不再被挤成两行（v1.52）
 
 ### Fixed

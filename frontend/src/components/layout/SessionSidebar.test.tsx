@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SessionSidebar } from './SessionSidebar';
 import { useUiStore } from '../../store/uiStore';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// 样式源文本：断言 v1.53 侧栏布局规则（vitest cwd = frontend/）
+const layoutCss = readFileSync(join(process.cwd(), 'src/styles/layout.css'), 'utf-8');
 
 describe('SessionSidebar 左侧竖排导航', () => {
   it('工作区 + 导航（轨迹 / 积分 / 设置）', () => {
@@ -78,5 +83,28 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().creditsOpen).toBe(true);
     expect(useUiStore.getState().studioOpen).toBe(false);
     expect(window.location.hash).toBe('');
+  });
+});
+
+describe('v1.53 侧栏：收纳按钮 / 底部设置用户 / 量子金融配色 / 条目内边距', () => {
+  it('工作区行右侧是收纳按钮，点击后侧栏折叠', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    expect(screen.getByTestId('sidebar-collapse')).toBeInTheDocument();
+    expect(document.querySelector('.sidebar-workspace__chevron')).toBeNull();
+    fireEvent.click(screen.getByTestId('sidebar-collapse'));
+    expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+  });
+
+  it('nav 撑满剩余高度（设置 / 用户行贴底），条目内边距加大', () => {
+    expect(layoutCss).toMatch(/\.sidebar-nav \{[^}]*flex: 1 1 auto;/);
+    expect(layoutCss).toMatch(/\.sidebar-nav__item \{[^}]*padding: 10px var\(--space-12\);/);
+    expect(layoutCss).toMatch(/\.sidebar-workspace__collapse \{/);
+  });
+
+  it('量子金融激活态用紫色，与其它蓝色激活项区分', () => {
+    expect(layoutCss).toMatch(
+      /\.sidebar-nav__item--submenu\.sidebar-nav__item--active \{[^}]*var\(--accent-violet\)/,
+    );
   });
 });
