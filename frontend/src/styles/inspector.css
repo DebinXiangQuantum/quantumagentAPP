@@ -6,7 +6,8 @@
 
 .inspector-panel__dags {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 三列会把固定尺寸 DAG 画布挤成横向滚动，视觉太碎；两列更宽松，仍满足「最多三个」。 */
+  grid-template-columns: repeat(2, minmax(520px, 1fr));
   align-items: start;
   gap: var(--space-24);
 }
@@ -26,12 +27,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-8);
 }
-
 .dag-view__actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .dag-view__task-name {
@@ -196,7 +198,8 @@
 }
 .hw-host__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 320px));
+  justify-content: start;
   gap: var(--space-12);
 }
 
@@ -810,14 +813,17 @@
 }
 
 /* 硬件拓扑 / 任务 DAG 页面：一行最多三个，窄屏降为 2/1 列 */
+@media (max-width: 1280px) {
+  .inspector-panel__dags {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 1200px) {
-  .inspector-panel__dags,
   .hw-host__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 300px));
   }
 }
 @media (max-width: 760px) {
-  .inspector-panel__dags,
   .hw-host__grid {
     grid-template-columns: minmax(0, 1fr);
   }
