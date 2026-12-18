@@ -28,8 +28,8 @@ export const zh: Record<string, string> = {
   'conn.offline': '已断开',
 
   // —— 登录 / 注册 ——
-  'auth.heroTitle': '构建智能体的\n工程平台',
-  'auth.heroLead': '构建、运行、优化并治理智能体。\n让智能为你所用。',
+  'auth.heroTitle': 'The platform for\nagent engineering',
+  'auth.heroLead': 'Build, run, improve, and govern agents.\nOwn your intelligence.',
   'auth.welcome': '欢迎回来',
   'auth.createAccount': '创建账户',
   'auth.lastUsed': '上次使用',

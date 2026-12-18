@@ -26,8 +26,8 @@ export const ja: Record<string, string> = {
   'conn.offline': '切断',
 
   // —— ログイン / 登録 ——
-  'auth.heroTitle': 'エージェント構築の\nためのプラットフォーム',
-  'auth.heroLead': 'エージェントを構築・実行・改善・管理。\n知能を自分のものに。',
+  'auth.heroTitle': 'The platform for\nagent engineering',
+  'auth.heroLead': 'Build, run, improve, and govern agents.\nOwn your intelligence.',
   'auth.welcome': 'おかえりなさい',
   'auth.createAccount': 'アカウントを作成',
   'auth.lastUsed': '前回の使用',
