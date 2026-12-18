@@ -26,6 +26,12 @@ export const ja: Record<string, string> = {
   'conn.offline': '切断',
 
   // —— ログイン / 登録 ——
+  'auth.welcome': 'Welcome back',
+  'auth.createAccount': 'Create your account',
+  'auth.lastUsed': 'LAST USED',
+  'auth.useAnother': 'Use another login method',
+  'auth.noAccount': 'New to QuantumAgent?',
+  'auth.hasAccount': 'Already have an account?',
   'auth.subtitle': '量子エージェント協働プラットフォーム',
   'auth.tabs': 'アカウント方式',
   'auth.login': 'ログイン',

@@ -26,6 +26,12 @@ export const en: Record<string, string> = {
   'conn.offline': 'Disconnected',
 
   // —— Sign in / sign up ——
+  'auth.welcome': 'Welcome back',
+  'auth.createAccount': 'Create your account',
+  'auth.lastUsed': 'LAST USED',
+  'auth.useAnother': 'Use another login method',
+  'auth.noAccount': 'New to QuantumAgent?',
+  'auth.hasAccount': 'Already have an account?',
   'auth.subtitle': 'Quantum agent collaboration platform',
   'auth.tabs': 'Account mode',
   'auth.login': 'Sign in',

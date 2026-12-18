@@ -28,6 +28,12 @@ export const zh: Record<string, string> = {
   'conn.offline': '已断开',
 
   // —— 登录 / 注册 ——
+  'auth.welcome': 'Welcome back',
+  'auth.createAccount': 'Create your account',
+  'auth.lastUsed': 'LAST USED',
+  'auth.useAnother': 'Use another login method',
+  'auth.noAccount': 'New to QuantumAgent?',
+  'auth.hasAccount': 'Already have an account?',
   'auth.subtitle': '量子智能体协作平台',
   'auth.tabs': '账户方式',
   'auth.login': '登录',

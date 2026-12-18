@@ -71,6 +71,8 @@ describe('LoginPage', () => {
   it('刷新登录页时自动填充已记住的账号密码', () => {
     setRememberedCredentials('saved@example.com', 'saved-pass');
     render(<LoginPage />);
+    expect(screen.getByTestId('auth-last-used')).toHaveTextContent('saved@example.com');
+    fireEvent.click(screen.getByTestId('auth-use-another'));
     expect((screen.getByTestId('auth-username') as HTMLInputElement).value).toBe('saved@example.com');
     expect((screen.getByTestId('auth-password') as HTMLInputElement).value).toBe('saved-pass');
     expect((screen.getByTestId('auth-remember') as HTMLInputElement).checked).toBe(true);
