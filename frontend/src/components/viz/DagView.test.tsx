@@ -313,3 +313,15 @@ describe('DagView v1.4 排队与云端字段', () => {
     expect(drawer.querySelectorAll('[data-testid="dag-detail-circuit"]')).toHaveLength(0);
   });
 });
+
+
+describe('DagView 详情宽屏模式', () => {
+  it('wide 模式标记 dag-view--wide（详情页独占整行、纵向单列无滑块）', () => {
+    const { container } = render(<DagView task={TASK} wide />);
+    expect(container.querySelector('.dag-view')).toHaveClass('dag-view--wide');
+    // 纵向单列：3 步链式仍为 232×324，节点依次自上而下排列
+    const svg = document.querySelector('svg.dag-view__edges') as SVGSVGElement;
+    expect(svg.getAttribute('width')).toBe('232');
+    expect(svg.getAttribute('height')).toBe('324');
+  });
+});

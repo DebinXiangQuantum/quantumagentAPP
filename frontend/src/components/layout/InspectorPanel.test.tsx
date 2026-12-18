@@ -36,4 +36,20 @@ describe('InspectorPanel task history', () => {
     });
     expect(screen.queryByTestId('clear-task-history')).toBeNull();
   });
+
+
+  it('任务列表点击卡片进入专属 DAG 子页，返回按钮回到列表', async () => {
+    render(<InspectorPanel />);
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(3);
+    expect(screen.getByText('任务列表')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('dag-task-t-1'));
+
+    expect(screen.getByTestId('dag-back-list')).toBeInTheDocument();
+    expect(screen.getByTestId('dag-node-s-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('dag-task-t-1')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('dag-back-list'));
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(3);
+  });
 });

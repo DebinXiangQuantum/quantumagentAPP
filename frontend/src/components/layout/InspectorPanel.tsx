@@ -11,11 +11,13 @@
 import { useUiStore, type InspectorTab } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { getApi } from '../../api';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HardwareTopology } from '../viz/HardwareTopology';
 import { DagView } from '../viz/DagView';
 import { DagSkeleton, HwGridSkeleton } from '../common/Skeletons';
+import { StatusBadge } from '../common/StatusBadge';
 import { useTranslate } from '../../i18n';
+import { formatRelativeTime } from '../../utils/format';
 import type { Task } from '../../types/domain';
 
 export const INSPECTOR_TABS: ReadonlyArray<{ id: InspectorTab; key: string }> = [
@@ -41,12 +43,22 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
   const [clearError, setClearError] = useState<string | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  /** 任务 DAG 子页：null = 任务列表；非 null = 该任务专属 DAG 详情。 */
+  const [selectedDagTaskId, setSelectedDagTaskId] = useState<string | null>(null);
 
   // 当前会话的任务优先；无则展示全部（跨会话可观察）
   const scopedTasks = activeCid
     ? tasks.filter((tk) => tk.conversation_id === activeCid)
     : [];
   const visibleTasks = scopedTasks.length > 0 ? scopedTasks : tasks;
+  const selectedTask = visibleTasks.find((tk) => tk.id === selectedDagTaskId) ?? null;
+
+  // 任务被清空/切换会话后自动回到列表，避免停留在不存在的任务详情
+  useEffect(() => {
+    if (selectedDagTaskId && !visibleTasks.some((tk) => tk.id === selectedDagTaskId)) {
+      setSelectedDagTaskId(null);
+    }
+  }, [selectedDagTaskId, visibleTasks]);
   const hasFinishedTasks = tasks.some(
     (task) => !['pending', 'running'].includes(task.status),
   );
@@ -101,7 +113,7 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
           onDeleteTask={deleteTask}
         />
       ) : (
-        <div className="inspector-panel__dags">
+        <div className={selectedTask ? 'dag-detail' : 'inspector-panel__dags'}>
           {hasFinishedTasks ? (
             <div className="inspector-panel__actions">
               <button
@@ -124,22 +136,69 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
           ) : null}
           {visibleTasks.length === 0 ? (
             <DagView task={null} />
-          ) : (
+          ) : selectedTask ? (
             <>
               {cancelError ? (
                 <p className="inspector-panel__error" role="alert">
                   {t('dag.cancel.error', { message: cancelError })}
                 </p>
               ) : null}
-              {visibleTasks.map((task) => (
-                <DagView
-                  key={task.id}
-                  task={task}
-                  loadTask={loadTaskForDag}
-                  onCancel={(taskId) => void stopTask(taskId)}
-                  cancelling={cancellingTaskId === task.id}
-                />
-              ))}
+              <div className="dag-detail__bar">
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  data-testid="dag-back-list"
+                  onClick={() => setSelectedDagTaskId(null)}
+                >
+                  {t('dag.list.back')}
+                </button>
+                <span className="dag-detail__name truncate">{selectedTask.name}</span>
+              </div>
+              <DagView
+                key={selectedTask.id}
+                task={selectedTask}
+                wide
+                loadTask={loadTaskForDag}
+                onCancel={(taskId) => void stopTask(taskId)}
+                cancelling={cancellingTaskId === selectedTask.id}
+              />
+            </>
+          ) : (
+            <>
+              <div className="dag-list__head">
+                <h3 className="dag-list__title">{t('dag.list.title')}</h3>
+                <span className="dag-list__hint">{t('dag.list.hint')}</span>
+              </div>
+              {visibleTasks.map((task) => {
+                const succeeded = task.steps.filter((s) => s.status === 'succeeded').length;
+                const failed = task.steps.filter((s) => s.status === 'failed').length;
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    className="dag-task-card"
+                    data-testid={`dag-task-${task.id}`}
+                    onClick={() => setSelectedDagTaskId(task.id)}
+                  >
+                    <span className="dag-task-card__head">
+                      <span className="dag-task-card__name truncate">{task.name}</span>
+                      <StatusBadge status={task.status} />
+                    </span>
+                    <span className="dag-task-card__meta mono truncate">{task.id}</span>
+                    <span className="dag-task-card__stats">
+                      {t('dag.list.steps', { n: task.steps.length })}
+                      <span aria-hidden="true">·</span>
+                      {t('dag.list.succeeded', { n: succeeded })}
+                      <span aria-hidden="true">·</span>
+                      {t('dag.list.failed', { n: failed })}
+                    </span>
+                    <span className="dag-task-card__time">
+                      {formatRelativeTime(task.created_at)}
+                    </span>
+                    <span className="dag-task-card__open">{t('dag.list.open')}</span>
+                  </button>
+                );
+              })}
             </>
           )}
         </div>

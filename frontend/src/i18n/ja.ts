@@ -211,6 +211,13 @@ export const ja: Record<string, string> = {
   'inspector.clearError': '消去に失敗しました：{message}',
 
   // —— DAG ——
+  'dag.list.title': 'タスク一覧',
+  'dag.list.hint': 'タスクをクリックすると完全な DAG を表示します',
+  'dag.list.steps': '{n} ステップ',
+  'dag.list.succeeded': '{n} 成功',
+  'dag.list.failed': '{n} 失敗',
+  'dag.list.open': '詳細を見る →',
+  'dag.list.back': '← タスク一覧に戻る',
   'dag.empty.title': 'タスクなし',
   'dag.empty.hint': 'メッセージを送信するとエージェントが DAG を提出します。状態遷移はここにリアルタイム表示されます。',
   'dag.invalid': '依存関係に循環または異常があります。出現順の降格レイアウトで表示中。',

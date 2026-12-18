@@ -17,7 +17,7 @@
  * Props 契约：{ task, loadTask? }——loadTask 由 InspectorPanel 注入
  *  （getApi().getTask）；缺省时 ⊕ 点击静默降级。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildDagModel, buildTimelineModel } from '../../utils/dag';
 import { StatusBadge } from '../common/StatusBadge';
 import { Drawer } from '../common/Drawer';
@@ -28,7 +28,6 @@ import { useTranslate } from '../../i18n';
 // 布局几何（px；§6.3 纵向流水线 + 节点 232×92（v1.3 实测行））
 const NODE_W = 232;
 const NODE_H = 92;
-const GAP_X = 16;
 const GAP_Y = 24;
 /** 画布在内容尺寸外的余量（px），保证边缘节点/箭头不被裁切 */
 const CANVAS_MARGIN = 8;
@@ -57,6 +56,8 @@ export function DagView(props: {
   loadTask?: (taskId: string) => Promise<Task | null>;
   onCancel?: (taskId: string) => void;
   cancelling?: boolean;
+  /** 详情页独占整行：节点拉宽到容器宽度（无横向滚动）。 */
+  wide?: boolean;
 }): JSX.Element {
   const t = useTranslate();
   const [selected, setSelected] = useState<Step | null>(null);
@@ -64,6 +65,21 @@ export function DagView(props: {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const rootTask = props.task;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+
+  // 宽屏模式：随容器尺寸测量节点宽度，画布始终 <= 容器（无滑块）
+  useEffect(() => {
+    if (!props.wide) return undefined;
+    const el = rootRef.current;
+    if (!el) return undefined;
+    const measure = (): void => setContainerWidth(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [props.wide]);
 
   // 根任务变化（切换会话/任务）→ 退出下钻、回到结构模式
   useEffect(() => {
@@ -114,14 +130,20 @@ export function DagView(props: {
     );
   }
 
-  // —— 纵向布局几何 ——
-  const maxInLayer = Math.max(...model.nodes.map((n) => n.indexInLayer + 1));
-  const width = maxInLayer * NODE_W + (maxInLayer - 1) * GAP_X;
-  const height = model.layers * NODE_H + (model.layers - 1) * GAP_Y;
-  const xOf = (idx: number): number => idx * (NODE_W + GAP_X);
-  const yOf = (layer: number): number => layer * (NODE_H + GAP_Y);
+  // —— 纵向单列布局：一步一行，从上到下完整拉长，不产生横向滚动 ——
+  // 同层节点按出现顺序依次下排（层序仍决定上下关系，视觉更接近流水线）。
+  const orderedNodes = [...model.nodes].sort(
+    (a, b) => a.layer - b.layer || a.indexInLayer - b.indexInLayer,
+  );
+  const nodeW = props.wide
+    ? Math.max(NODE_W, containerWidth - CANVAS_MARGIN * 2)
+    : NODE_W;
+  const width = nodeW;
+  const height = orderedNodes.length * NODE_H + Math.max(0, orderedNodes.length - 1) * GAP_Y;
+  const slotOf = new Map(orderedNodes.map((n, i) => [n.step.id, i]));
+  const yOf = (slot: number): number => slot * (NODE_H + GAP_Y);
   const nodePos = new Map(
-    model.nodes.map((n) => [n.step.id, { x: xOf(n.indexInLayer), y: yOf(n.layer) }]),
+    orderedNodes.map((n) => [n.step.id, { x: 0, y: yOf(slotOf.get(n.step.id) ?? 0) }]),
   );
 
   const modeSwitch = (
@@ -179,7 +201,10 @@ export function DagView(props: {
   );
 
   return (
-    <div className="dag-view">
+    <div
+      className={['dag-view', props.wide ? 'dag-view--wide' : ''].filter(Boolean).join(' ')}
+      ref={rootRef}
+    >
       <div className="dag-view__header">
         <div className="dag-view__titles">
           <span className="dag-view__task-name truncate">{task.name}</span>
@@ -238,9 +263,9 @@ export function DagView(props: {
               const from = nodePos.get(edge.from);
               const to = nodePos.get(edge.to);
               if (!from || !to) return null;
-              const x1 = from.x + NODE_W / 2;
+              const x1 = from.x + nodeW / 2;
               const y1 = from.y + NODE_H;
-              const x2 = to.x + NODE_W / 2;
+              const x2 = to.x + nodeW / 2;
               const y2 = to.y - 2;
               const midY = (y1 + y2) / 2;
               return (
@@ -254,7 +279,7 @@ export function DagView(props: {
               );
             })}
           </svg>
-          {model.nodes.map(({ step, layer, indexInLayer }) => (
+          {orderedNodes.map(({ step }) => (
             <button
               key={step.id}
               type="button"
@@ -266,7 +291,7 @@ export function DagView(props: {
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={{ left: xOf(indexInLayer), top: yOf(layer), width: NODE_W, height: NODE_H }}
+              style={{ left: 0, top: yOf(slotOf.get(step.id) ?? 0), width: nodeW, height: NODE_H }}
               onClick={() => setSelected(step)}
               aria-label={t('dag.stepAria', { name: step.name, id: step.id })}
             >

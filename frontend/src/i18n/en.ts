@@ -211,6 +211,13 @@ export const en: Record<string, string> = {
   'inspector.clearError': 'Clear failed: {message}',
 
   // —— DAG ——
+  'dag.list.title': 'Task list',
+  'dag.list.hint': 'Click a task to view its full DAG',
+  'dag.list.steps': '{n} steps',
+  'dag.list.succeeded': '{n} succeeded',
+  'dag.list.failed': '{n} failed',
+  'dag.list.open': 'View details →',
+  'dag.list.back': '← Back to task list',
   'dag.empty.title': 'No tasks yet',
   'dag.empty.hint': 'Send a message to let the agent submit a DAG; status transitions appear here in real time.',
   'dag.invalid': 'Dependencies contain a cycle or anomaly; layout degraded to insertion order.',
