@@ -42,7 +42,6 @@ export const zh: Record<string, string> = {
   'auth.busy': '处理中…',
   'auth.remember': '记住账号密码',
   'auth.passwordHint': '密码至少 8 位；服务器仅保存加盐散列。',
-  'auth.isolationNote': '每个账户的会话与任务相互隔离。',
   'auth.sendCode': '发送验证码',
   'auth.sendingCode': '发送中…',
   'auth.codeSent': '验证码已发送，10 分钟内有效。',

@@ -219,7 +219,6 @@ export function LoginPage(): JSX.Element {
                 : t('auth.submitRegister')}
           </button>
         </form>
-        <p className="auth-footnote">{t('auth.isolationNote')}</p>
       </section>
     </main>
   );

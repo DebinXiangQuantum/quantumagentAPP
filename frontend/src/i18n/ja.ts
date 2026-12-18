@@ -40,7 +40,6 @@ export const ja: Record<string, string> = {
   'auth.busy': '処理中…',
   'auth.remember': 'アカウントとパスワードを記憶',
   'auth.passwordHint': '8 文字以上。サーバーには加塩ハッシュのみ保存します。',
-  'auth.isolationNote': '会話とタスクはアカウントごとに分離されます。',
   'auth.sendCode': '認証コード送信',
   'auth.sendingCode': '送信中…',
   'auth.codeSent': '認証コードを送信しました。10 分間有効です。',

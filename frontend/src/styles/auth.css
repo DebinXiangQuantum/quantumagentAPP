@@ -108,5 +108,4 @@
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 .auth-submit { margin-top: var(--space-8); padding: var(--space-12); font-size: var(--fs-body-lg); }
-.auth-footnote { margin: var(--space-24) 0 0; color: var(--text-faint); font-size: var(--fs-caption); text-align: center; }
 .auth-loading { color: var(--text-secondary); letter-spacing: .08em; }
