@@ -721,7 +721,8 @@
   min-height: 0;
   overflow-y: auto;
   width: 100%;
-  max-width: 1400px;
+  /* 收窄页面内容区：硬件卡片与任务列表不铺太宽，滚动条贴近内容 */
+  max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-24);
   display: flex;
