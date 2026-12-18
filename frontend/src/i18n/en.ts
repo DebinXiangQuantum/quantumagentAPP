@@ -26,6 +26,8 @@ export const en: Record<string, string> = {
   'conn.offline': 'Disconnected',
 
   // —— Sign in / sign up ——
+  'auth.heroTitle': 'The platform for\nagent engineering',
+  'auth.heroLead': 'Build, run, improve, and govern agents.\nOwn your intelligence.',
   'auth.welcome': 'Welcome back',
   'auth.createAccount': 'Create your account',
   'auth.lastUsed': 'LAST USED',

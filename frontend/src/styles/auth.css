@@ -31,14 +31,16 @@
   margin: clamp(36px, 6vh, 72px) 0 0;
   font-size: clamp(40px, 5.4vw, 76px);
   line-height: 1.06;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   font-weight: 600;
+  white-space: pre-line;
 }
 .auth-hero__lead {
   margin: clamp(24px, 4vh, 40px) 0 0;
   font-size: clamp(14px, 1.3vw, 18px);
   line-height: 1.6;
   color: #3d5183;
+  white-space: pre-line;
 }
 .auth-hero__graph {
   display: block;
@@ -55,23 +57,6 @@
 .auth-hero__graph circle {
   fill: #6fa8ff;
 }
-.auth-hero__trusted {
-  margin-top: clamp(24px, 4vh, 48px);
-  color: #4a5f8a;
-  font-size: 14px;
-}
-.auth-hero__logos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px 28px;
-  margin-top: 16px;
-  font-weight: 700;
-  font-size: clamp(13px, 1.15vw, 17px);
-  letter-spacing: -0.02em;
-  color: #1b2d63;
-}
-
 /* ============ 右侧登录卡片 ============ */
 .auth-card {
   position: relative;

@@ -82,11 +82,8 @@ export function LoginPage(): JSX.Element {
     <main className="auth-page">
       <section className="auth-hero" aria-hidden="true">
         <span className="auth-hero__brand">QuantumAgent</span>
-        <h2 className="auth-hero__title">The platform for<br />agent engineering</h2>
-        <p className="auth-hero__lead">
-          Build, run, improve, and govern agents.<br />
-          Own your intelligence.
-        </p>
+        <h2 className="auth-hero__title">{t('auth.heroTitle')}</h2>
+        <p className="auth-hero__lead">{t('auth.heroLead')}</p>
         <svg className="auth-hero__graph" viewBox="0 0 760 260" preserveAspectRatio="none">
           <path d="M0 40 C 180 40, 250 170, 420 170 S 640 170, 760 170" />
           <path d="M0 90 C 170 90, 260 190, 430 190 S 650 190, 760 190" />
@@ -95,13 +92,6 @@ export function LoginPage(): JSX.Element {
           {[40, 90, 140, 190, 240].map((x) => <circle key={`l-${x}`} cx={x} cy={x * 0.55 + 20} r="5" />)}
           {[420, 500, 580, 660, 740].map((x) => <circle key={`r-${x}`} cx={x} cy={170} r="5" />)}
         </svg>
-        <div className="auth-hero__trusted">
-          <span>Trusted by</span>
-          <div className="auth-hero__logos">
-            <span>RIPPLING</span><span>clay</span><span>Harvey</span><span>vanta</span>
-            <span>NVIDIA</span><span>coinbase</span><span>workday</span><span>BRIDGEWATER</span>
-          </div>
-        </div>
       </section>
 
       <section className="auth-card" aria-labelledby="auth-title">
