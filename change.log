@@ -1,3 +1,13 @@
+## 2026-12-18 硬件拓扑 / 任务 DAG 一行最多三个（v1.87）
+
+### Changed
+- 硬件拓扑卡片网格由 auto-fill 改为固定最多 3 列；任务 DAG 列表由纵向堆叠改为最多 3 列网格。
+- 窄屏（≤1200px）降为 2 列，≤760px 降为 1 列。
+- DAG 固定尺寸画布改为容器内横向滚动，避免三列布局时溢出到相邻卡片。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 539 项通过；`npm run build` 通过。
+- 新增 CSS 契约测试，云端资源为 `index-fpffsmkg.js` / `index-BM0HpsgT.css`。
 ## 2026-12-18 删页面标题 + 浅色主题白底（v1.86）
 
 ### Changed

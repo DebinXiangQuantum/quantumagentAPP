@@ -5,15 +5,21 @@
  */
 
 .inspector-panel__dags {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: var(--space-24);
+}
+.inspector-panel__dags > .inspector-panel__actions,
+.inspector-panel__dags > .inspector-panel__error {
+  grid-column: 1 / -1;
 }
 
 /* ============ DAG ============ */
 .dag-view {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: var(--space-12);
 }
 .dag-view__header {
@@ -37,9 +43,11 @@
 }
 .dag-view__canvas {
   position: relative;
-  /* 滚动交由检查器面板 body 统一处理；画布自身由 DagView 显式给内容尺寸
-     （绝对定位节点不贡献流内高度，无显式尺寸会塌缩成 ~19px 把节点裁掉） */
-  overflow: visible;
+  /* 网格排版后单卡可能窄于固定节点画布：画布内部横向滚动，不溢出到相邻卡片。
+     高度仍由 DagView 显式给出（绝对定位节点不贡献流内高度）。 */
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: var(--space-4);
 }
 .dag-view__edges {
@@ -188,7 +196,7 @@
 }
 .hw-host__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-12);
 }
 
@@ -799,4 +807,18 @@
   line-height: 1.45;
   white-space: nowrap;
   animation: qap-badge-breathe var(--motion-glow-breath) var(--ease-out) infinite;
+}
+
+/* 硬件拓扑 / 任务 DAG 页面：一行最多三个，窄屏降为 2/1 列 */
+@media (max-width: 1200px) {
+  .inspector-panel__dags,
+  .hw-host__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .inspector-panel__dags,
+  .hw-host__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
