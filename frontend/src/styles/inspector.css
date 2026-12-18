@@ -8,9 +8,10 @@
    列表卡片不含画布，不会再被固定尺寸挤成横向滚动。 */
 .inspector-panel__dags {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 卡片偏方、偏小：宽度下限 240px，容器宽时自动多列，避免长条卡片 */
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   align-items: stretch;
-  gap: var(--space-16);
+  gap: var(--space-12);
 }
 .inspector-panel__dags > .inspector-panel__actions,
 .inspector-panel__dags > .inspector-panel__error,
@@ -912,16 +913,6 @@
 }
 
 /* 硬件拓扑 / 任务 DAG 页面：一行最多三个，窄屏降为 2/1 列 */
-@media (max-width: 1280px) {
-  .inspector-panel__dags {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 760px) {
-  .inspector-panel__dags {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (max-width: 1200px) {
   .hw-host__grid {
     grid-template-columns: repeat(2, minmax(0, 300px));
