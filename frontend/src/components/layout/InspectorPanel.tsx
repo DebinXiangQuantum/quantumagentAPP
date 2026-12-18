@@ -118,7 +118,7 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
             <div className="inspector-panel__actions">
               <button
                 type="button"
-                className="btn btn--ghost btn--sm"
+                className="btn btn--primary"
                 data-testid="clear-task-history"
                 disabled={clearing}
                 onClick={() => void clearHistory()}
@@ -146,13 +146,12 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
               <div className="dag-detail__bar">
                 <button
                   type="button"
-                  className="btn btn--ghost btn--sm"
+                  className="btn btn--primary"
                   data-testid="dag-back-list"
                   onClick={() => setSelectedDagTaskId(null)}
                 >
                   {t('dag.list.back')}
                 </button>
-                <span className="dag-detail__name truncate">{selectedTask.name}</span>
               </div>
               <DagView
                 key={selectedTask.id}
