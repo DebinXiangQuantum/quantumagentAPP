@@ -10,14 +10,21 @@ import { useState, type FormEvent } from 'react';
 import { getApi } from '../../api';
 import { useTranslate } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
+import {
+  clearRememberedCredentials,
+  getRememberedCredentials,
+  setRememberedCredentials,
+} from '../../api/client';
 
 type Mode = 'login' | 'register';
 
 export function LoginPage(): JSX.Element {
   const t = useTranslate();
   const [mode, setMode] = useState<Mode>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const savedCredentials = getRememberedCredentials();
+  const [email, setEmail] = useState(savedCredentials?.email ?? '');
+  const [password, setPassword] = useState(savedCredentials?.password ?? '');
+  const [remember, setRemember] = useState(savedCredentials !== null);
   const [displayName, setDisplayName] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [sendingCode, setSendingCode] = useState(false);
@@ -59,7 +66,11 @@ export function LoginPage(): JSX.Element {
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (mode === 'login') {
-      await login(email, password);
+      const ok = await login(email, password);
+      if (ok) {
+        if (remember) setRememberedCredentials(email.trim(), password);
+        else clearRememberedCredentials();
+      }
     } else {
       await register(email, password, displayName, verificationCode);
     }
@@ -101,14 +112,15 @@ export function LoginPage(): JSX.Element {
           </button>
         </div>
 
-        <form className="auth-form" onSubmit={(e) => void submit(e)}>
+        <form className="auth-form" autoComplete="on" onSubmit={(e) => void submit(e)}>
           <label className="auth-field">
             <span>{t('auth.email')}</span>
             <input
               className="input"
               type={mode === 'register' ? 'email' : 'text'}
+              name="username"
               data-testid="auth-username"
-              autoComplete="email"
+              autoComplete={mode === 'login' ? 'username' : 'email'}
               placeholder={t('auth.emailPlaceholder')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -135,6 +147,7 @@ export function LoginPage(): JSX.Element {
             <input
               className="input"
               data-testid="auth-password"
+              name="password"
               type="password"
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
@@ -144,6 +157,17 @@ export function LoginPage(): JSX.Element {
               required
             />
           </label>
+          {mode === 'login' ? (
+            <label className="auth-remember">
+              <input
+                type="checkbox"
+                data-testid="auth-remember"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              <span>{t('auth.remember')}</span>
+            </label>
+          ) : null}
           {mode === 'register' ? (
             <>
               <p className="auth-hint">{t('auth.passwordHint')}</p>

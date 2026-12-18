@@ -40,6 +40,7 @@ export const zh: Record<string, string> = {
   'auth.submitLogin': '登录平台',
   'auth.submitRegister': '创建账户',
   'auth.busy': '处理中…',
+  'auth.remember': '记住账号密码',
   'auth.passwordHint': '密码至少 8 位；服务器仅保存加盐散列。',
   'auth.isolationNote': '每个账户的会话与任务相互隔离。',
   'auth.sendCode': '发送验证码',

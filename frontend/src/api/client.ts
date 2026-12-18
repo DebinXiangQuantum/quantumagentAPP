@@ -286,6 +286,43 @@ export const AUTH_TOKEN_STORAGE = 'qap.authToken';
 export const AUTH_USER_STORAGE = 'qap.authUser';
 /** 旧演示 Key 键（只作为兼容回退，不再作为产品默认登录态）。 */
 const LEGACY_API_KEY_STORAGE = 'qap.apiKey';
+/** 「记住账号密码」：用户显式勾选后保存在本机，供下次登录页自动填充。 */
+export const REMEMBERED_CREDENTIALS_STORAGE = 'qap.rememberedCredentials';
+export interface RememberedCredentials {
+  email: string;
+  password: string;
+}
+
+export function getRememberedCredentials(): RememberedCredentials | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(REMEMBERED_CREDENTIALS_STORAGE);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<RememberedCredentials>;
+    if (typeof value.email !== 'string' || typeof value.password !== 'string') return null;
+    return { email: value.email, password: value.password };
+  } catch {
+    return null;
+  }
+}
+
+export function setRememberedCredentials(email: string, password: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(REMEMBERED_CREDENTIALS_STORAGE, JSON.stringify({ email, password }));
+  } catch {
+    /* 存储受限时静默降级，不影响登录 */
+  }
+}
+
+export function clearRememberedCredentials(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(REMEMBERED_CREDENTIALS_STORAGE);
+  } catch {
+    /* 同上 */
+  }
+}
 
 /**
  * 读取当前登录令牌。

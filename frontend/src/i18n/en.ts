@@ -38,6 +38,7 @@ export const en: Record<string, string> = {
   'auth.submitLogin': 'Sign in',
   'auth.submitRegister': 'Create account',
   'auth.busy': 'Working…',
+  'auth.remember': 'Remember account and password',
   'auth.passwordHint': 'At least 8 characters; only a salted hash is stored.',
   'auth.isolationNote': 'Conversations and tasks are isolated per account.',
   'auth.sendCode': 'Send code',
