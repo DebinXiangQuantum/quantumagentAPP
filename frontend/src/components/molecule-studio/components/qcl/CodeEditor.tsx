@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { basicSetup, EditorView } from 'codemirror';
 import { python } from '@codemirror/lang-python';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { Annotation, EditorState } from '@codemirror/state';
 import { placeholder as placeholderExt } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
@@ -49,6 +49,9 @@ interface Props {
   placeholder: string;
 }
 
+// 外部注入的同步事务不回写到源码。否则 Windows 换行会被编辑器归一化并误标历史结果过期。
+const fromProgram = Annotation.define<boolean>();
+
 /** 基于 CodeMirror 6 的代码编辑器（Python 语法高亮、行号）。 */
 export function CodeEditor({ value, onChange, label, placeholder }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -67,9 +70,12 @@ export function CodeEditor({ value, onChange, label, placeholder }: Props) {
           editorTheme,
           syntaxHighlighting(highlight),
           placeholderExt(placeholder),
+          EditorView.lineWrapping,
           EditorView.contentAttributes.of({ 'aria-label': label }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            if (u.transactions.some((tr) => tr.docChanged && !tr.annotation(fromProgram))) {
+              onChangeRef.current(u.state.doc.toString());
+            }
           }),
         ],
       }),
@@ -86,7 +92,10 @@ export function CodeEditor({ value, onChange, label, placeholder }: Props) {
   useEffect(() => {
     const view = viewRef.current;
     if (view && view.state.doc.toString() !== value) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: value },
+        annotations: fromProgram.of(true),
+      });
     }
   }, [value]);
 

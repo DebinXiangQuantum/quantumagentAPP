@@ -1,0 +1,144 @@
+/* 文件弹窗与下载菜单；沿用平台 token，自动适应 dark/light/sepia。 */
+.molecule-studio .studio-files-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: grid;
+  place-items: center;
+  padding: var(--space-24);
+  background: var(--studio-backdrop);
+}
+.molecule-studio .studio-import-dialog {
+  width: min(100%, var(--studio-dialog-width));
+  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+}
+.molecule-studio .studio-files-header,
+.molecule-studio .studio-files-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  flex: none;
+}
+.molecule-studio .studio-files-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-default);
+}
+.molecule-studio .studio-files-header h2 {
+  margin: 0;
+  font-size: var(--fs-body-lg);
+}
+.molecule-studio .studio-files-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-default);
+}
+.molecule-studio .studio-files-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  overflow: auto;
+  min-height: 0;
+}
+.molecule-studio .studio-files-body p {
+  margin: 0;
+}
+.molecule-studio .studio-file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  text-align: center;
+}
+.molecule-studio .studio-file-drop[data-dragging='true'] {
+  border-color: var(--accent-cyan);
+  background: var(--bg-elevated);
+}
+.molecule-studio .studio-file-input {
+  display: none;
+}
+.molecule-studio .studio-file-info {
+  background: var(--bg-inset);
+  padding: var(--space-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.molecule-studio .studio-file-info dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-8) var(--space-12);
+  margin: 0 0 var(--space-12);
+}
+.molecule-studio .studio-file-info dt {
+  color: var(--text-secondary);
+}
+.molecule-studio .studio-file-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.molecule-studio .studio-files-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-caption);
+}
+.molecule-studio .studio-files-warnings {
+  margin: var(--space-8) 0 0;
+  padding-left: var(--space-16);
+  color: var(--warning);
+}
+.molecule-studio .studio-export {
+  position: relative;
+}
+.molecule-studio .studio-export-menu {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  min-width: var(--studio-control-height);
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+}
+.molecule-studio .studio-export-menu button {
+  text-align: left;
+  white-space: nowrap;
+  font: inherit;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-8) var(--space-16);
+  cursor: pointer;
+}
+.molecule-studio .studio-export-menu button:hover:not(:disabled) {
+  background: var(--bg-inset);
+  color: var(--accent-cyan);
+}
+.molecule-studio .studio-export-menu button:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.molecule-studio .studio-import-dialog button:focus-visible,
+.molecule-studio .studio-export button:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}

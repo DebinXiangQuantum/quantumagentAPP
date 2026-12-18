@@ -161,6 +161,10 @@ async def test_run_qcl_emits_three_cards(tmp_path: Path) -> None:
     assert ctx.pending_artifacts[1].payload["kind"] == "qcl"
     assert ctx.pending_artifacts[2].payload["language"] == "qcl"
     assert ctx.pending_artifacts[2].payload["code"] == code
+    history = ctx.pending_artifacts[1].payload
+    assert history["run_id"] and history["run_id"] == ctx.pending_artifacts[2].payload["run_id"]
+    assert history["stdout"] == out["stdout"]
+    assert history["stderr"] == out["stderr"]
 
 
 async def test_run_qcl_failure_emits_result_and_code_cards(tmp_path: Path) -> None:

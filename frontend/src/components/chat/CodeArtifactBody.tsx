@@ -2,10 +2,11 @@
  * CodeArtifactBody.tsx —— 对话内嵌「代码卡片」正文（artifact.type='code'）。
  *
  * 职责：展示本次分子计算实际执行 / 可复现的代码（QCL 源码或 PySCF 复现脚本），
- * 支持复制；QCL 源码可一键在分子画板「QCL」标签里打开继续编辑。
+ * 支持复制；QCL 源码可一键在分子画板打开并查看对应历史结果。
  * 契约：payload = { label, language, code, caption, run_id }
  */
 import { useState, type JSX } from 'react';
+import type { StudioRun } from '../../api/client';
 import { useTranslate } from '../../i18n';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
 
@@ -15,6 +16,7 @@ interface CodePayload {
   code?: unknown;
   caption?: unknown;
   run_id?: unknown;
+  history?: StudioRun;
 }
 
 export function CodeArtifactBody({ payload }: { payload: unknown }): JSX.Element {
@@ -36,7 +38,7 @@ export function CodeArtifactBody({ payload }: { payload: unknown }): JSX.Element
   };
 
   const openInStudio = (): void => {
-    useStudioStore.getState().injectFromAgent({ format: 'qcl', content: code, label });
+    useStudioStore.getState().injectFromAgent({ format: 'qcl', content: code, label, history: p.history });
     if (typeof window !== 'undefined') window.location.hash = '#/molecule-studio';
   };
 

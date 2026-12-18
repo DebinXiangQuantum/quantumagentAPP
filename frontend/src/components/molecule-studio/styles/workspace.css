@@ -1,0 +1,289 @@
+/* 特定于一体画板。分隔线由网格本身占位，不遮挡 Ketcher 菜单或 WebGL 交互。 */
+.molecule-studio .studio-work {
+  display: grid;
+  flex: 1;
+  min-height: var(--studio-work-height);
+  padding: var(--space-12) var(--space-16) var(--space-16);
+  min-width: 0;
+}
+.molecule-studio .studio-column {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.molecule-studio .studio-right,
+.molecule-studio .studio-output {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.molecule-studio .studio-output .results-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.molecule-studio .studio-output .results-panel > * {
+  flex-shrink: 0;
+}
+.molecule-studio .studio-output .results-chart {
+  flex: 1 1 0;
+  height: 0;
+  min-height: calc(3 * var(--space-48));
+}
+.molecule-studio .studio-left[hidden] {
+  display: none;
+}
+.molecule-studio .studio-left[data-collapsed='true'] {
+  gap: var(--space-8);
+}
+.molecule-studio .studio-structures {
+  flex: 1;
+  overflow: auto;
+}
+.molecule-studio .studio-structures > .panel {
+  min-height: var(--studio-viewer-min);
+}
+.molecule-studio .studio-structures > .studio-board {
+  min-height: var(--studio-board-min);
+}
+.molecule-studio [data-layout='large'] .studio-structures > .panel:last-child {
+  display: none;
+}
+.molecule-studio [data-layout='visual'] .studio-structures {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-16);
+}
+.molecule-studio .studio-splitter {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+  cursor: row-resize;
+  height: var(--studio-split);
+}
+.molecule-studio .studio-splitter[aria-orientation='vertical'] {
+  height: auto;
+  width: var(--studio-split);
+  cursor: col-resize;
+}
+.molecule-studio .studio-splitter::after {
+  content: '';
+  width: var(--space-32);
+  height: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--border-strong);
+}
+.molecule-studio .studio-splitter[aria-orientation='vertical']::after {
+  height: var(--space-32);
+  width: var(--space-4);
+}
+.molecule-studio .studio-splitter:is(:focus-visible, :hover, :active)::after {
+  background: var(--accent-cyan);
+}
+.molecule-studio .studio-source,
+.molecule-studio .studio-title,
+.molecule-studio .studio-foot-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.molecule-studio .studio-source {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  gap: var(--space-8);
+  min-height: var(--studio-control-height);
+  flex: 1;
+  margin-inline: var(--space-8);
+}
+.molecule-studio .studio-source strong {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: var(--space-48);
+  padding-left: var(--space-4);
+}
+.molecule-studio .studio-title .select,
+.molecule-studio .studio-source .select,
+.molecule-studio .studio-foot-info .select {
+  max-width: var(--studio-example-width);
+  text-overflow: ellipsis;
+  min-width: 0;
+  width: auto;
+}
+.molecule-studio .studio-program .panel-header,
+.molecule-studio .studio-board .panel-header,
+.molecule-studio .studio-structures .panel-header {
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.molecule-studio .studio-stop {
+  color: var(--danger);
+}
+.molecule-studio .studio-properties {
+  min-width: 0;
+  overflow: auto;
+  max-height: var(--studio-editor-min);
+  padding: var(--space-4) var(--space-12);
+  border-top: 1px solid var(--border-default);
+}
+.molecule-studio .studio-properties .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+}
+.molecule-studio .studio-properties .field-row {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.molecule-studio .studio-properties .input-number {
+  width: calc(var(--space-32) * 2);
+}
+.molecule-studio .studio-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg-surface);
+  opacity: 0.92;
+  z-index: 1;
+}
+.molecule-studio .studio-program {
+  overflow: auto;
+}
+.molecule-studio .studio-program > .panel-body {
+  min-height: var(--studio-editor-min);
+}
+.molecule-studio .studio-params,
+.molecule-studio .studio-diagnostics {
+  flex: none;
+  padding: var(--space-8) var(--space-12);
+  margin: 0;
+  border-top: 1px solid var(--border-default);
+  max-height: var(--studio-editor-min);
+  overflow: auto;
+}
+.molecule-studio .studio-diagnostics {
+  max-height: calc(2 * var(--space-32));
+}
+.molecule-studio .studio-program .panel-footer {
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+  flex-wrap: wrap;
+}
+.molecule-studio .studio-info {
+  font-size: var(--fs-caption);
+  color: var(--warning);
+  padding: var(--space-4) var(--space-12);
+  background: var(--warning-soft);
+  overflow-wrap: anywhere;
+}
+.molecule-studio .studio-agent .input {
+  width: 100%;
+  height: auto;
+  resize: vertical;
+  min-height: var(--studio-editor-min);
+  padding: var(--space-8);
+}
+.molecule-studio .studio-agent .toggle {
+  margin-top: var(--space-12);
+}
+.molecule-studio .studio-agent .dialog-actions {
+  margin-top: var(--space-16);
+}
+.molecule-studio .topbar {
+  position: relative;
+  z-index: 2;
+  height: auto;
+  min-height: var(--topbar-height);
+  flex-wrap: wrap;
+  padding: var(--space-8) var(--space-16);
+  gap: var(--space-8);
+}
+.molecule-studio .studio-actions {
+  margin-right: 0;
+  flex-wrap: wrap;
+}
+.molecule-studio .studio-actions :is(button, .btn) {
+  white-space: nowrap;
+}
+.molecule-studio .studio-actions .studio-btn--primary {
+  height: var(--studio-control-height);
+}
+.molecule-studio .studio-starters {
+  margin: auto 0;
+  padding: var(--space-16);
+  color: var(--text-secondary);
+}
+.molecule-studio .studio-starters p {
+  margin: 0 0 var(--space-12);
+}
+.molecule-studio .studio-starters > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+.molecule-studio .studio-starters button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  text-align: left;
+  padding: var(--space-12);
+  background: var(--bg-base);
+  border-radius: var(--radius-md);
+}
+.molecule-studio .studio-starters strong {
+  color: var(--text-primary);
+}
+.molecule-studio .studio-starters button:hover strong {
+  color: var(--accent-cyan);
+}
+.molecule-studio .studio-starters span {
+  font-size: var(--fs-caption);
+}
+@container studio-host (max-width: 1150px) {
+  .molecule-studio .studio-title .select {
+    max-width: calc(var(--space-48) * 2);
+  }
+}
+@container studio-host (max-width: 940px) {
+  .molecule-studio .studio-work {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    flex: none;
+    min-height: 0;
+    padding: var(--space-8);
+  }
+  .molecule-studio .studio-work > .studio-splitter,
+  .molecule-studio .studio-structures > .studio-splitter {
+    display: none;
+  }
+  .molecule-studio .studio-left {
+    height: calc(var(--studio-work-height) - var(--space-48));
+  }
+  .molecule-studio .studio-structures,
+  .molecule-studio [data-layout='visual'] .studio-structures {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+  .molecule-studio .studio-structures > .panel {
+    height: calc(var(--studio-board-min) + var(--space-48));
+  }
+  .molecule-studio [data-layout='large'] .studio-structures > .studio-board {
+    height: var(--studio-work-height);
+  }
+  .molecule-studio .studio-actions {
+    margin-left: 0;
+  }
+  .molecule-studio .studio-properties .field-row {
+    gap: var(--space-4);
+  }
+}

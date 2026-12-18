@@ -66,7 +66,8 @@ _PLATFORM_BRIDGE: tuple[str, ...] = (
     "`run_qcl`：把 **QCL 量子化学语言**（Python 内嵌 DSL）源码交给平台真实执行。"
     "QCL 用 `@qcl.workflow` 定义一个「分子→SCF→活性空间→FCI/VQE/采样→估计值」的"
     "工作流函数，`compile(inputs..., device)` 生成 Plan，`plan.run()` 返回带 provenance "
-    "的 Estimate。当用户要『用 QCL 写…/跑一段化学语言程序/QCL 算…』时，你写好完整可"
+    "的 Estimate。收到【分子画板 · 仅修改代码】或用户只要源码时，返回完整代码，"
+    "不得调用 run_qcl 或其他计算、提交任务的工具。用户要求执行时，你写好完整可"
     "运行的脚本（含 `import qcl`、`@qcl.workflow` 函数、以及 `if __name__=='__main__'` "
     "里的编译与 print），调用 run_qcl(code=...)，再把 stdout 里的真实数值（如 "
     "ENERGY_HARTREE）连同 provenance 解读给用户；失败按 stderr 修正后重跑，绝不臆造。",

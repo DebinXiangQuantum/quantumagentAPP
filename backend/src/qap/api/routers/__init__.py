@@ -16,6 +16,7 @@ from qap.api.routers import (
     hardware,
     health,
     models,
+    studio,
     tasks,
     tenants,
 )
@@ -32,6 +33,7 @@ api_router.include_router(attachments.router)  # v1.3：上传 + raw（会话路
 api_router.include_router(tasks.router)
 api_router.include_router(hardware.router)
 api_router.include_router(chemflow.router)
+api_router.include_router(studio.router)
 api_router.include_router(events.router)
 api_router.include_router(admin.router)
 api_router.include_router(billing.router)

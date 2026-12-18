@@ -199,7 +199,12 @@ export const useUiStore = create<UiState>((set) => ({
       financePageOpen: false, financeSubnavOpen: false,
     }),
   closeInspectorPage: () => set({ inspectorPageOpen: false }),
-  setStudioOpen: (open) => set({ studioOpen: open }),
+  // 通过直链、卡片或侧栏进入画板时，旧页面不能继续占据互斥的主显示区。
+  setStudioOpen: (open) => set(open
+    ? { studioOpen: true, settingsOpen: false, creditsOpen: false, inspectorPageOpen: false,
+        financePageOpen: false, financeSubnavOpen: false,
+        trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }
+    : { studioOpen: false }),
   openFinancePage: (path?: string) =>
     set({
       financePageOpen: true,

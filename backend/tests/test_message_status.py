@@ -7,15 +7,17 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 
 import pytest
 
+from qap.agents.providers.base import CompletionRequest, ProviderEvent
 from tests.test_api_integration import DEMO_HEADERS, ClientBundle, make_test_config
 
 
 @pytest.fixture()
-async def bundle(monkeypatch: pytest.MonkeyPatch) -> ClientBundle:
-    monkeypatch.setenv("QAP_SIM_STEP_SECONDS", "0.1")
+async def bundle() -> AsyncIterator[ClientBundle]:
+    """使用全量 API 和脚本提供方，测试结束时释放后台任务。"""
     instance = ClientBundle(make_test_config())
     yield instance
     await instance.app.state.qap.shutdown()
@@ -23,7 +25,23 @@ async def bundle(monkeypatch: pytest.MonkeyPatch) -> ClientBundle:
 
 
 class TestMessageStatus:
-    async def test_assistant_running_then_completed(self, bundle: ClientBundle) -> None:
+    async def test_assistant_running_then_completed(
+        self, bundle: ClientBundle, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """在提供方工作期间和完成后各观察一次，独立于事件循环调度速度。"""
+        started = asyncio.Event()
+        release = asyncio.Event()
+        provider = bundle.state.providers["default"]
+        stream = provider.stream
+
+        async def held_stream(request: CompletionRequest) -> AsyncIterator[ProviderEvent]:
+            """首个事件等到状态读取后再发出，随后原样转发测试提供方事件。"""
+            started.set()
+            await release.wait()
+            async for event in stream(request):
+                yield event
+
+        monkeypatch.setattr(provider, "stream", held_stream)
         conv = (
             await bundle.http.post("/api/v1/conversations", json={}, headers=DEMO_HEADERS)
         ).json()
@@ -35,12 +53,16 @@ class TestMessageStatus:
         assert posted.status_code == 202
         mid = posted.json()["message_id"]
 
-        detail = (
-            await bundle.http.get(f"/api/v1/conversations/{conv['id']}", headers=DEMO_HEADERS)
-        ).json()
-        msg = next(m for m in detail["messages"] if m["id"] == mid)
-        # 202 预创建的占位消息：仍在运行（内存版 store 按引用共享，content 可能已累积）
-        assert msg["status"] == "running"
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            detail = (
+                await bundle.http.get(f"/api/v1/conversations/{conv['id']}", headers=DEMO_HEADERS)
+            ).json()
+            msg = next(m for m in detail["messages"] if m["id"] == mid)
+            # 202 预创建的占位消息：仍在运行（内存版 store 按引用共享，content 可能已累积）
+            assert msg["status"] == "running"
+        finally:
+            release.set()
 
         # 等运行结束（轮询 REST，避免固定 sleep 的时序脆弱）
         for _ in range(200):

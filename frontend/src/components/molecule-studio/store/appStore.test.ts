@@ -1,47 +1,38 @@
+/** 统一页面的消息注入和精确的历史结果对应关系。 */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useAppStore } from './appStore';
-
-describe('分子画板 store：Agent 推送与画板快照', () => {
-  beforeEach(() => {
-    useAppStore.setState({
-      activeTab: 'board', handoff: null, injection: null, qclDraft: null, uploadDraft: null, current: null,
-    });
-  });
-
-  it('QCL 推送：写入 qclDraft 并保留 injection', () => {
-    useAppStore.getState().injectFromAgent({ format: 'qcl', content: 'm = qcl.Molecule(...)', label: '水' });
-    const s = useAppStore.getState();
-    expect(s.injection?.format).toBe('qcl');
-    expect(s.qclDraft?.text).toContain('qcl.Molecule');
-    expect(s.injection?.label).toBe('水');
-    useAppStore.getState().clearInjection();
+import { useAppStore, draftFileName } from './appStore';
+import { linkResult } from '../utils/history';
+beforeEach(() => useAppStore.setState(useAppStore.getInitialState()));
+describe('工作台数据', () => {
+  it('重复进入会生成新 nonce，消费推送不能暗中替换当前代码', () => {
+    const state = useAppStore.getState();
+    useAppStore.setState({ program: 'original' });
+    const value = { format: 'qcl' as const, content: 'new', label: '代码' };
+    state.injectFromAgent(value);
+    const n = useAppStore.getState().injection!.nonce;
+    state.clearInjection();
     expect(useAppStore.getState().injection).toBeNull();
-    expect(useAppStore.getState().qclDraft?.text).toContain('qcl.Molecule');
+    state.injectFromAgent(value);
+    expect(useAppStore.getState().injection!.nonce).toBeGreaterThan(n);
+    expect(useAppStore.getState().program).toBe('original');
   });
-
-  it('结构推送：写 uploadDraft（真实文件名 + 内容），不写 qclDraft', () => {
-    useAppStore.getState().injectFromAgent({ format: 'xyz', content: '1\nwater\nO 0 0 0', label: 'w' });
-    const s = useAppStore.getState();
-    expect(s.injection?.format).toBe('xyz');
-    expect(s.qclDraft).toBeNull();
-    expect(s.uploadDraft?.fileName).toBe('w.xyz');
-    expect(s.uploadDraft?.content).toContain('water');
-    s.clearUploadDraft();
-    expect(useAppStore.getState().uploadDraft).toBeNull();
+  it('导入标签不能构成路径，格式扩展名不重复', () => {
+    expect(draftFileName({ format: 'xyz', label: 'a/b:c.xyz' })).toBe('a b c.xyz');
+    expect(draftFileName({ format: 'molfile', label: '水分子' })).toBe('水分子.mol');
   });
-
-  it('sendToBoard 切到画板标签并记录 nonce', () => {
-    useAppStore.setState({ activeTab: 'qcl' });
-    useAppStore.getState().sendToBoard({
-      molfile2d: 'molfile', idcode: 'idcode',
-      molecule: {
-        name: '', atoms: [{ element: 'O', charge: 0, radical: 0 }], bonds: [], coords: [[0, 0, 0]],
-        totalCharge: 0, multiplicity: 1, source: { kind: 'board', label: '' },
-        bondsPerceived: false, geometryGenerated: true, warnings: [],
-      },
-      label: 'O',
-    });
-    expect(useAppStore.getState().activeTab).toBe('board');
-    expect(useAppStore.getState().handoff?.nonce).toBeGreaterThan(0);
+  it('按同一条助手消息中相同 run_id 找历史结果，不凭卡片顺序猜测', () => {
+    const code = { id: 'a-1', type: 'code', title: 'QCL', payload: { language: 'qcl', run_id: 'a', code: 'print(1)' } };
+    const result = {
+      id: 'a-2',
+      type: 'result',
+      title: 'QCL',
+      payload: { kind: 'qcl', run_id: 'b', status: 'ok', stdout: 'wrong' },
+    };
+    expect(linkResult(code, [result, code])).toBe(code);
+    const yes = { ...result, payload: { ...result.payload, run_id: 'a', stdout: 'exact' } };
+    expect(linkResult(code, [yes, code, result]).payload).toMatchObject({ history: { status: 'ok', stdout: 'exact' } });
+    expect(
+      linkResult({ ...code, payload: { ...code.payload, run_id: null } }, [yes, result]).payload,
+    ).not.toHaveProperty('history');
   });
 });

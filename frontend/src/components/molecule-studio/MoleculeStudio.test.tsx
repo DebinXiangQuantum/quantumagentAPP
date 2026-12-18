@@ -5,7 +5,7 @@
  * 化学运算（解析、成键推断、OpenChemLib）走真实实现。
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+
 import { EditorView } from 'codemirror';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,177 +76,204 @@ import MoleculeStudio from './MoleculeStudio';
 import { SAMPLE_FILES } from './samples';
 import { useAppStore } from './store/appStore';
 
-const panel = (id: string) => document.getElementById(`panel-${id}`)!;
+import { setApi } from '../../api';
+import { createFakeApi } from '../../test/fakeApi';
+import { useAppStore as useChat } from '../../store/appStore';
+import { QCL_SAMPLES } from './samples';
+
+const panel = (_id: string) => document.querySelector<HTMLElement>('.molecule-studio')!;
+const editor = () => EditorView.findFromDOM(panel('qcl').querySelector('.cm-editor') as HTMLElement)!;
+const reset = () => {
+  fake.reset();
+  useAppStore.setState(useAppStore.getInitialState());
+  setApi(createFakeApi());
+};
+beforeEach(reset);
+afterEach(() => vi.restoreAllMocks());
 
 async function chooseSample(fileName: string) {
-  const select = within(panel('upload')).getByLabelText('使用示例文件');
-  fireEvent.change(select, { target: { value: fileName } });
-  await waitFor(() => expect(within(panel('upload')).getByText('文件信息')).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: '上传文件' }));
+  fireEvent.change(screen.getByLabelText(/试用示例/), { target: { value: fileName } });
+  fireEvent.click(await screen.findByRole('button', { name: '导入到画板' }));
 }
-
-describe('页面与标签', () => {
-  beforeEach(() => {
-    fake.reset();
-    useAppStore.setState({ activeTab: 'board', handoff: null, injection: null, qclDraft: null, uploadDraft: null });
-  });
-  afterEach(() => vi.useRealTimers());
-
-  it('默认进入画板标签，三个标签可以切换，切换后内容保留', async () => {
-    const user = userEvent.setup();
-    render(<MoleculeStudio />);
-    expect(screen.getByRole('tab', { name: /画板/ })).toHaveAttribute('aria-selected', 'true');
-    expect(panel('board')).toBeVisible();
-
-    await user.click(screen.getByRole('tab', { name: /上传文件/ }));
-    expect(panel('upload')).toBeVisible();
-    expect(panel('board')).not.toBeVisible();
-    await chooseSample('water.xyz');
-
-    await user.click(screen.getByRole('tab', { name: /画板/ }));
-    await user.click(screen.getByRole('tab', { name: /上传文件/ }));
-    expect(within(panel('upload')).getByText('water.xyz', { selector: 'dd' })).toBeInTheDocument();
-  });
-
-  it('Agent 推送结构文件后跳到上传标签并真实载入文件', async () => {
-    render(<MoleculeStudio />);
-    const water = SAMPLE_FILES.find((s) => s.fileName === 'water.xyz')!.content;
-    act(() => {
-      useAppStore.getState().injectFromAgent({ format: 'xyz', content: water, label: '水分子' });
+async function openCode(text: string) {
+  const el = await screen.findByLabelText('载入示例程序', {}, { timeout: 8000 });
+  expect(el).toBeVisible();
+  act(() => editor().dispatch({ changes: { from: 0, to: editor().state.doc.length, insert: text } }));
+}
+describe('合一工作台', () => {
+  it('查看历史扫描点沿用原拓扑，不自动计算，下载快照含该点坐标', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    const start = vi.spyOn(api, 'startStudioRun');
+    // Windows 输入在 CodeMirror 内显示为 LF。未编辑前要保留原始代码与运行快照。
+    const content = QCL_SAMPLES.find((f) => f.fileName === 'n2_curve.py')!.content.replace(/\r?\n/g, '\r\n');
+    const line =
+      'QAP_SERIES ' +
+      JSON.stringify({
+        title: 'N₂',
+        xLabel: 'Å',
+        yLabel: 'Ha',
+        points: [{ x: 1.9, y: -108.456724183, label: '1.9 Å', xyz: '2\nN2\nN 0 0 0\nN 0 0 1.9\n', moleculeIndex: 0 }],
+      });
+    useAppStore.getState().injectFromAgent({
+      format: 'qcl',
+      label: 'history',
+      content,
+      history: { run_id: 'r', stdout: line, stderr: '', status: 'ok' },
     });
-    await waitFor(() => expect(screen.getByRole('tab', { name: /上传文件/ })).toHaveAttribute('aria-selected', 'true'));
-    await waitFor(() => expect(within(panel('upload')).getByText('文件信息')).toBeInTheDocument());
-    expect(within(panel('upload')).getByText('水分子.xyz', { selector: 'dd' })).toBeInTheDocument();
-    expect(within(panel('upload')).getByText('已从对话载入文件「水分子.xyz」')).toBeInTheDocument();
-  });
-
-  it('方向键切换标签', async () => {
-    const user = userEvent.setup();
     render(<MoleculeStudio />);
-    screen.getByRole('tab', { name: /画板/ }).focus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { name: /QCL 代码/ })).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{End}');
-    expect(screen.getByRole('tab', { name: /上传文件/ })).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{Home}');
-    expect(screen.getByRole('tab', { name: /画板/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(await screen.findByRole('button', { name: /选择数据点 1/ }));
+    await waitFor(() => expect(useAppStore.getState().current?.molecule.coords[1][2]).toBe(1.9), { timeout: 4000 });
+    expect(start).not.toHaveBeenCalled();
+    expect(useAppStore.getState().current?.molecule.bonds).toEqual([{ a: 0, b: 1, order: 3 }]);
+    expect(useAppStore.getState().program).toBe(content);
+    expect(screen.getByRole('button', { name: '重新运行' })).toBeVisible();
   });
-
-  it('离开画板时清理编辑器引用、结构监听和当前标签', async () => {
-    const view = render(<MoleculeStudio />);
-    await userEvent.click(screen.getByRole('tab', { name: /上传文件/ }));
-    expect(fake.state.listeners).toHaveLength(1);
-    view.unmount();
-    expect(Reflect.get(window, 'ketcher')).toBeUndefined();
-    expect(fake.state.listeners).toHaveLength(0);
-    expect(useAppStore.getState().activeTab).toBe('board');
+  it('空白页可先让 Agent 写代码，或只载入示例，均不自动提交计算', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    const submit = vi.spyOn(api, 'startStudioRun');
+    render(<MoleculeStudio />);
+    fireEvent.click(screen.getByRole('button', { name: '让 Agent 写代码' }));
+    expect(screen.getByLabelText('修改要求')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    fireEvent.click(screen.getByRole('button', { name: /噻吩链长与能隙/ }));
+    expect(useAppStore.getState().program).toContain('qcl.Molecule(');
+    expect(submit).not.toHaveBeenCalled();
   });
-
-  it('切换主题会更新 <html data-theme> 并记住选择', async () => {
-    const user = userEvent.setup();
+  it('主界面切换主题仍写入平台偏好', async () => {
     useUiStore.getState().setTheme('dark');
     render(<MoleculeStudio />);
-    await user.click(screen.getByRole('button', { name: /护眼/ }));
+    fireEvent.click(screen.getByRole('button', { name: /护眼/ }));
     expect(document.documentElement.dataset.theme).toBe('sepia');
     expect(localStorage.getItem('qap.theme')).toBe('sepia');
   });
-});
-
-describe('标签 3：上传文件', () => {
-  beforeEach(() => {
-    fake.reset();
-    useAppStore.setState({ activeTab: 'upload', handoff: null, injection: null, uploadDraft: null, qclDraft: null });
-  });
-
-  it('选择示例 N₂：显示文件信息、2D 结构与 3D 预览', async () => {
+  it('同屏显示代码、可编辑画板与唯一的 3D 预览，收起代码不销毁结构', async () => {
     render(<MoleculeStudio />);
-    await chooseSample('n2.xyz');
-    const p = panel('upload');
-    expect(within(p).getByText('XYZ')).toBeInTheDocument();
-    await waitFor(() => expect(p.querySelector('.structure2d svg')).not.toBeNull());
-    await waitFor(() => expect(within(p).getByTestId('viewer3d')).toHaveTextContent('atoms:2'));
-    expect(within(p).getByText('N₂')).toBeInTheDocument();
+    expect(await screen.findByLabelText('载入示例程序')).toBeVisible();
+    expect(screen.getAllByTestId('viewer3d')).toHaveLength(1);
+    expect(screen.getByTestId('ketcher-board')).toBeVisible();
+    expect(screen.queryByRole('tab', { name: '上传文件' })).toBeNull();
+    expect(screen.getByRole('button', { name: '运行代码' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '收起代码区' }));
+    expect(screen.getByTestId('ketcher-board')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '展开代码区' }));
+    expect(fake.state.listeners).toHaveLength(1);
   });
-
-  it('多帧文件可以切换分子', async () => {
+  it('运行只提交当前文本，轮询完成后展示结果；编辑后保留结果并注明已过期', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    const start = vi.fn(async () => ({ run_id: 'a', status: 'running' as const, stdout: '', stderr: '' }));
+    api.startStudioRun = start;
+    api.getStudioRun = vi.fn(async () => ({ run_id: 'a', status: 'ok' as const, stdout: 'exact result', stderr: '' }));
     render(<MoleculeStudio />);
-    await chooseSample('n2_scan.xyz');
-    const p = panel('upload');
-    expect(within(p).getByText(/文件中共有 5 个分子/)).toBeInTheDocument();
-    const indexSelect = within(p).getByLabelText(/分子 ·/);
-    fireEvent.change(indexSelect, { target: { value: '4' } });
-    await waitFor(() => expect(within(p).getByText(/第 5 个/, { selector: '.area-title' })).toBeInTheDocument());
+    await openCode('print(123)\n');
+    fireEvent.click(screen.getByRole('button', { name: '运行代码' }));
+    expect(start).toHaveBeenCalledWith('print(123)\n');
+    await waitFor(() => expect(screen.getByLabelText('标准输出')).toHaveTextContent('exact result'), { timeout: 4000 });
+    await openCode('print(456)');
+    expect(screen.getByText(/已过期/)).toBeVisible();
+    expect(start).toHaveBeenCalledTimes(1);
   });
-
-  it('上传损坏的文件：显示中文错误，当前预览不变', async () => {
-    const user = userEvent.setup();
+  it('等待中可停止计算', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    api.startStudioRun = async () => ({ run_id: 'stop', status: 'running', stdout: '', stderr: '' });
+    api.cancelStudioRun = vi.fn(async () => ({ run_id: 'stop', status: 'cancelled' as const, stdout: '', stderr: '' }));
     render(<MoleculeStudio />);
+    await openCode('print(1)');
+    fireEvent.click(screen.getByRole('button', { name: '运行代码' }));
+    const stop = await screen.findByRole('button', { name: '停止运行' });
+    await waitFor(() => expect(stop).toBeEnabled());
+    fireEvent.click(stop);
+    await waitFor(() => expect(api.cancelStudioRun).toHaveBeenCalledWith('stop'));
+    expect(await screen.findByText(/任务已取消/)).toBeVisible();
+  });
+  it('让 Agent 修改先收集要求，确认发送前不会调模型或运行代码', async () => {
+    const send = vi.spyOn(useChat.getState(), 'sendMessage').mockResolvedValue();
+    render(<MoleculeStudio />);
+    await openCode('print(321)');
+    fireEvent.click(screen.getByRole('button', { name: '让 Agent 修改' }));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('修改要求'), { target: { value: '绘制能量曲线' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送修改要求' }));
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(send.mock.calls[0][0]).toContain('print(321)');
+    expect(send.mock.calls[0][0]).toContain('绘制能量曲线');
+  });
+  it('示例覆盖五组有机任务，基础示例都包含真实输出', () => {
+    expect(QCL_SAMPLES.filter((x) => x.fileName.startsWith('organic_'))).toHaveLength(8);
+    for (const f of QCL_SAMPLES) {
+      expect(f.content).toMatch(/plan\.run\(/);
+      expect(f.content).toContain('print(');
+      expect(f.content).not.toContain('mq02');
+    }
+  });
+  it('Agent 推送的坐标进入同一画板，离开时解除监听', async () => {
+    const host = render(<MoleculeStudio />);
+    const water = SAMPLE_FILES.find((f) => f.fileName === 'water.xyz')!;
+    act(() => useAppStore.getState().injectFromAgent({ format: 'xyz', content: water.content, label: '水分子' }));
+    await waitFor(() => expect(screen.getByTestId('viewer3d')).toHaveTextContent('atoms:3'), { timeout: 3500 });
+    expect(fake.state.setMoleculeCalls.length).toBeGreaterThan(0);
+    expect(screen.getByText(/水分子.xyz/)).toBeVisible();
+    host.unmount();
+    expect(Reflect.get(window, 'ketcher')).toBeUndefined();
+    expect(fake.state.listeners).toHaveLength(0);
+  });
+  it('往返对话后保留导入与已编辑结构，Agent 程序替换前仍需确认', async () => {
+    const first = render(<MoleculeStudio />);
     await chooseSample('water.xyz');
-    const p = panel('upload');
-    const input = p.querySelector('input[type=file]') as HTMLInputElement;
-    await user.upload(input, new File(['3\nc\nO 0 0 0\n'], 'broken.xyz'));
-    await waitFor(() => expect(within(p).getByRole('alert')).toHaveTextContent('无法解析「broken.xyz」'));
-    expect(within(p).getByRole('alert')).toHaveTextContent('当前预览保持不变');
-    expect(within(p).getByText('water.xyz', { selector: 'dd' })).toBeInTheDocument();
-  });
-
-  it('超过 1 MB 的文件被拒绝', async () => {
-    const user = userEvent.setup();
+    await waitFor(() => expect(useAppStore.getState().current?.molecule.atoms).toHaveLength(3));
+    first.unmount();
+    fake.reset();
+    const second = render(<MoleculeStudio />);
+    await waitFor(() => expect(useAppStore.getState().current?.molecule.atoms).toHaveLength(3));
+    expect(screen.getByText('water.xyz')).toBeVisible();
+    act(() => fake.state.listeners.forEach((listener) => listener()));
+    await waitFor(() => expect(useAppStore.getState().current?.molecule.atoms).toHaveLength(3));
+    second.unmount();
+    fake.reset();
+    useAppStore.getState().injectFromAgent({ format: 'qcl', content: 'print("new")', label: '程序' });
     render(<MoleculeStudio />);
-    const input = panel('upload').querySelector('input[type=file]') as HTMLInputElement;
-    await user.upload(input, new File(['x'.repeat(1024 * 1024 + 1)], 'big.xyz'));
-    await waitFor(() => expect(within(panel('upload')).getByRole('alert')).toHaveTextContent('超过 1 MB'));
+    fireEvent.click(await screen.findByRole('button', { name: '取消' }));
+    await waitFor(() => expect(useAppStore.getState().current?.molecule.atoms).toHaveLength(3));
+    expect(useAppStore.getState().program).toBe('');
   });
-
-  it('「在画板中编辑」：跳到画板，载入同一分子并沿用文件的 3D 坐标', async () => {
-    const user = userEvent.setup();
+  it('导入、切换多帧保留原始坐标；用户代码不被覆盖', async () => {
     render(<MoleculeStudio />);
-    await chooseSample('benzene.xyz');
-    const button = within(panel('upload')).getByRole('button', { name: /在画板中编辑/ });
-    await waitFor(() => expect(button).toBeEnabled());
-    await user.click(button);
-    expect(screen.getByRole('tab', { name: /画板/ })).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(fake.state.setMoleculeCalls).toHaveLength(1));
-    expect(fake.state.setMoleculeCalls[0]).toContain('V2000');
-    await waitFor(() => expect(within(panel('board')).getByTestId('viewer3d')).toHaveTextContent('atoms:12'));
-    // 沿用文件坐标：不是自动生成的
+    await openCode('print(133)');
+    await chooseSample('n2_scan.xyz');
+    const selector = await screen.findByLabelText('当前结构帧');
+    fireEvent.change(selector, { target: { value: '4' } });
+    await waitFor(() => expect(screen.getByTestId('viewer3d')).toHaveTextContent('atoms:2'));
+    expect(screen.getByTestId('viewer3d')).not.toHaveTextContent('generated');
+    expect(editor().state.doc.toString()).toEqual('print(133)');
+    expect(screen.getByRole('button', { name: '写入 QCL' })).toBeVisible();
+  });
+  it('手动绘图后导入需确认，取消不丢失当前编辑', async () => {
+    render(<MoleculeStudio />);
+    const water = SAMPLE_FILES.find((s) => s.fileName === 'water.sdf')!.content.split('$$$$')[0];
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
+      await fake.ketcher.setMolecule(water);
     });
-    expect(within(panel('board')).getByTestId('viewer3d')).not.toHaveTextContent('generated');
-  });
-
-  it('画板非空时先确认是否替换', async () => {
-    const user = userEvent.setup();
-    render(<MoleculeStudio />);
-    await act(async () => {
-      await fake.ketcher.setMolecule(SAMPLE_FILES.find((s) => s.fileName === 'water.sdf')!.content.split('$$$$')[0]);
-    });
-    fake.state.setMoleculeCalls = [];
-    await user.click(screen.getByRole('tab', { name: /上传文件/ }));
+    await waitFor(() => expect(screen.getByTestId('viewer3d')).toHaveTextContent('atoms:3'), { timeout: 8000 });
     await chooseSample('n2.xyz');
-    const button = within(panel('upload')).getByRole('button', { name: /在画板中编辑/ });
-    await waitFor(() => expect(button).toBeEnabled());
-    await user.click(button);
-    const dialog = await screen.findByRole('dialog', { name: '替换画板上的结构？' });
-    await user.click(within(dialog).getByRole('button', { name: '取消' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(fake.state.setMoleculeCalls).toHaveLength(0);
+    const dialog = await screen.findByRole('dialog', { name: /替换/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.getByTestId('viewer3d')).toHaveTextContent('atoms:3');
   });
 });
-
 describe('标签 1：画板', () => {
-  beforeEach(() => {
-    fake.reset();
-    useAppStore.setState({ activeTab: 'board', handoff: null, injection: null, qclDraft: null, uploadDraft: null });
-  });
-
   it('画板变化后自动生成 3D（含补全的氢）', async () => {
     render(<MoleculeStudio />);
     const benzene2D = SAMPLE_FILES.find((s) => s.fileName === 'benzene.sdf')!.content.split('$$$$')[0];
     // 只保留 6 个碳与 6 根环上的键，模拟画板上的 2D 苯（无显式氢）
     const lines = benzene2D.split('\n');
     const heavy = [
-      'benzene', '  Ketcher', '',
+      'benzene',
+      '  Ketcher',
+      '',
       '  6  6  0  0  0  0  0  0  0  0999 V2000',
       ...lines.slice(4, 10),
       ...lines.slice(16, 22),
@@ -255,9 +282,12 @@ describe('标签 1：画板', () => {
     await act(async () => {
       await fake.ketcher.setMolecule(heavy);
     });
-    await waitFor(() => expect(within(panel('board')).getByTestId('viewer3d')).toHaveTextContent('atoms:12 generated'), {
-      timeout: 8000,
-    });
+    await waitFor(
+      () => expect(within(panel('board')).getByTestId('viewer3d')).toHaveTextContent('atoms:12 generated'),
+      {
+        timeout: 8000,
+      },
+    );
     expect(within(panel('board')).getByText('自动生成的几何结构，不是量化优化结果')).toBeInTheDocument();
     expect(within(panel('board')).getByText('电子数 42')).toBeInTheDocument();
   });
@@ -275,11 +305,6 @@ describe('标签 1：画板', () => {
 });
 
 describe('标签 2：QCL 代码', () => {
-  beforeEach(() => {
-    fake.reset();
-    useAppStore.setState({ activeTab: 'qcl', handoff: null, injection: null, uploadDraft: null, qclDraft: null });
-  });
-
   const loadSample = async (fileName: string) => {
     // QCL 标签的编辑器代码按需加载，首次可能稍慢
     const select = await screen.findByLabelText('载入示例程序', {}, { timeout: 8000 });
@@ -289,18 +314,18 @@ describe('标签 2：QCL 代码', () => {
 
   it('截图示例：解析出 N₂，键长参数 d 默认取 compile() 的 1.1，拖动滑块只改 3D', async () => {
     render(<MoleculeStudio />);
-    expect(within(panel('qcl')).getByRole('button', { name: /在画板中编辑/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '运行代码' })).toBeDisabled();
     await loadSample('n2_point.py');
     const p = panel('qcl');
     await waitFor(() => expect(within(p).getByTestId('viewer3d')).toHaveTextContent('atoms:2 | lastZ:1.1'));
     expect(within(p).getByText('cc-pvdz')).toBeInTheDocument();
     expect(within(p).getByText(/默认值 1.1，取自 compile\(\) 的实参/)).toBeInTheDocument();
-    await waitFor(() => expect(p.querySelector('.structure2d svg')).not.toBeNull());
-    const svgBefore = p.querySelector('.structure2d')!.innerHTML;
+    await waitFor(() => expect(fake.state.setMoleculeCalls.length).toBeGreaterThan(0));
+    const svgBefore = fake.state.molfile;
 
     fireEvent.change(within(p).getByRole('slider'), { target: { value: '2' } });
     await waitFor(() => expect(within(p).getByTestId('viewer3d')).toHaveTextContent('lastZ:2'));
-    expect(p.querySelector('.structure2d')!.innerHTML).toBe(svgBefore);
+    expect(fake.state.molfile).toBe(svgBefore);
   });
 
   it('解离曲线：for 循环的 8 个键长做成离散滑块', async () => {
@@ -313,7 +338,6 @@ describe('标签 2：QCL 代码', () => {
   });
 
   it('多个分子可切换；送到画板沿用 QCL 给出的坐标', async () => {
-    const user = userEvent.setup();
     render(<MoleculeStudio />);
     await loadSample('reaction_energy.py');
     const p = panel('qcl');
@@ -324,12 +348,10 @@ describe('标签 2：QCL 代码', () => {
     await waitFor(() => expect(within(p).getByTestId('viewer3d')).toHaveTextContent('atoms:1'));
 
     fireEvent.change(select, { target: { value: within(select).getAllByRole('option')[0].getAttribute('value') } });
-    const button = within(p).getByRole('button', { name: /在画板中编辑/ });
-    await waitFor(() => expect(button).toBeEnabled());
-    await user.click(button);
-    expect(screen.getByRole('tab', { name: /画板/ })).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(fake.state.setMoleculeCalls).toHaveLength(1));
-    await waitFor(() => expect(within(panel('board')).getByTestId('viewer3d')).toHaveTextContent('atoms:2 | lastZ:0.74'));
+    await waitFor(() => expect(fake.state.setMoleculeCalls.length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(within(panel('board')).getByTestId('viewer3d')).toHaveTextContent('atoms:2 | lastZ:0.74'),
+    );
   });
 
   it('错误代码给出带行号的解析提示', async () => {
@@ -349,9 +371,9 @@ describe('标签 2：QCL 代码', () => {
     render(<MoleculeStudio />);
     await loadSample('n2_point.py');
     const p = panel('qcl');
-    const button = within(p).getByRole('button', { name: /在画板中编辑/ });
+    const button = screen.getByTestId('studio-send-to-chat');
     await waitFor(() => expect(button).toBeEnabled());
-    const svgBefore = p.querySelector('.structure2d')!.innerHTML;
+    const svgBefore = fake.state.molfile;
     const staleNote = () => within(p).queryByText(/上一次成功解析的结果/);
 
     const view = EditorView.findFromDOM(p.querySelector('.cm-editor') as HTMLElement)!;
@@ -367,7 +389,7 @@ describe('标签 2：QCL 代码', () => {
     expect(staleNote()).toBeInTheDocument();
     expect(within(p).getByTestId('viewer3d')).toHaveTextContent('atoms:2 | lastZ:1.1');
     expect(within(p).getByText('cc-pvdz')).toBeInTheDocument();
-    expect(p.querySelector('.structure2d')!.innerHTML).toBe(svgBefore);
+    expect(fake.state.molfile).toBe(svgBefore);
     expect(button).toBeDisabled();
 
     // 改回来：提示消失，可以再送到画板
@@ -385,6 +407,6 @@ describe('标签 2：QCL 代码', () => {
     fireEvent.click(within(p).getByRole('button', { name: '清空' }));
     await waitFor(() => expect(within(p).getByTestId('viewer3d')).toHaveTextContent('empty'));
     expect(staleNote()).toBeNull();
-    expect(p.querySelector('.structure2d svg')).toBeNull();
+    expect(useAppStore.getState().current).toBeNull();
   });
 });
