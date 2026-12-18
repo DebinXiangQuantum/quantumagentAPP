@@ -216,7 +216,6 @@ export const en: Record<string, string> = {
   'dag.list.steps': '{n} steps',
   'dag.list.succeeded': '{n} succeeded',
   'dag.list.failed': '{n} failed',
-  'dag.list.open': 'View details →',
   'dag.list.back': '← Back to task list',
   'dag.empty.title': 'No tasks yet',
   'dag.empty.hint': 'Send a message to let the agent submit a DAG; status transitions appear here in real time.',

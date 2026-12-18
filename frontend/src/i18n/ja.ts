@@ -216,7 +216,6 @@ export const ja: Record<string, string> = {
   'dag.list.steps': '{n} ステップ',
   'dag.list.succeeded': '{n} 成功',
   'dag.list.failed': '{n} 失敗',
-  'dag.list.open': '詳細を見る →',
   'dag.list.back': '← タスク一覧に戻る',
   'dag.empty.title': 'タスクなし',
   'dag.empty.hint': 'メッセージを送信するとエージェントが DAG を提出します。状態遷移はここにリアルタイム表示されます。',

@@ -218,7 +218,6 @@ export const zh: Record<string, string> = {
   'dag.list.steps': '{n} 个步骤',
   'dag.list.succeeded': '{n} 成功',
   'dag.list.failed': '{n} 失败',
-  'dag.list.open': '查看详情 →',
   'dag.list.back': '← 返回任务列表',
   'dag.empty.title': '暂无任务',
   'dag.empty.hint': '发送一条消息让 Agent 提交 DAG，状态迁移将实时出现在这里。',

@@ -90,12 +90,6 @@
   color: var(--text-faint);
   font-size: var(--fs-caption);
 }
-.dag-task-card__open {
-  margin-top: auto;
-  color: var(--accent-cyan);
-  font-size: var(--fs-caption);
-}
-
 /* 任务专属详情页：整行宽，不再多卡并排 */
 .dag-detail {
   display: flex;

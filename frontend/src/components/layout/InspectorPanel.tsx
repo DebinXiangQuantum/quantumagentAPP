@@ -194,7 +194,6 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
                     <span className="dag-task-card__time">
                       {formatRelativeTime(task.created_at)}
                     </span>
-                    <span className="dag-task-card__open">{t('dag.list.open')}</span>
                   </button>
                 );
               })}
