@@ -142,3 +142,58 @@
   outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;
 }
+
+/* 顶栏图标版：与搜索 / 通知共用 topbar__icon 外观，菜单锚定在图标下方。 */
+.topbar .studio-export {
+  position: relative;
+  display: inline-flex;
+}
+.topbar .studio-export-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  min-width: 144px;
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+}
+.topbar .studio-export-menu button {
+  text-align: left;
+  white-space: nowrap;
+  font: inherit;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-8) var(--space-16);
+  cursor: pointer;
+}
+.topbar .studio-export-menu button:hover:not(:disabled) {
+  background: var(--bg-inset);
+  color: var(--accent-cyan);
+}
+.topbar .studio-export-menu button:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.topbar .studio-export .studio-files-error {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-drawer);
+  width: max-content;
+  max-width: 240px;
+  margin: 0;
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--danger);
+}

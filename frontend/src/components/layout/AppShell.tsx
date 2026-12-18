@@ -20,6 +20,8 @@ import { FinancePage } from '../finance/FinancePage';
 import { GlobalErrorBar } from '../common/GlobalErrorBar';
 import { SettingsPage } from '../settings/SettingsPage';
 import { CreditsPage } from '../settings/CreditsPage';
+import { UsageLogPage } from '../settings/UsageLogPage';
+import { HomePage } from '../home/HomePage';
 import { TrajectoryPage } from '../chemflow/TrajectoryPage';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
@@ -31,8 +33,10 @@ const MoleculeStudio = lazy(() => import('../molecule-studio/MoleculeStudio'));
 export function AppShell(): JSX.Element {
   const t = useTranslate();
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const homeOpen = useUiStore((s) => s.homeOpen);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
+  const usageLogOpen = useUiStore((s) => s.usageLogOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
@@ -41,6 +45,8 @@ export function AppShell(): JSX.Element {
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
+  const closeHome = useUiStore((s) => s.closeHome);
+  const closeUsageLog = useUiStore((s) => s.closeUsageLog);
   const focusRunId = useUiStore((s) => s.focusRunId);
   const bootError = useAppStore((s) => s.bootError);
   const retryBootstrap = useAppStore((s) => s.retryBootstrap);
@@ -53,6 +59,8 @@ export function AppShell(): JSX.Element {
       setStudioOpen(studio);
       if (studio) {
         closeTrajectories();
+        closeHome();
+        closeUsageLog();
         return;
       }
       const m = window.location.hash.match(/^#\/trajectories(?:\?run=([^&]+))?/);
@@ -61,12 +69,12 @@ export function AppShell(): JSX.Element {
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories, closeTrajectories, setStudioOpen]);
+  }, [openTrajectories, closeTrajectories, closeHome, closeUsageLog, setStudioOpen]);
 
   // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
   useEffect(() => {
     if (!studioOpen) return;
-    if (settingsOpen || creditsOpen || trajectoriesOpen || inspectorPageOpen || financePageOpen) {
+    if (homeOpen || settingsOpen || creditsOpen || usageLogOpen || trajectoriesOpen || inspectorPageOpen || financePageOpen) {
       if (typeof window !== 'undefined' && window.location.hash === STUDIO_HASH) {
         window.history.replaceState(
           null, '',
@@ -75,7 +83,7 @@ export function AppShell(): JSX.Element {
       }
       setStudioOpen(false);
     }
-  }, [studioOpen, settingsOpen, creditsOpen, trajectoriesOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
+  }, [studioOpen, homeOpen, settingsOpen, creditsOpen, usageLogOpen, trajectoriesOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
 
   // 地址栏与轨迹页状态同步：打开写 hash（可分享/刷新保留），关闭清除 hash
   // （避免关闭后刷新又被深链拽回轨迹页、看不到对话）。
@@ -100,46 +108,54 @@ export function AppShell(): JSX.Element {
 
   return (
     <div className="app-shell">
-      <TopBar />
-      {bootError ? (
-        <GlobalErrorBar message={bootError} retry={() => void retryBootstrap()} />
-      ) : null}
       <div
         className={[
-          'app-main',
-          sidebarCollapsed ? 'app-main--sidebar-collapsed' : '',
+          'app-body',
+          sidebarCollapsed ? 'app-body--sidebar-collapsed' : '',
         ]
           .filter(Boolean)
           .join(' ')}
       >
         <SessionSidebar />
-        {creditsOpen ? (
-          <CreditsPage />
-        ) : settingsOpen ? (
-          <SettingsPage />
-        ) : trajectoriesOpen ? (
-          <TrajectoryPage />
-        ) : inspectorPageOpen ? (
-          <InspectorPage />
-        ) : financePageOpen ? (
-          <FinancePage />
-        ) : studioOpen ? (
-          <div className="app-main__studio" data-testid="studio-embed">
-            <Suspense
-              fallback={<main className="auth-page" role="status">{t('studio.loading')}</main>}
-            >
-              <MoleculeStudio embedded />
-            </Suspense>
+        <div className="app-content">
+          <TopBar />
+          {bootError ? (
+            <GlobalErrorBar message={bootError} retry={() => void retryBootstrap()} />
+          ) : null}
+          <div className="app-main">
+            {homeOpen ? (
+              <HomePage />
+            ) : creditsOpen ? (
+              <CreditsPage />
+            ) : usageLogOpen ? (
+              <UsageLogPage />
+            ) : settingsOpen ? (
+              <SettingsPage />
+            ) : trajectoriesOpen ? (
+              <TrajectoryPage />
+            ) : inspectorPageOpen ? (
+              <InspectorPage />
+            ) : financePageOpen ? (
+              <FinancePage />
+            ) : studioOpen ? (
+              <div className="app-main__studio" data-testid="studio-embed">
+                <Suspense
+                  fallback={<main className="auth-page" role="status">{t('studio.loading')}</main>}
+                >
+                  <MoleculeStudio embedded />
+                </Suspense>
+              </div>
+            ) : (
+              <div
+                className={`chat-workspace${conversationPanelOpen ? '' : ' chat-workspace--no-panel'}`}
+                data-testid="chat-workspace"
+              >
+                <ChatPanel />
+                {conversationPanelOpen ? <ConversationPanel /> : null}
+              </div>
+            )}
           </div>
-        ) : (
-          <div
-            className={`chat-workspace${conversationPanelOpen ? '' : ' chat-workspace--no-panel'}`}
-            data-testid="chat-workspace"
-          >
-            <ChatPanel />
-            {conversationPanelOpen ? <ConversationPanel /> : null}
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -8,7 +8,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useUiStore } from '../../store/uiStore';
-import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { FINANCE_ROUTES } from '../finance/financeRoutes';
@@ -35,6 +34,23 @@ function GridIcon(): JSX.Element {
       <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
       <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
       <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
+function ChatNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M3.6 3.4h8.8a1.5 1.5 0 0 1 1.5 1.5v4.4a1.5 1.5 0 0 1-1.5 1.5H7L4.2 13v-2.2H3.6a1.5 1.5 0 0 1-1.5-1.5V4.9a1.5 1.5 0 0 1 1.5-1.5z"
+        fill="none"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+        className="svg-stroke-current"
+      />
+      <circle cx="5.9" cy="7.4" r="0.8" className="svg-fill-current" />
+      <circle cx="8" cy="7.4" r="0.8" className="svg-fill-current" />
+      <circle cx="10.1" cy="7.4" r="0.8" className="svg-fill-current" />
     </svg>
   );
 }
@@ -69,6 +85,17 @@ function CreditsNavIcon(): JSX.Element {
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
       <path d="M8 4.5v7M6 6.2h3a1.3 1.3 0 0 1 0 2.6H7a1.3 1.3 0 0 0 0 2.6h3" fill="none" strokeWidth="1.2" strokeLinecap="round" className="svg-stroke-current" />
+    </svg>
+  );
+}
+
+function UsageLogNavIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2.5" y="2" width="11" height="12" rx="1.5" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
+      <line x1="5" y1="5.5" x2="11" y2="5.5" strokeWidth="1.2" className="svg-stroke-current" />
+      <line x1="5" y1="8" x2="11" y2="8" strokeWidth="1.2" className="svg-stroke-current" />
+      <line x1="5" y1="10.5" x2="8.5" y2="10.5" strokeWidth="1.2" className="svg-stroke-current" />
     </svg>
   );
 }
@@ -110,6 +137,9 @@ export function SessionSidebar(): JSX.Element {
   const t = useTranslate();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed);
+  const homeOpen = useUiStore((s) => s.homeOpen);
+  const openHome = useUiStore((s) => s.openHome);
+  const closeHome = useUiStore((s) => s.closeHome);
   const openSettings = useUiStore((s) => s.openSettings);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeSettings = useUiStore((s) => s.closeSettings);
@@ -118,6 +148,8 @@ export function SessionSidebar(): JSX.Element {
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
+  const usageLogOpen = useUiStore((s) => s.usageLogOpen);
+  const openUsageLog = useUiStore((s) => s.openUsageLog);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
@@ -131,7 +163,6 @@ export function SessionSidebar(): JSX.Element {
   const openHardwarePage = useUiStore((s) => s.openHardwarePage);
   const openDagPage = useUiStore((s) => s.openDagPage);
   const closeInspectorPage = useUiStore((s) => s.closeInspectorPage);
-  const tenant = useAppStore((s) => s.tenant);
   const authUser = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const theme = useUiStore((s) => s.theme);
@@ -177,7 +208,10 @@ export function SessionSidebar(): JSX.Element {
       aria-label={t('sidebar.aria')}
     >
       {/* v1.23 LangSmith 风格：工作区选择 + 主要功能导航 */}
-      <div className="sidebar-workspace" data-testid="sidebar-workspace">
+      <div
+        className={`sidebar-workspace${homeOpen ? ' sidebar-workspace--active' : ''}`}
+        data-testid="sidebar-workspace"
+      >
         {/* v1.55：左侧工作区图标本身就是收纳按钮（点一下收起 / 再点展开） */}
         <button
           type="button"
@@ -190,20 +224,31 @@ export function SessionSidebar(): JSX.Element {
         >
           <GridIcon />
         </button>
-        <span className="sidebar-workspace__name truncate">
-          {tenant?.name ?? t('nav.workspace')}
-        </span>
+        <button
+          type="button"
+          className="sidebar-workspace__name sidebar-workspace__name--btn truncate"
+          data-testid="sidebar-workspace-home"
+          title={t('nav.home')}
+          aria-label={t('nav.home')}
+          onClick={() => {
+            leaveStudio();
+            openHome();
+          }}
+        >
+          {t('topbar.product')}
+        </button>
       </div>
       <nav className="sidebar-nav" aria-label={t('sidebar.aria')}>
         <button
           type="button"
           className={`sidebar-nav__item${
-            !settingsOpen && !creditsOpen && !trajectoriesOpen && !inspectorPageOpen && !financePageOpen && !studioOpen
+            !homeOpen && !settingsOpen && !creditsOpen && !usageLogOpen && !trajectoriesOpen && !inspectorPageOpen && !financePageOpen && !studioOpen
               ? ' sidebar-nav__item--active'
               : ''
           }`}
           data-testid="nav-overview"
           onClick={() => {
+            closeHome();
             closeSettings();
             closeCredits();
             closeTrajectories();
@@ -212,7 +257,7 @@ export function SessionSidebar(): JSX.Element {
             leaveStudio();
           }}
         >
-          <GridIcon />
+          <ChatNavIcon />
           <span className="truncate">{t('nav.overview')}</span>
         </button>
         <button
@@ -220,6 +265,12 @@ export function SessionSidebar(): JSX.Element {
           className={`sidebar-nav__item${studioOpen ? ' sidebar-nav__item--active' : ''}`}
           data-testid="nav-studio"
           onClick={() => {
+            // v1.65：先关掉其它页面再进画板，否则 AppShell 的画板守卫会把刚进的画板又关掉
+            closeSettings();
+            closeCredits();
+            closeTrajectories();
+            closeInspectorPage();
+            closeFinancePage();
             window.location.hash = '#/molecule-studio';
           }}
         >
@@ -252,6 +303,18 @@ export function SessionSidebar(): JSX.Element {
         </button>
         <button
           type="button"
+          className={`sidebar-nav__item${usageLogOpen ? ' sidebar-nav__item--active' : ''}`}
+          data-testid="nav-usage-log"
+          onClick={() => {
+            leaveStudio();
+            openUsageLog();
+          }}
+        >
+          <UsageLogNavIcon />
+          <span className="truncate">{t('nav.usageLog')}</span>
+        </button>
+        <button
+          type="button"
           className={`sidebar-nav__item${
             inspectorPageOpen && inspectorTab === 'hardware' ? ' sidebar-nav__item--active' : ''
           }`}
@@ -278,14 +341,14 @@ export function SessionSidebar(): JSX.Element {
           <DagNavIcon />
           <span className="truncate">{t('inspector.tab.dag')}</span>
         </button>
-        {/* v1.43/v1.60：下拉箭头与「量子金融」高亮一体；子卡片一直展开（不再点第二下收起） */}
+        {/* v1.43/v1.60；v1.67：子卡片字面意义「一直展开」；v1.68 删箭头（子项一直可见，不再需要箭头） */}
         <button
           type="button"
           className={`sidebar-nav__item sidebar-nav__item--submenu${
             financePageOpen ? ' sidebar-nav__item--active' : ''
           }`}
           data-testid="nav-finance"
-          aria-expanded={financePageOpen}
+          aria-expanded
           onClick={() => {
             if (!financePageOpen) {
               leaveStudio();
@@ -299,35 +362,36 @@ export function SessionSidebar(): JSX.Element {
         >
           <FinanceNavIcon />
           <span className="truncate">{t('nav.finance')}</span>
-          <span
-            className={`sidebar-nav__chevron${financePageOpen ? ' is-open' : ''}`}
-            aria-hidden="true"
-          >
-            ⌄
-          </span>
         </button>
-        {financePageOpen ? (
-          <div
-            className="sidebar-subnav"
-            data-testid="finance-subnav"
-            role="group"
-            aria-label={t('nav.finance')}
-          >
-            {FINANCE_ROUTES.map((route) => (
-              <button
-                key={route.key}
-                type="button"
-                className={`sidebar-subnav__item${
-                  financePath === route.path ? ' sidebar-subnav__item--active' : ''
-                }`}
-                data-testid={`nav-finance-${route.key}`}
-                onClick={() => setFinancePath(route.path)}
-              >
-                <span className="truncate">{t(`finance.nav.${route.key}`)}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <div
+          className="sidebar-subnav"
+          data-testid="finance-subnav"
+          role="group"
+          aria-label={t('nav.finance')}
+        >
+          {FINANCE_ROUTES.map((route) => (
+            <button
+              key={route.key}
+              type="button"
+              className={`sidebar-subnav__item${
+                financePageOpen && financePath === route.path
+                  ? ' sidebar-subnav__item--active'
+                  : ''
+              }`}
+              data-testid={`nav-finance-${route.key}`}
+              onClick={() => {
+                if (!financePageOpen) {
+                  leaveStudio();
+                  openFinancePage(route.path);
+                  return;
+                }
+                setFinancePath(route.path);
+              }}
+            >
+              <span className="truncate">{t(`finance.nav.${route.key}`)}</span>
+            </button>
+          ))}
+        </div>
       </nav>
       <div className="session-sidebar__footer" ref={userMenuRef}>
         <button

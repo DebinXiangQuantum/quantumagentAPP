@@ -2,7 +2,7 @@
  * TopBar.tsx —— 56px 顶栏（design.md §5 v1.2 修订）。
  *
  * 职责：
- *  - 左：侧栏折叠按钮 + 产品名（i18n：topbar.product）；
+ *  - 左：侧栏折叠按钮（v1.63 起产品名移到左侧工作区名，顶栏不再重复显示）；
  *  - 中：**常驻外观控件**——主题三档分段图标（dark/light/sepia，即时切换
  *    <html data-theme>）+ 语言三选下拉（self-name 文案，即时生效持久化）；
  *    **模型/思考选择器不在顶栏**（v1.3 迁入 composer 工具条，见 MessageInput）；
@@ -17,6 +17,8 @@ import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 import { getApi } from '../../api';
 import type { MyCredits } from '../../types/domain';
+import { ExportMenu } from '../molecule-studio/components/files/ExportMenu';
+import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
 import { CommandPalette } from './CommandPalette';
 
 /** 主题分段图标（16px 手写 SVG，token 着色）。 */
@@ -59,7 +61,7 @@ const LANGUAGES: readonly Language[] = ['zh', 'en', 'ja'];
 
 export function TopBar(): JSX.Element {
   const t = useTranslate();
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const homeOpen = useUiStore((s) => s.homeOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
@@ -69,6 +71,14 @@ export function TopBar(): JSX.Element {
   const setTheme = useUiStore((s) => s.setTheme);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
+  const usageLogOpen = useUiStore((s) => s.usageLogOpen);
+  const conversationPanelOpen = useUiStore((s) => s.conversationPanelOpen);
+  const bumpTrajRefresh = useUiStore((s) => s.bumpTrajRefresh);
+  const trajOps = useUiStore((s) => s.trajOps);
+  const studioOps = useUiStore((s) => s.studioOps);
+  const studioCurrent = useStudioStore((s) => s.current);
+  const studioProgram = useStudioStore((s) => s.program);
+  const setConversationPanelOpen = useUiStore((s) => s.setConversationPanelOpen);
   const language = useUiStore((s) => s.language);
   const setLanguage = useUiStore((s) => s.setLanguage);
   const createConversation = useAppStore((s) => s.createConversation);
@@ -99,8 +109,10 @@ export function TopBar(): JSX.Element {
   }, [notifOpen]);
   /** v1.59：搜索 / 通知 / + 新对话 / 全部 Agent 只在「对话」页显示；其它页面不显示这些对话专属操作 */
   const inChatPage =
+    !homeOpen &&
     !settingsOpen &&
     !creditsOpen &&
+    !usageLogOpen &&
     !trajectoriesOpen &&
     !inspectorPageOpen &&
     !financePageOpen &&
@@ -109,63 +121,194 @@ export function TopBar(): JSX.Element {
   return (
     <>
       <header className="topbar">
-      <div className="topbar__left">
-        <button
-          type="button"
-          className="icon-btn"
-          data-testid="toggle-sidebar"
-          onClick={toggleSidebar}
-          aria-label={t('topbar.toggleSidebar')}
-          title={t('topbar.toggleSidebar')}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="1" y="2" width="14" height="1.5" className="svg-fill-current" />
-            <rect x="1" y="7.25" width="14" height="1.5" className="svg-fill-current" />
-            <rect x="1" y="12.5" width="14" height="1.5" className="svg-fill-current" />
-          </svg>
-        </button>
-        <span className="topbar__product">{t('topbar.product')}</span>
-        {/* v1.58/v1.59：「全部 Agent」只在对话页显示 */}
-        {inChatPage ? (
-          <button type="button" className="topbar__agents" data-testid="chat-topbar-agents">
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-              <rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-              <rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-              <rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" strokeWidth="1.3" className="svg-stroke-current" />
-            </svg>
-            <span className="truncate">{t('chat.topbar.allAgents')}</span>
-            <span className="topbar__chev" aria-hidden="true">⌄</span>
-          </button>
+      {/* v1.65：顶栏左侧的折叠菜单按钮已删（侧栏工作区图标即收纳按钮） */}
+      <div className="topbar__left" />
+
+      <div className="topbar__center">
+        {/* v1.79：主页的欢迎语已经是页面主标题，顶栏不再重复显示「主页」 */}
+        {!homeOpen ? (
+          <span className="topbar__title" data-testid="topbar-title">
+            {settingsOpen
+              ? t('sidebar.settings')
+              : creditsOpen
+                ? t('nav.credits')
+                : usageLogOpen
+                  ? t('nav.usageLog')
+                  : trajectoriesOpen
+                    ? t('nav.trajectories')
+                    : inspectorPageOpen
+                      ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
+                      : financePageOpen
+                        ? t('nav.finance')
+                        : studioOpen
+                          ? t('nav.studio')
+                          : t('nav.overview')}
+          </span>
         ) : null}
       </div>
 
-      <div className="topbar__center">
-        <span className="topbar__title" data-testid="topbar-title">
-          {settingsOpen
-            ? t('sidebar.settings')
-            : creditsOpen
-              ? t('nav.credits')
-              : trajectoriesOpen
-                ? t('nav.trajectories')
-                : inspectorPageOpen
-                  ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
-                  : financePageOpen
-                    ? t('nav.finance')
-                    : studioOpen
-                      ? t('nav.studio')
-                      : t('nav.overview')}
-        </span>
-      </div>
-
       <div className="topbar__right">
+        {/* v1.62：会话列表收纳按钮（原会话面板头部按钮）并入顶栏图标组，仅对话页有 */}
+        {inChatPage ? (
+          <button
+            type="button"
+            className="topbar__icon"
+            data-testid="chat-topbar-conversation-toggle"
+            aria-pressed={conversationPanelOpen}
+            aria-label={t(
+              conversationPanelOpen
+                ? 'chat.topbar.conversationHide'
+                : 'chat.topbar.conversationShow',
+            )}
+            data-tip={t(
+              conversationPanelOpen
+                ? 'chat.topbar.conversationHide'
+                : 'chat.topbar.conversationShow',
+            )}
+            onClick={() => setConversationPanelOpen(!conversationPanelOpen)}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+              <line x1="9.5" y1="2.5" x2="9.5" y2="13.5" strokeWidth="1.4" className="svg-stroke-current" />
+            </svg>
+          </button>
+        ) : null}
+        {/* v1.70：轨迹页的 解读 / 删除此记录 / 清空旧记录 也进顶栏图标组（TrajectoryPage 注册） */}
+        {trajOps ? (
+          <>
+            <button
+              type="button"
+              className="topbar__icon"
+              data-testid="interpret-molecule"
+              onClick={trajOps.interpret}
+              disabled={!trajOps.canInterpret}
+              aria-label={t('trajectory.askAgent')}
+              data-tip={t('trajectory.askAgent')}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="3.4" y="5" width="9.2" height="6.8" rx="1.7" fill="none" strokeWidth="1.4" className="svg-stroke-current" />
+                <circle cx="6.3" cy="8.4" r="0.9" className="svg-fill-current" />
+                <circle cx="9.7" cy="8.4" r="0.9" className="svg-fill-current" />
+                <line x1="8" y1="5" x2="8" y2="3.1" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <circle cx="8" cy="2.3" r="0.8" className="svg-fill-current" />
+                <line x1="5.7" y1="11.8" x2="5.7" y2="13.2" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <line x1="10.3" y1="11.8" x2="10.3" y2="13.2" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="topbar__icon"
+              data-testid="delete-run"
+              onClick={trajOps.remove}
+              disabled={!trajOps.canDelete}
+              aria-label={t('trajectory.deleteRun')}
+              data-tip={t('trajectory.deleteRun')}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2.5 4.2h11M6 4.2V2.8h4v1.4M4 4.2l.6 8.6h6.8l.6-8.6"
+                  fill="none"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="svg-stroke-current"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="topbar__icon"
+              data-testid="clear-trajectories"
+              onClick={trajOps.clear}
+              disabled={!trajOps.canClear}
+              aria-label={t('trajectory.clearOld')}
+              data-tip={t('trajectory.clearOld')}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <line x1="2.8" y1="4.2" x2="10.4" y2="4.2" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <line x1="2.8" y1="7.6" x2="8" y2="7.6" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <line x1="2.8" y1="11" x2="6" y2="11" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <line x1="10.6" y1="8.4" x2="13.6" y2="11.4" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+                <line x1="13.6" y1="8.4" x2="10.6" y2="11.4" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+              </svg>
+            </button>
+          </>
+        ) : null}
+        {/* v1.69：轨迹页把「刷新」做成顶栏图标（页面头部按钮已删） */}
+        {trajectoriesOpen ? (
+          <button
+            type="button"
+            className="topbar__icon"
+            data-testid="topbar-trajectories-refresh"
+            aria-label={t('trajectory.refresh')}
+            data-tip={t('trajectory.refresh')}
+            onClick={bumpTrajRefresh}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"
+                fill="none"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                className="svg-stroke-current"
+              />
+              <path
+                d="M13.4 1.9v3.3h-3.3"
+                fill="none"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="svg-stroke-current"
+              />
+            </svg>
+          </button>
+        ) : null}
+        {/* 分子画板：上传 / 下载 / 发给 Agent 与搜索统一为顶栏图标（由 MoleculeStudio 注册动作） */}
+        {studioOpen ? (
+          <>
+            <button
+              type="button"
+              className="topbar__icon"
+              data-testid="studio-upload"
+              aria-label={t('studio.upload')}
+              data-tip={t('studio.upload')}
+              disabled={!studioOps?.canUpload}
+              onClick={studioOps?.openUpload}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 10.5V2.8M8 2.8 5 5.8M8 2.8l3 3" fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className="svg-stroke-current" />
+                <path d="M2.8 10.8v1.8h10.4v-1.8" fill="none" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+              </svg>
+            </button>
+            <ExportMenu
+              variant="icon"
+              current={studioCurrent}
+              code={studioProgram}
+              disabled={!studioOps?.canDownload}
+            />
+            <button
+              type="button"
+              className="topbar__icon"
+              data-testid="studio-send-to-chat"
+              aria-label={t('studio.sendToChat')}
+              data-tip={t('studio.sendToChat')}
+              disabled={!studioOps?.canSend || Boolean(studioOps?.busy)}
+              onClick={studioOps?.send}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M13.6 2.4 2.6 6.7l4.4 1.4 1.4 4.4 5.2-10.1z" fill="none" strokeWidth="1.4" strokeLinejoin="round" className="svg-stroke-current" />
+                <path d="m7 8.1 6.6-5.7" fill="none" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+              </svg>
+            </button>
+          </>
+        ) : null}
         {/* v1.61：搜索 / 通知 每个页面都有；+ 新对话 仍只在对话页 */}
         <button
           type="button"
           className="topbar__icon"
-          data-testid="chat-topbar-search"
+          data-testid="chat-topbar-search" 
           aria-label={t('chat.topbar.search')}
-          title={t('chat.topbar.search')}
+          data-tip={t('chat.topbar.search')}
           onClick={() => setPaletteOpen(true)}
         >
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
@@ -178,7 +321,7 @@ export function TopBar(): JSX.Element {
           className="topbar__icon"
           data-testid="chat-topbar-notifications"
           aria-label={t('chat.topbar.notifications')}
-          title={t('chat.topbar.notifications')}
+          data-tip={t('chat.topbar.notifications')}
           onClick={() => setNotifOpen((v) => !v)}
         >
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">

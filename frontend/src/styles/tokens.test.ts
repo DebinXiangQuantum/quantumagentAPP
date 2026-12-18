@@ -114,7 +114,7 @@ describe('design tokens（design.md §2–§4）', () => {
 describe('多主题（design.md §2.1：dark 默认 + light + sepia）', () => {
   it('浅色主题色板 15 token 逐字一致', () => {
     expect(LIGHT_THEME.color).toEqual({
-      bgBase: '#F5F7FA',
+      bgBase: '#FFFFFF',
       bgSurface: '#FFFFFF',
       bgElevated: '#FFFFFF',
       bgInset: '#EEF1F6',
@@ -167,7 +167,7 @@ describe('多主题（design.md §2.1：dark 默认 + light + sepia）', () => {
     expect(css).toContain('--bg-base:#0B0E14');
     expect(css).toContain('color-scheme:dark');
     // 两个覆盖块存在，且首个 token 即 --bg-base（色板逐字）
-    expect(css).toContain('[data-theme="light"]{--bg-base:#F5F7FA');
+    expect(css).toContain('[data-theme="light"]{--bg-base:#FFFFFF');
     expect(css).toContain('[data-theme="sepia"]{--bg-base:#F5F0E1');
   });
 

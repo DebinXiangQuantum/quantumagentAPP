@@ -3,6 +3,7 @@
  * 除非用户确认，来源切换不能覆盖手绘内容，右侧操作也不会擅自重写程序。
  */
 import { useUiStore } from '../../store/uiStore';
+import { useAppStore as useChatStore } from '../../store/appStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { disposeChemService, getChemService } from './chem/chemService';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
@@ -23,6 +24,7 @@ import { useStudioRun } from './store/useStudioRun';
 import { useAppStore, draftFileName, type RunSnapshot, type Loaded, type StudioSource } from './store/appStore';
 import { BoardTab } from './tabs/BoardTab';
 import QclTab from './tabs/QclTab';
+import { buildStudioMessage } from './utils/handoffMessage';
 import { errorMessage } from './utils/format';
 import './styles/layout.css';
 import './styles/controls.css';
@@ -61,6 +63,7 @@ export default function MoleculeStudio({ embedded = false }: { embedded?: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [notice, setNotice] = useState('');
+  const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [enlarged, setEnlarged] = useState(false);
@@ -78,6 +81,39 @@ export default function MoleculeStudio({ embedded = false }: { embedded?: boolea
   const active = source ? source.structure : preview.structure;
   const blocked = loading || stale;
   const manual = source?.kind === 'board';
+
+  /** 嵌入平台时，把文件与 Agent 动作注册给平台顶栏图标组。 */
+  const setStudioOps = useUiStore((s) => s.setStudioOps);
+  const sendToChat = useCallback(async () => {
+    const message = current ? buildStudioMessage(current) : null;
+    if (!message || blocked || sending) return;
+    setNotice('');
+    setSending(true);
+    try {
+      await useChatStore.getState().sendMessage(message);
+      if (useChatStore.getState().sendError) {
+        throw new Error(useChatStore.getState().sendError!);
+      }
+      window.location.hash = '';
+    } catch (e) {
+      setNotice(errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  }, [blocked, current, sending]);
+
+  useEffect(() => {
+    if (!embedded) return;
+    setStudioOps({
+      canUpload: true,
+      canDownload: !!current && !blocked,
+      canSend: !!current && !blocked,
+      busy: sending,
+      openUpload: () => setImporting(true),
+      send: () => { void sendToChat(); },
+    });
+    return () => setStudioOps(null);
+  }, [blocked, current, embedded, sending, sendToChat, setStudioOps]);
 
   useEffect(() => {
     const warm = window.setTimeout(
@@ -245,18 +281,19 @@ export default function MoleculeStudio({ embedded = false }: { embedded?: boolea
             : '自由绘制';
   return (
     <div className={`molecule-studio${embedded ? ' molecule-studio--embedded' : ''}`} data-testid="molecule-studio">
-      <TopBar
-        embedded={embedded}
-        blocked={blocked}
-        actions={
-          <>
-            <button className="btn" type="button" onClick={() => setImporting(true)}>
-              上传文件
-            </button>
-            <ExportMenu code={program} current={blocked ? null : current} />
-          </>
-        }
-      />
+      {!embedded ? (
+        <TopBar
+          blocked={blocked}
+          actions={
+            <>
+              <button className="btn" type="button" onClick={() => setImporting(true)}>
+                上传文件
+              </button>
+              <ExportMenu code={program} current={blocked ? null : current} />
+            </>
+          }
+        />
+      ) : null}
       <div
         className="studio-work"
         data-layout={layout}

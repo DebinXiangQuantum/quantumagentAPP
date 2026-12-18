@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from './authStore';
+import { LAST_PAGE_STORAGE, useUiStore } from './uiStore';
 import { setApi } from '../api';
 import {
   ApiError,
@@ -43,11 +44,14 @@ function fakeApi(overrides: Partial<ApiClient>): ApiClient {
 
 describe('authStore 刷新保持登录', () => {
   let store: Storage;
+  let sessionStore: Storage;
   beforeEach(() => {
     store = createStorage();
+    sessionStore = createStorage();
     vi.stubGlobal('localStorage', store);
-    vi.stubGlobal('sessionStorage', createStorage());
+    vi.stubGlobal('sessionStorage', sessionStore);
     useAuthStore.getState().resetForTest();
+    useUiStore.getState().resetForTest();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -56,10 +60,13 @@ describe('authStore 刷新保持登录', () => {
   it('有令牌+缓存资料：刷新即已登录，并随后校验', async () => {
     store.setItem(AUTH_TOKEN_STORAGE, 'tok');
     store.setItem(AUTH_USER_STORAGE, JSON.stringify(USER));
+    sessionStore.setItem(LAST_PAGE_STORAGE, 'home');
     setApi(fakeApi({}));
     await useAuthStore.getState().restore();
     expect(useAuthStore.getState().status).toBe('authenticated');
     expect(useAuthStore.getState().user?.username).toBe('alice');
+    // v1.82：刷新恢复登录态时回到刷新前的主页
+    expect(useUiStore.getState().homeOpen).toBe(true);
   });
 
   it('后端 401：令牌失效 → 登出并清空令牌', async () => {
@@ -88,5 +95,6 @@ describe('authStore 刷新保持登录', () => {
     expect(ok).toBe(true);
     expect(getStoredAuthToken()).toBe('newtok');
     expect(getStoredAuthUser()?.username).toBe('alice');
+    expect(useUiStore.getState().homeOpen).toBe(true);
   });
 });

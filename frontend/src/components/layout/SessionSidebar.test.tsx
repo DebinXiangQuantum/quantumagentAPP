@@ -25,6 +25,23 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().settingsOpen).toBe(true);
   });
 
+  it('v1.75：点击侧栏产品名进入平台主页', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('sidebar-workspace-home'));
+    expect(useUiStore.getState().homeOpen).toBe(true);
+  });
+
+  it('v1.65：在其它页面（如设置）点「分子画板」也能进入（先关掉当前页）', () => {
+    useUiStore.getState().resetForTest();
+    window.location.hash = '';
+    useUiStore.setState({ settingsOpen: true });
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('nav-studio'));
+    expect(useUiStore.getState().settingsOpen).toBe(false);
+    expect(window.location.hash).toBe('#/molecule-studio');
+  });
+
   it('左侧导航含「硬件拓扑」「任务 DAG」，点击进入对应页面并高亮', () => {
     useUiStore.getState().resetForTest();
     render(<SessionSidebar />);
@@ -40,17 +57,16 @@ describe('SessionSidebar 左侧竖排导航', () => {
     expect(useUiStore.getState().inspectorPageOpen).toBe(false);
   });
 
-  it('「量子金融」= 首页（合并）；子卡片一直展开（v1.60）', () => {
+  it('「量子金融」= 首页（合并）；子卡片一直展开（v1.67）', () => {
     useUiStore.getState().resetForTest();
     render(<SessionSidebar />);
-    expect(screen.queryByTestId('finance-subnav')).toBeNull();
+    // v1.67：不进入量子金融页也能看到全部子项（字面意义上的「一直展开」）
+    expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
+    expect(screen.getByTestId('nav-finance')).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByTestId('nav-finance'));
     expect(useUiStore.getState().financePageOpen).toBe(true);
     expect(useUiStore.getState().financePath).toBe('/home');
     expect(screen.getByTestId('nav-finance')).toHaveClass('sidebar-nav__item--active');
-    // v1.60：进了量子金融页，子卡片直接展开（不用再点第二下）
-    expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
-    expect(screen.getByTestId('nav-finance')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByTestId('nav-finance-home')).toBeNull();
     // v1.43：没有独立的箭头按钮，箭头在「量子金融」按钮内部
     expect(screen.queryByTestId('nav-finance-toggle')).toBeNull();
@@ -62,12 +78,23 @@ describe('SessionSidebar 左侧竖排导航', () => {
     // 在子页点「量子金融」→ 回首页（首页合并），子卡片仍展开
     fireEvent.click(screen.getByTestId('nav-finance'));
     expect(useUiStore.getState().financePath).toBe('/home');
-    fireEvent.click(screen.getByTestId('nav-finance'));
     expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('nav-credits'));
     expect(useUiStore.getState().financePageOpen).toBe(false);
     expect(useUiStore.getState().financeSubnavOpen).toBe(false);
-    expect(screen.queryByTestId('finance-subnav')).toBeNull();
+    // 子卡片仍然在（一直展开）
+    expect(screen.getByTestId('finance-subnav')).toBeInTheDocument();
+  });
+
+  it('v1.67：未进入量子金融时直接点子项 → 进入量子金融对应子页', () => {
+    useUiStore.getState().resetForTest();
+    render(<SessionSidebar />);
+    fireEvent.click(screen.getByTestId('nav-finance-quantumChips'));
+    expect(useUiStore.getState().financePageOpen).toBe(true);
+    expect(useUiStore.getState().financePath).toBe('/quantum-chips');
+    expect(screen.getByTestId('nav-finance-quantumChips')).toHaveClass(
+      'sidebar-subnav__item--active',
+    );
   });
 
   it('分子画板页也保留侧栏：点击其它导航会清除画板地址', () => {
@@ -113,7 +140,7 @@ describe('v1.54 折叠态 = 56px 图标收边栏', () => {
   it('折叠列宽改为 rail 变量（不再为 0），隐藏文字、图标居中', () => {
     expect(layoutCss).toMatch(/--shell-sidebar-rail-width: 56px;/);
     expect(layoutCss).toMatch(
-      /\.app-main--sidebar-collapsed \{\s*grid-template-columns: var\(--shell-sidebar-rail-width\) minmax\(0, 1fr\);/,
+      /\.app-body--sidebar-collapsed \{\s*grid-template-columns: var\(--shell-sidebar-rail-width\) minmax\(0, 1fr\);/,
     );
     expect(layoutCss).toMatch(
       /\.session-sidebar\[data-collapsed='true'\] \.sidebar-nav__item \{\s*justify-content: center;/,
@@ -135,9 +162,9 @@ describe('v1.55 收纳按钮 = 左侧工作区图标 + 平滑过渡', () => {
     expect(document.querySelector('.sidebar-workspace__collapse')).toBeNull();
   });
 
-  it('.app-main 的 grid-template-columns 有过渡动画', () => {
+  it('.app-body 的 grid-template-columns 有过渡动画', () => {
     expect(layoutCss).toMatch(
-      /\.app-main \{[^}]*transition: grid-template-columns var\(--motion-panel\) var\(--ease-out\);/,
+      /\.app-body \{[^}]*transition: grid-template-columns var\(--motion-panel\) var\(--ease-out\);/,
     );
   });
 });

@@ -163,8 +163,9 @@ function VariantChips({
 
 export function TrajectoryPage(): JSX.Element {
   const t = useTranslate();
-  const close = useUiStore((s) => s.closeTrajectories);
   const focusRunId = useUiStore((s) => s.focusRunId);
+  const trajRefreshNonce = useUiStore((s) => s.trajRefreshNonce);
+  const setTrajOps = useUiStore((s) => s.setTrajOps);
   const [runs, setRuns] = useState<ChemflowMoleculeSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<ChemflowMoleculeDetail | null>(null);
@@ -195,6 +196,12 @@ export function TrajectoryPage(): JSX.Element {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // v1.69：顶栏刷新图标 → bumpTrajRefresh() 自增 nonce，触发重新加载
+  useEffect(() => {
+    if (trajRefreshNonce === 0) return;
+    void load();
+  }, [trajRefreshNonce, load]);
 
   /**
    * 删除单条轨迹：确认后调 DELETE → 清空选中并刷新列表。
@@ -264,6 +271,28 @@ export function TrajectoryPage(): JSX.Element {
     [groups, selected],
   );
 
+  // v1.70：把「清空旧记录 / 让 Agent 解读结果 / 删除此记录」注册给顶栏图标组
+  useEffect(() => {
+    setTrajOps({
+      canClear: runs.length > 0,
+      canInterpret: Boolean(summary) && !interpBusy,
+      canDelete: Boolean(summary),
+      busy: interpBusy,
+      clear: () => void clearAll(),
+      interpret: () => {
+        if (!summary || interpBusy) return;
+        setInterpBusy(true);
+        void interpretViaAgent(`解读 ${formulaOf(summary)} 结果`, moleculeContextLines(detail, summary))
+          .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+          .finally(() => setInterpBusy(false));
+      },
+      remove: () => {
+        if (summary) void removeRun(summary.run_id);
+      },
+    });
+    return () => setTrajOps(null);
+  }, [runs.length, summary, detail, interpBusy, clearAll, removeRun, setTrajOps]);
+
   const tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'pipeline', label: t('trajectory.tabPipeline') },
     { id: 'energy', label: t('trajectory.tabEnergy') },
@@ -283,24 +312,7 @@ export function TrajectoryPage(): JSX.Element {
               {t('trajectory.subtitle', { count: runs.length })}
             </p>
           </div>
-          <div className="trajectory-page__actions">
-            <button type="button" className="btn btn--sm" onClick={() => void load()} data-testid="refresh-trajectories">
-              {t('trajectory.refresh')}
-            </button>
-            <button
-              type="button"
-              className="btn btn--sm btn--danger"
-              onClick={() => void clearAll()}
-              disabled={runs.length === 0}
-              data-testid="clear-trajectories"
-              title={t('trajectory.clearHint')}
-            >
-              {t('trajectory.clearOld')}
-            </button>
-            <button type="button" className="btn btn--sm" onClick={close} data-testid="close-trajectories" aria-label={t('trajectory.backToChat')}>
-              ← {t('trajectory.backToChat')}
-            </button>
-          </div>
+          {/* v1.70：清空旧记录 / 解读 / 删除 三个动作已移到顶栏图标组（见 TopBar） */}
         </header>
 
         {error ? (
@@ -395,33 +407,6 @@ export function TrajectoryPage(): JSX.Element {
                         onSelect={setSelected}
                       />
                     ) : null}
-                    <div className="trajectory-detail__actions">
-                      <button
-                        type="button"
-                        className="btn btn--sm"
-                        onClick={() => {
-                          if (interpBusy) return;
-                          setInterpBusy(true);
-                          void interpretViaAgent(`解读 ${formulaOf(summary)} 结果`, moleculeContextLines(detail, summary))
-                            .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-                            .finally(() => setInterpBusy(false));
-                        }}
-                        disabled={interpBusy}
-                        data-testid="interpret-molecule"
-                        title={t('trajectory.askAgentHint')}
-                      >
-                        {interpBusy ? t('trajectory.interpreting') : t('trajectory.askAgent')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--sm btn--danger"
-                        onClick={() => void removeRun(summary.run_id)}
-                        data-testid="delete-run"
-                        title={t('trajectory.deleteHint')}
-                      >
-                        {t('trajectory.deleteRun')}
-                      </button>
-                    </div>
                     {summary.reason ? (
                       <p className="trajectory-detail__reason">
                         {t('trajectory.reason')}: {summary.reason}

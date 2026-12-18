@@ -28,6 +28,70 @@ export type Language = 'zh' | 'en' | 'ja';
 export const LANGUAGES: readonly Language[] = ['zh', 'en', 'ja'];
 export const THEMES: readonly ThemeId[] = ['dark', 'light', 'sepia'];
 
+/** v1.82：刷新后恢复当前页面（只在同一浏览器会话内记忆）。 */
+export type UiPage =
+  | 'chat'
+  | 'home'
+  | 'settings'
+  | 'credits'
+  | 'usageLog'
+  | 'trajectories'
+  | 'hardware'
+  | 'dag'
+  | 'finance'
+  | 'studio';
+export const LAST_PAGE_STORAGE = 'qap.lastPage';
+
+function readSession(key: string): string | null {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+function writeSession(key: string, value: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);
+  } catch {
+    /* 隐私模式静默降级 */
+  }
+}
+function removeSession(key: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key);
+  } catch {
+    /* 隐私模式静默降级 */
+  }
+}
+function parsePage(raw: string | null): UiPage | null {
+  const pages: readonly UiPage[] = [
+    'chat', 'home', 'settings', 'credits', 'usageLog',
+    'trajectories', 'hardware', 'dag', 'finance', 'studio',
+  ];
+  return pages.includes(raw as UiPage) ? (raw as UiPage) : null;
+}
+function readLastPage(): UiPage | null {
+  return parsePage(readSession(LAST_PAGE_STORAGE)) ?? parsePage(readStored(LAST_PAGE_STORAGE));
+}
+function writeLastPage(page: UiPage): void {
+  writeSession(LAST_PAGE_STORAGE, page);
+  writeStored(LAST_PAGE_STORAGE, page);
+}
+function pageFlags(page: UiPage) {
+  return {
+    homeOpen: page === 'home',
+    usageLogOpen: page === 'usageLog',
+    settingsOpen: page === 'settings',
+    creditsOpen: page === 'credits',
+    trajectoriesOpen: page === 'trajectories',
+    inspectorPageOpen: page === 'hardware' || page === 'dag',
+    inspectorTab: page === 'dag' ? ('dag' as const) : ('hardware' as const),
+    studioOpen: page === 'studio',
+    financePageOpen: page === 'finance',
+    financeSubnavOpen: false,
+  };
+}
+
 const THEME_STORAGE = 'qap.theme';
 const LANG_STORAGE = 'qap.language';
 const PREF_MODEL_STORAGE = 'qap.defaultModelRef';
@@ -48,6 +112,13 @@ function writeStored(key: string, value: string): void {
     if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
   } catch {
     /* 隐私模式等：仅内存态 */
+  }
+}
+function removeStored(key: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
+  } catch {
+    /* 忽略 */
   }
 }
 
@@ -72,14 +143,39 @@ export function applyThemeToDocument(theme: ThemeId, documentRef?: Document): vo
   target.documentElement.setAttribute('data-theme', theme);
 }
 
+/** 分子画板在平台顶栏的三个动作（由 MoleculeStudio 注册）。 */
+export interface StudioOps {
+  canUpload: boolean;
+  canDownload: boolean;
+  canSend: boolean;
+  busy: boolean;
+  openUpload: () => void;
+  send: () => void;
+}
+
+/** v1.70：轨迹页在顶栏的三个动作（由 TrajectoryPage 注册）。 */
+export interface TrajOps {
+  canClear: boolean;
+  canInterpret: boolean;
+  canDelete: boolean;
+  busy: boolean;
+  clear: () => void;
+  interpret: () => void;
+  remove: () => void;
+}
+
 export interface UiState {
   sidebarCollapsed: boolean;
   inspectorOpen: boolean;
   inspectorTab: InspectorTab;
+  /** v1.75：平台主页（点击侧栏产品名进入；简洁功能入口） */
+  homeOpen: boolean;
   /** §5 v1.1 设置页（覆盖侧栏+对话区，检查器保留） */
   settingsOpen: boolean;
   /** 用户「我的积分」子页面（覆盖侧栏+对话区，检查器保留） */
   creditsOpen: boolean;
+  /** v1.78：左侧导航「使用日志」独立页面（原积分页账本表） */
+  usageLogOpen: boolean;
   /** ChemFlow 运行轨迹浏览页（覆盖侧栏+对话区，检查器保留） */
   trajectoriesOpen: boolean;
   /** v1.24：左侧导航进入的「硬件拓扑 / 任务 DAG」页（inspectorTab 决定内容） */
@@ -98,6 +194,12 @@ export interface UiState {
   focusRunId: string | null;
   /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
   trajSidebarOpen: boolean;
+  /** v1.69：顶栏刷新图标的计数器（+1 触发 TrajectoryPage 重新加载） */
+  trajRefreshNonce: number;
+  /** v1.70：TrajectoryPage 注册给顶栏的三个动作（清空旧记录 / 让 Agent 解读 / 删除此记录） */
+  trajOps: TrajOps | null;
+  /** 分子画板注册给平台顶栏的动作（上传 / 下载 / 发给 Agent）。 */
+  studioOps: StudioOps | null;
   theme: ThemeId;
   language: Language;
   /** §5 设置页「模型与思考」：本地偏好（null = 未设置，随渠道默认） */
@@ -108,10 +210,14 @@ export interface UiState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleInspector: () => void;
   selectInspectorTab: (tab: InspectorTab) => void;
+  openHome: () => void;
+  closeHome: () => void;
   openSettings: () => void;
   closeSettings: () => void;
   openCredits: () => void;
   closeCredits: () => void;
+  openUsageLog: () => void;
+  closeUsageLog: () => void;
   openTrajectories: (runId?: string) => void;
   closeTrajectories: () => void;
   openHardwarePage: () => void;
@@ -124,18 +230,34 @@ export interface UiState {
   setFinanceSubnavOpen: (open: boolean) => void;
   setConversationPanelOpen: (open: boolean) => void;
   toggleTrajSidebar: () => void;
+  bumpTrajRefresh: () => void;
+  setTrajOps: (ops: TrajOps | null) => void;
+  setStudioOps: (ops: StudioOps | null) => void;
   setTheme: (theme: ThemeId) => void;
   setLanguage: (language: Language) => void;
   setDefaultModelRef: (ref: string | null) => void;
   setDefaultThinking: (level: ThinkingLevel | null) => void;
+  /** v1.82：从本会话存储恢复刷新前的页面。 */
+  restoreLastPage: () => void;
   /** 仅供测试：复位为默认值并清理本会话偏好持久化。 */
   resetForTest: () => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
+/** 所有页面都关掉后，当前落点就是对话页。 */
+function persistChatIfIdle(get: () => UiState): void {
+  const s = get();
+  if (!s.homeOpen && !s.settingsOpen && !s.creditsOpen && !s.usageLogOpen &&
+      !s.trajectoriesOpen && !s.inspectorPageOpen && !s.studioOpen && !s.financePageOpen) {
+    writeLastPage('chat');
+  }
+}
+
+export const useUiStore = create<UiState>((set, get) => ({
   sidebarCollapsed: false,
   inspectorOpen: true,
   inspectorTab: 'hardware',
+  homeOpen: false,
+  usageLogOpen: false,
   settingsOpen: false,
   creditsOpen: false,
   trajectoriesOpen: false,
@@ -147,6 +269,9 @@ export const useUiStore = create<UiState>((set) => ({
   conversationPanelOpen: true,
   focusRunId: null,
   trajSidebarOpen: false,
+  trajRefreshNonce: 0,
+  trajOps: null,
+  studioOps: null,
   theme: parseTheme(readStored(THEME_STORAGE)),
   language: parseLanguage(readStored(LANG_STORAGE)),
   defaultModelRef: readStored(PREF_MODEL_STORAGE),
@@ -160,14 +285,30 @@ export const useUiStore = create<UiState>((set) => ({
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
   selectInspectorTab: (tab) => set({ inspectorTab: tab }),
-  openSettings: () =>
-    set({ settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false }),
-  closeSettings: () => set({ settingsOpen: false }),
-  openCredits: () =>
-    set({ creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false }),
-  closeCredits: () => set({ creditsOpen: false }),
-  openTrajectories: (runId?: string) =>
+  openHome: () => {
+    writeLastPage('home');
+    set({ homeOpen: true, usageLogOpen: false, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+  },
+  closeHome: () => { set({ homeOpen: false }); persistChatIfIdle(get); },
+  openSettings: () => {
+    writeLastPage('settings');
+    set({ homeOpen: false, usageLogOpen: false, settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+  },
+  closeSettings: () => { set({ settingsOpen: false }); persistChatIfIdle(get); },
+  openCredits: () => {
+    writeLastPage('credits');
+    set({ homeOpen: false, usageLogOpen: false, creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+  },
+  closeCredits: () => { set({ creditsOpen: false }); persistChatIfIdle(get); },
+  openUsageLog: () => {
+    writeLastPage('usageLog');
+    set({ homeOpen: false, usageLogOpen: true, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+  },
+  closeUsageLog: () => { set({ usageLogOpen: false }); persistChatIfIdle(get); },
+  openTrajectories: (runId?: string) => {
+    writeLastPage('trajectories');
     set({
+      homeOpen: false, usageLogOpen: false,
       trajectoriesOpen: true,
       focusRunId: runId ?? null,
       settingsOpen: false,
@@ -175,11 +316,16 @@ export const useUiStore = create<UiState>((set) => ({
       inspectorPageOpen: false,
       studioOpen: false,
       financePageOpen: false, financeSubnavOpen: false,
-    }),
-  closeTrajectories: () =>
-    set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }),
-  openHardwarePage: () =>
+    });
+  },
+  closeTrajectories: () => {
+    set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false });
+    persistChatIfIdle(get);
+  },
+  openHardwarePage: () => {
+    writeLastPage('hardware');
     set({
+      homeOpen: false, usageLogOpen: false,
       inspectorPageOpen: true,
       inspectorTab: 'hardware',
       settingsOpen: false,
@@ -187,9 +333,12 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       studioOpen: false,
       financePageOpen: false, financeSubnavOpen: false,
-    }),
-  openDagPage: () =>
+    });
+  },
+  openDagPage: () => {
+    writeLastPage('dag');
     set({
+      homeOpen: false, usageLogOpen: false,
       inspectorPageOpen: true,
       inspectorTab: 'dag',
       settingsOpen: false,
@@ -197,16 +346,22 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       studioOpen: false,
       financePageOpen: false, financeSubnavOpen: false,
-    }),
-  closeInspectorPage: () => set({ inspectorPageOpen: false }),
+    });
+  },
+  closeInspectorPage: () => { set({ inspectorPageOpen: false }); persistChatIfIdle(get); },
   // 通过直链、卡片或侧栏进入画板时，旧页面不能继续占据互斥的主显示区。
-  setStudioOpen: (open) => set(open
-    ? { studioOpen: true, settingsOpen: false, creditsOpen: false, inspectorPageOpen: false,
-        financePageOpen: false, financeSubnavOpen: false,
-        trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }
-    : { studioOpen: false }),
-  openFinancePage: (path?: string) =>
-    set({
+  setStudioOpen: (open) => {
+    set(open
+      ? { studioOpen: true, settingsOpen: false, creditsOpen: false, inspectorPageOpen: false,
+          financePageOpen: false, financeSubnavOpen: false,
+          trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }
+      : { studioOpen: false, studioOps: null });
+    if (open) writeLastPage('studio');
+    else persistChatIfIdle(get);
+  },
+  openFinancePage: (path?: string) => {
+    writeLastPage('finance');    set({
+      homeOpen: false, usageLogOpen: false,
       financePageOpen: true,
       financePath: path ?? '/home',
       settingsOpen: false,
@@ -214,12 +369,19 @@ export const useUiStore = create<UiState>((set) => ({
       trajectoriesOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
-    }),
-  closeFinancePage: () => set({ financePageOpen: false, financeSubnavOpen: false }),
+    });
+  },
+  closeFinancePage: () => {
+    set({ financePageOpen: false, financeSubnavOpen: false });
+    persistChatIfIdle(get);
+  },
   setFinancePath: (path: string) => set({ financePath: path }),
   setFinanceSubnavOpen: (open: boolean) => set({ financeSubnavOpen: open }),
   setConversationPanelOpen: (open: boolean) => set({ conversationPanelOpen: open }),
   toggleTrajSidebar: () => set((s) => ({ trajSidebarOpen: !s.trajSidebarOpen })),
+  bumpTrajRefresh: () => set((s) => ({ trajRefreshNonce: s.trajRefreshNonce + 1 })),
+  setTrajOps: (ops) => set({ trajOps: ops }),
+  setStudioOps: (ops) => set({ studioOps: ops }),
   setTheme: (theme) => {
     writeStored(THEME_STORAGE, theme);
     applyThemeToDocument(theme);
@@ -255,7 +417,13 @@ export const useUiStore = create<UiState>((set) => ({
     writeStored(PREF_THINKING_STORAGE, level);
     set({ defaultThinking: level });
   },
+  restoreLastPage: () => {
+    const page = readLastPage();
+    if (page) set(pageFlags(page));
+  },
   resetForTest: () => {
+    removeSession(LAST_PAGE_STORAGE);
+    removeStored(LAST_PAGE_STORAGE);
     for (const key of [THEME_STORAGE, LANG_STORAGE, PREF_MODEL_STORAGE, PREF_THINKING_STORAGE]) {
       try {
         if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
@@ -267,6 +435,7 @@ export const useUiStore = create<UiState>((set) => ({
       sidebarCollapsed: false,
       inspectorOpen: true,
       inspectorTab: 'hardware',
+      homeOpen: false, usageLogOpen: false,
       settingsOpen: false,
       creditsOpen: false,
       trajectoriesOpen: false,
@@ -278,6 +447,9 @@ export const useUiStore = create<UiState>((set) => ({
       conversationPanelOpen: true,
       focusRunId: null,
       trajSidebarOpen: false,
+      trajRefreshNonce: 0,
+      trajOps: null,
+      studioOps: null,
       theme: 'light',
       language: 'zh',
       defaultModelRef: null,

@@ -135,7 +135,7 @@ export const TOKENS = {
 /** §2.1 浅色主题（只覆盖颜色；阴影降为 rgba(15,23,42,.08) 档）。 */
 export const LIGHT_THEME: ThemePalette = {
   color: {
-    bgBase: '#F5F7FA',
+    bgBase: '#FFFFFF',
     bgSurface: '#FFFFFF',
     bgElevated: '#FFFFFF',
     bgInset: '#EEF1F6',

@@ -907,3 +907,52 @@
 }
 .qpu-history__btn:hover { border-color: var(--border-strong); }
 .qpu-history__id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v1.69：轨迹页按钮美化（胶囊形 + 图标 + 柔和底色） */
+.traj-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px var(--space-12);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+.traj-btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.traj-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.traj-btn--agent {
+  color: var(--accent-cyan);
+  border-color: color-mix(in srgb, var(--accent-cyan) 45%, var(--border-default));
+  background: color-mix(in srgb, var(--accent-cyan) 8%, var(--bg-surface));
+}
+.traj-btn--agent:hover:not(:disabled) {
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 16%, var(--bg-surface));
+  border-color: var(--accent-cyan);
+}
+.traj-btn--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border-default));
+  background: color-mix(in srgb, var(--danger) 6%, var(--bg-surface));
+}
+.traj-btn--danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface));
+  border-color: var(--danger);
+}

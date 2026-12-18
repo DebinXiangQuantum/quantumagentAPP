@@ -53,6 +53,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const conversations = useAppStore((s) => s.conversations);
   const selectConversation = useAppStore((s) => s.selectConversation);
 
+  const openHome = useUiStore((s) => s.openHome);
+  const closeHome = useUiStore((s) => s.closeHome);
   const openSettings = useUiStore((s) => s.openSettings);
   const openCredits = useUiStore((s) => s.openCredits);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
@@ -61,12 +63,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const openFinancePage = useUiStore((s) => s.openFinancePage);
   const closeSettings = useUiStore((s) => s.closeSettings);
   const closeCredits = useUiStore((s) => s.closeCredits);
+  const openUsageLog = useUiStore((s) => s.openUsageLog);
+  const closeUsageLog = useUiStore((s) => s.closeUsageLog);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeInspectorPage = useUiStore((s) => s.closeInspectorPage);
   const closeFinancePage = useUiStore((s) => s.closeFinancePage);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
 
   const goHome = (): void => {
+    closeHome();
+    closeUsageLog();
     closeSettings();
     closeCredits();
     closeTrajectories();
@@ -81,6 +87,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const pages: PaletteItem[] = useMemo(
     () => [
       { id: 'page-chat', label: t('nav.overview'), group: 'pages', run: goHome },
+      { id: 'page-home', label: t('nav.home'), group: 'pages', run: openHome },
       {
         id: 'page-studio',
         label: t('nav.studio'),
@@ -91,6 +98,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       },
       { id: 'page-trajectories', label: t('nav.trajectories'), group: 'pages', run: openTrajectories },
       { id: 'page-credits', label: t('nav.credits'), group: 'pages', run: openCredits },
+      { id: 'page-usage-log', label: t('nav.usageLog'), group: 'pages', run: openUsageLog },
       { id: 'page-hardware', label: t('inspector.tab.hardware'), group: 'pages', run: openHardwarePage },
       { id: 'page-dag', label: t('inspector.tab.dag'), group: 'pages', run: openDagPage },
       { id: 'page-finance', label: t('nav.finance'), group: 'pages', run: openFinancePage },

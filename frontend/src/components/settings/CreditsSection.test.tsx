@@ -52,6 +52,44 @@ describe('CreditsSection', () => {
     expect(chart.querySelector('svg')).not.toBeNull();
     expect(chart.textContent).toContain('4');
     expect(chart.textContent).toContain('消费次数');
+    // v1.78：账本已移到独立「使用日志」页，积分页不再显示
+    expect(screen.queryByTestId('credits-ledger')).toBeNull();
+  });
+
+  it('v1.75/1.76：积分余额与积分消耗分开；消耗面板可切换分布/排行/柱状图面积图', async () => {
+    const api = createFakeApi();
+    const base = api.getMyCredits.bind(api);
+    api.getMyCredits = async () => {
+      const res = await base();
+      return {
+        ...res,
+        ledger: [
+          { id: 'e1', ts: '2026-12-14T10:00:00', kind: 'chat', amount: -1.5, balance_after: 998.5 },
+          { id: 'e2', ts: '2026-12-14T12:00:00', kind: 'compute', amount: -2.5, balance_after: 996 },
+        ],
+      };
+    };
+    setApi(api);
+    render(<CreditsSection />);
+    expect(await screen.findByTestId('credits-dashboard')).toBeInTheDocument();
+    // v1.76：余额块含倍率，不再混入消耗 KPI
+    expect(screen.getByTestId('credits-balance').textContent).toContain('1,000');
+    expect(screen.getByTestId('credits-multiplier-inline')).toBeInTheDocument();
+    expect(screen.getByTestId('credits-usage')).toBeInTheDocument();
+
+    // 消耗分布卡片：默认柱状图，可切面积图
+    expect(screen.getByTestId('credits-usage-chart').querySelector('svg')).not.toBeNull();
+    fireEvent.click(screen.getByTestId('credits-dist-mode-area'));
+    expect(screen.getByTestId('credits-usage-chart').querySelector('svg')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('credits-dash-tab-kinds'));
+    expect(screen.getByTestId('credits-analysis').textContent).toContain('算力');
+
+    fireEvent.click(screen.getByTestId('credits-dash-tab-rank'));
+    expect(screen.getByTestId('credits-analysis').textContent).toContain('2.5');
+
+    fireEvent.click(screen.getByTestId('credits-dash-tab-trend'));
+    expect(screen.getByTestId('credits-analysis').querySelector('svg')).not.toBeNull();
   });
 
   it('管理员：显示全部租户总览并可充值', async () => {

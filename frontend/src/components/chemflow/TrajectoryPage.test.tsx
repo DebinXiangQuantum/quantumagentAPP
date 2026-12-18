@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TrajectoryPage } from './TrajectoryPage';
+import { TopBar } from '../layout/TopBar';
 import { useUiStore } from '../../store/uiStore';
 import { setApi } from '../../api';
 import { ApiError } from '../../api/client';
@@ -102,7 +103,7 @@ describe('TrajectoryPage', () => {
   it('空态：无分子记录时展示提示', async () => {
     client = createFakeApi({ chemflowMolecules: [] });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     expect(await screen.findByTestId('trajectory-empty')).toBeInTheDocument();
   });
 
@@ -112,7 +113,7 @@ describe('TrajectoryPage', () => {
       chemflowMolecule: H2_DETAIL,
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
 
     const molList = await screen.findByTestId('molecule-list');
     expect(molList).toHaveTextContent('H₂');
@@ -155,7 +156,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: detail });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('vqe');
     expect(await screen.findByTestId('circuit-variant-chips')).toBeInTheDocument();
     // 默认选最抗噪（lean）
@@ -181,7 +182,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: detail });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('vqe');
     expect(await screen.findByTestId('circuit-variant-lean')).toBeInTheDocument();
     expect(screen.getByTestId('circuit-variant-lean')).toHaveClass('is-active');
@@ -207,7 +208,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: detail });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('vqe');
     // 对照表列出三条线路各自结果
     const table = await screen.findByTestId('variant-sampling-table');
@@ -231,7 +232,7 @@ describe('TrajectoryPage', () => {
       chemflowMolecule: H2_DETAIL,
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     const molList = await screen.findByTestId('molecule-list');
     const lihBtn = Array.from(molList.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('LiH'),
@@ -243,13 +244,27 @@ describe('TrajectoryPage', () => {
     });
   });
 
-  it('关闭按钮恢复对话界面', async () => {
+  it('v1.69：「返回对话」多余按钮已删（左侧导航可切回对话）；页头不再有刷新按钮', async () => {
     client = createFakeApi({ chemflowMolecules: [] });
     setApi(client);
     useUiStore.setState({ trajectoriesOpen: true });
-    render(<TrajectoryPage />);
-    fireEvent.click(await screen.findByTestId('close-trajectories'));
-    expect(useUiStore.getState().trajectoriesOpen).toBe(false);
+    render(<><TopBar /><TrajectoryPage /></>);
+    await screen.findByTestId('trajectory-empty');
+    expect(screen.queryByTestId('close-trajectories')).toBeNull();
+    expect(screen.queryByTestId('refresh-trajectories')).toBeNull();
+    expect(screen.getByTestId('clear-trajectories')).toHaveClass('topbar__icon');
+  });
+
+  it('v1.69：顶栏刷新图标自增 nonce → 轨迹页重新加载', async () => {
+    client = createFakeApi({ chemflowMolecules: [] });
+    setApi(client);
+    render(<><TopBar /><TrajectoryPage /></>);
+    await screen.findByTestId('trajectory-empty');
+    const spy = vi.spyOn(client, 'listChemflowMolecules');
+    fireEvent.click(await screen.findByTestId('trajectory-empty')); // noop 确保已渲染
+    useUiStore.getState().bumpTrajRefresh();
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    spy.mockRestore();
   });
 
   it('成本曲线：渲染 log–log SVG 曲线与幂律拟合', async () => {
@@ -270,7 +285,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: detail });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     // 成本标度标签页：散点曲线（SVG）与拟合线
     await openTab('cost');
     expect(await screen.findByTestId('cost-curve')).toBeInTheDocument();
@@ -296,7 +311,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: detail });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('energy');
     expect(await screen.findByTestId('energy-curve')).toBeInTheDocument();
   });
@@ -316,7 +331,7 @@ describe('TrajectoryPage', () => {
     };
     client = createFakeApi({ chemflowMolecules: [h2o_2, h2o_3], chemflowMolecule: H2_DETAIL });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     // 左侧导航把同分子两个变体合并在同一分组下
     const nav = await screen.findByTestId('molecule-list');
     const groupEls = nav.querySelectorAll('.trajectory-nav__mol');
@@ -384,7 +399,7 @@ describe('TrajectoryPage', () => {
       },
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('qpu');
     expect(await screen.findByTestId('qpu-online')).toHaveTextContent('1 / 2');
     expect(screen.getByTestId('qpu-plan')).toHaveTextContent('5');
@@ -416,7 +431,7 @@ describe('TrajectoryPage', () => {
       ),
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('qpu');
     fireEvent.click(await screen.findByTestId('qpu-submit'));
     const err = await screen.findByTestId('qpu-error');
@@ -439,7 +454,7 @@ describe('TrajectoryPage', () => {
       },
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     await openTab('qpu');
     expect(await screen.findByTestId('qpu-no-circuit')).toBeInTheDocument();
     expect(screen.getByTestId('qpu-submit')).toBeDisabled();
@@ -455,7 +470,7 @@ describe('TrajectoryPage', () => {
       clearedRuns: 2,
     });
     setApi(client);
-    render(<TrajectoryPage />);
+    render(<><TopBar /><TrajectoryPage /></>);
     fireEvent.click(await screen.findByTestId('delete-run'));
     await waitFor(() => {
       expect(deletedRuns).toEqual(['h2']);

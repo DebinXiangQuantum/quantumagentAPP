@@ -56,8 +56,9 @@
   justify-content: flex-end;
   min-height: var(--space-48);
 }
+/* 嵌入模式的文件/Agent 动作已上移到平台顶栏，工作区不再为内部 header 留高度。 */
 .molecule-studio.molecule-studio--embedded .studio-work {
-  min-height: calc(var(--studio-work-height) - var(--space-24));
+  min-height: var(--studio-work-height);
 }
 
 /* 窄屏时让平台控件在自己的区域内滚动，保留左侧抽屉开关。 */

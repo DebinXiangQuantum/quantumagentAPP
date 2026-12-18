@@ -21,9 +21,6 @@ export function CreditsPage(): JSX.Element {
   return (
     <section className="settings-page" data-testid="credits-page" aria-label={t('credits.page.title')}>
       <div className="settings-page__inner">
-        <header className="settings-page__header">
-          <h2 className="settings-page__title">{t('credits.page.title')}</h2>
-        </header>
         <CreditsSection admin={isAdmin} />
       </div>
     </section>

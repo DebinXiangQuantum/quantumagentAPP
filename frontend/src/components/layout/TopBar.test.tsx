@@ -76,9 +76,9 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
     expect(screen.queryByText('退出')).toBeNull();
   });
 
-  it('产品名保留', () => {
+  it('v1.63：顶栏不再重复产品名（已移到左侧工作区名）', () => {
     render(<TopBar />);
-    expect(screen.getByText('QuantumAgent · 异构量子智能体平台')).toBeInTheDocument();
+    expect(screen.queryByText('QuantumAgent · 异构量子智能体平台')).toBeNull();
   });
 
   it('v1.24：顶栏不再重复左侧导航入口（分子画板 / 设置 / 积分 / 轨迹）', () => {
@@ -91,9 +91,9 @@ describe('TopBar（v1.2 外观控件 + 租户角色；v1.3 移出模型/思考�
 });
 
 describe('v1.58 顶栏合并原 chat-topbar 控件（一条顶栏）', () => {
-  it('同一行：全部 Agent / 搜索 / 通知（点开出弹层）/ + 新对话；不再有独立 chat-topbar', () => {
+  it('同一行：搜索 / 通知（点开出弹层）/ + 新对话；不再有独立 chat-topbar（v1.64 删「全部 Agent」）', () => {
     render(<TopBar />);
-    expect(screen.getByTestId('chat-topbar-agents').textContent).toContain('全部 Agent');
+    expect(screen.queryByTestId('chat-topbar-agents')).toBeNull();
     expect(screen.getByTestId('chat-topbar-search')).toBeInTheDocument();
     expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-topbar-notif-pop')).toBeNull();
@@ -118,8 +118,48 @@ describe('v1.59 顶栏对话专属操作随页面变化', () => {
   it('回到对话页又显示这些按钮', () => {
     useUiStore.setState({ settingsOpen: false });
     render(<TopBar />);
-    expect(screen.getByTestId('chat-topbar-agents')).toBeInTheDocument();
     expect(screen.getByTestId('hero-new-chat-top')).toBeInTheDocument();
+  });
+});
+
+describe('v1.69 轨迹页顶栏刷新图标', () => {
+  it('非轨迹页不显示；轨迹页显示，点击自增 trajRefreshNonce', () => {
+    const first = render(<TopBar />);
+    expect(screen.queryByTestId('topbar-trajectories-refresh')).toBeNull();
+    first.unmount();
+    useUiStore.setState({ trajectoriesOpen: true });
+    render(<TopBar />);
+    const btn = screen.getByTestId('topbar-trajectories-refresh');
+    const before = useUiStore.getState().trajRefreshNonce;
+    act(() => {
+      fireEvent.click(btn);
+    });
+    expect(useUiStore.getState().trajRefreshNonce).toBe(before + 1);
+    useUiStore.setState({ trajectoriesOpen: false });
+  });
+});
+
+describe('v1.62 会话列表收纳按钮并入顶栏图标组', () => {
+  it('对话页：按钮按 conversationPanelOpen 高亮，点击切换开合', () => {
+    useUiStore.setState({ conversationPanelOpen: true });
+    render(<TopBar />);
+    const btn = screen.getByTestId('chat-topbar-conversation-toggle');
+    expect(btn).toHaveAttribute('aria-pressed', 'true');
+    act(() => {
+      fireEvent.click(btn);
+    });
+    expect(useUiStore.getState().conversationPanelOpen).toBe(false);
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    act(() => {
+      fireEvent.click(btn);
+    });
+    expect(useUiStore.getState().conversationPanelOpen).toBe(true);
+  });
+
+  it('非对话页（设置）不显示该按钮', () => {
+    useUiStore.setState({ settingsOpen: true });
+    render(<TopBar />);
+    expect(screen.queryByTestId('chat-topbar-conversation-toggle')).toBeNull();
   });
 });
 
@@ -160,5 +200,42 @@ describe('v1.61 全局搜索 / 通知（每个页面都有）', () => {
     expect(await screen.findByText('积分消耗')).toBeInTheDocument();
     expect(screen.getByText('当前积分余额：12.5')).toBeInTheDocument();
     api.dispose();
+  });
+});
+
+describe('分子画板动作并入平台顶栏', () => {
+  it('非画板页不显示上传 / 下载 / 发给 Agent 图标', () => {
+    render(<TopBar />);
+    expect(screen.queryByTestId('studio-upload')).toBeNull();
+    expect(screen.queryByTestId('studio-download')).toBeNull();
+    expect(screen.queryByTestId('studio-send-to-chat')).toBeNull();
+  });
+
+  it('画板页三个动作与搜索同为 topbar__icon，点击调用注册动作', () => {
+    const openUpload = vi.fn();
+    const send = vi.fn();
+    useUiStore.setState({
+      studioOpen: true,
+      studioOps: {
+        canUpload: true,
+        canDownload: false,
+        canSend: true,
+        busy: false,
+        openUpload,
+        send,
+      },
+    });
+    render(<TopBar />);
+    const upload = screen.getByTestId('studio-upload');
+    const download = screen.getByTestId('studio-download');
+    const sendBtn = screen.getByTestId('studio-send-to-chat');
+    for (const btn of [upload, download, sendBtn, screen.getByTestId('chat-topbar-search')]) {
+      expect(btn).toHaveClass('topbar__icon');
+    }
+    expect(download).toBeDisabled();
+    fireEvent.click(upload);
+    fireEvent.click(sendBtn);
+    expect(openUpload).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

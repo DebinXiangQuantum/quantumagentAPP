@@ -19,6 +19,7 @@ import {
 import { clearFinanceSession } from '../api/financeAuth';
 import type { AuthUser } from '../types/domain';
 import { useAppStore } from './appStore';
+import { useUiStore } from './uiStore';
 
 export type AuthStatus = 'checking' | 'anonymous' | 'authenticated';
 
@@ -47,6 +48,8 @@ function adoptSession(token: string, user: AuthUser): void {
   setStoredAuthUser(user);
   resetApiClient();
   useAppStore.getState().resetForTest();
+  // v1.80：登录/注册成功后的第一页固定为主页
+  useUiStore.getState().openHome();
   useAuthStore.setState({ status: 'authenticated', user, error: null, busy: false });
 }
 
@@ -74,11 +77,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
     // 先用缓存资料即时进入已登录态（刷新不再闪登录页 / 不因一次性网络抖动登出）。
+    // v1.82：刷新恢复登录态时恢复刷新前的页面，而不是强制回主页或对话页。
     const cached = getStoredAuthUser();
-    if (cached) set({ status: 'authenticated', user: cached, error: null });
+    if (cached) {
+      useUiStore.getState().restoreLastPage();
+      set({ status: 'authenticated', user: cached, error: null });
+    }
     try {
       const me = await getApi().authMe();
       setStoredAuthUser(me.user);
+      if (!cached) useUiStore.getState().restoreLastPage();
       set({ status: 'authenticated', user: me.user, error: null });
     } catch (err) {
       // 仅当后端明确判定令牌失效（401）才登出；其它错误（网络/超时）保留缓存登录态。

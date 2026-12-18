@@ -1,3 +1,265 @@
+## 2026-12-18 删页面标题 + 浅色主题白底（v1.86）
+
+### Changed
+- 左侧导航保留原样；删除的是四个页面内的标题文字：我的积分、使用日志、硬件拓扑、任务 DAG。
+- 浅色主题 `bgBase` 改为纯白 `#FFFFFF`，所有主内容区在默认主题下统一白底。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 全量通过；`npm run build` 通过。
+- 云端首页资源更新后，浏览器实测四个页面标题不再显示，侧栏入口仍在。
+## 2026-12-18 画板按钮上顶栏 + 删除页内重复 Tab（v1.85）
+
+### Changed
+- 分子画板页内的「硬件拓扑 / 任务 DAG」tablist 删除，切换统一走左侧导航。
+- 分子画板的「上传文件 / 下载分子 / 把结构发给 Agent」从工作区内部顶栏上移到平台最顶栏，与搜索/通知共用 `topbar__icon` 图标风格。
+- 下载菜单保留 XYZ/MOL/SDF/QCL 四种格式，锚定在顶栏图标下方。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 538 项通过；`npm run build` 通过。
+- 云端 `/` 返回 200，首页资源为 `index-JRC-XeYv.js` / `index-CcOJLxyy.css`；浏览器实测页内 tablist 数量为 0，顶栏三个画板图标均存在且为 `topbar__icon`。
+## 2026-12-18 主页功能入口改成 App 按钮（v1.84）
+
+### Changed
+- 功能卡片去掉说明文字和箭头，只保留彩色图标 + 功能名称，改成 App 快捷入口风格。
+- 卡片高度缩到 132px（手机 120px），图标 44px 居中，名称在图标下方；仍保持 4/3/2/1 响应布局。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 无 CSS 警告；本地截图确认按钮网格。
+## 2026-12-18 主页卡片降尺寸 + 欢迎字中性化 + 刷新落点兜底（v1.83）
+
+### Fixed
+- 卡片从 1:1 大方块缩成紧凑卡片（170–210px 高），仍保持方角和一排 4/3/2/1 响应布局。
+- 欢迎文字由淡蓝色改为中性柔和灰，欢迎区背景也不再用蓝色渐变，避免突兀。
+- 页面落点同时写入 `sessionStorage` 与 `localStorage`，兼容会话存储被清理的浏览器；进入主页时再次写入 home，修掉旧会话里残留 chat 记忆导致刷新跳对话页的问题。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 通过。
+- 已 rsync 到云服务器，云端 `/` 返回 200，首页资源为 `index-_49XzgK2.js` / `index-DPbxEcph.css`。
+## 2026-12-18 刷新恢复当前页面 + 方块卡片 + 淡色欢迎字（v1.82）
+
+### Fixed
+- 刷新不再把主页变成对话页：当前页面写入 `sessionStorage`（`qap.lastPage`），恢复登录态时由 `restoreLastPage()` 还原；新登录/注册仍固定进主页，深链仍优先。
+- 卡片改成 1:1 方块磁贴，默认一排 4 个（≤1400px 3 个、≤1000px 2 个、≤640px 1 个且取消方形比例）。
+- 欢迎文字改为淡色强调色，不再使用深色主标题色。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 通过；本地 Chrome 无头截图确认主页布局。
+- 已 rsync `frontend/dist`、`frontend/src`、`README.md`、`change.log` 到云服务器 `~/quantumagentAPP`；
+  云端 `/` 返回 200，首页资源为 `index-IeuXAm5d.js` / `index-BdihwZ21.css`。
+## 2026-12-18 刷新不再强制回主页（v1.81）
+
+### Fixed
+- v1.80 把「恢复登录态」也当成进入应用，导致刷新后总回主页；现在只有新登录/注册成功才固定进主页。
+- 带令牌刷新只恢复登录态，页面落点保持应用默认值（对话页）；分子画板/轨迹深链仍由 `AppShell` 接管。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 通过。
+## 2026-12-18 淡色欢迎区 + 方角卡片 + 登录后首页（v1.80）
+
+### Changed
+- 主页欢迎区改成淡色渐变面板（跟随主题强调色），标题字重与颜色更柔和；功能引导文案保留。
+- 卡片、卡片图标和右上角箭头统一改成方角风格（4px 圆角），保留原有配色、悬浮反馈和 3/4/2/1 响应式列数。
+- 登录、注册成功以及带令牌恢复会话时，默认第一页固定为主页；分子画板/轨迹等深链仍由 `AppShell` 的 hash 守卫接管。
+- `authStore` 测试补充登录与恢复会话后 `homeOpen === true` 的断言。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 通过。
+## 2026-12-18 主页欢迎语与卡片布局优化（v1.79）
+
+### Changed
+- 主页顶栏不再重复显示「主页」标题；欢迎语提升为页面 `<h1>`，字号放大并按窗口宽度自适应（26–34px），下面补一行功能引导文案。
+- 功能卡片改为竖版磁贴：色系图标 + 功能标题 + 两行说明 + 右上角箭头，加入按功能配色的淡背景、悬浮描边/阴影；9 张卡片保持清晰分组。
+- 卡片布局改为常规桌面一排 3 个、超宽屏（≥1600px）一排 4 个，窄屏 2 个、手机 1 个。
+- `AppShell` 测试同步断言主页顶栏标题已移除。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过；`npm run build` 通过。
+## 2026-12-18 「使用日志」独立成左侧导航页面（v1.78）
+
+### Added
+- 左侧导航新增「使用日志」（`nav-usage-log`，放在「积分与倍率」之后）→ 打开独立页面 `UsageLogPage`
+  （`usage-log-page`）：顶部筛选条（关键字搜索 + 全部/消费/充值 + 记录数/累计消费/累计充值），
+  下方日志表（时间 / 类型 / 变动 / 余额，`usage-log-table`）。
+- `uiStore` 新增 `usageLogOpen` + `openUsageLog/closeUsageLog`（所有 `open*` 会清掉它）。
+- 顶栏标题、`inChatPage`、`AppShell` 画板守卫、命令面板（新增「使用日志」条目）、主页（新增卡片）同步适配。
+
+### Changed
+- 积分页（`CreditsSection`）移除 v1.77 的两列「使用日志」面板，恢复为整宽定价表；账本表整体搬到新页面。
+- i18n 新增 `nav.usageLog` / `usageLog.*` / `home.usageLog.desc`（zh/en/ja 同步）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 477 项通过（新增 UsageLogPage 3 项 + 导航 1 项）；`npm run build` 通过；
+  已 rsync dist 与源文件到云服务器并 Playwright 截图确认。
+## 2026-12-18 账本改为左侧「使用日志」（v1.77）
+
+### Changed
+- 积分页底部改成两列：**左边「使用日志」**（原账本表，`credits-log` 面板 + 标题「使用日志」），
+  右边「计费项」定价表（`credits-pricing`）；窄屏（≤960px）自动堆叠。
+- 账本表本身（`credits-ledger` 及 时间/类型/变动/余额 列）与空态文案不变；管理员区保持不变。
+- i18n 新增 `credits.ledger.title`：zh「使用日志」/ en「Usage log」/ ja「使用ログ」。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 473 项通过；`npm run build` 通过；已 rsync dist 与源文件到云服务器并 Playwright 截图确认。
+## 2026-12-18 主按钮风格统一 + 积分余额/积分消耗拆开（v1.76）
+
+### Changed
+- **主按钮风格统一**：删掉 `layout.css` 里「侧栏 / 会话面板 / 引导页主按钮改蓝（--shell-accent）」的覆写，
+  所有 `.btn--primary` 统一走全局 accent-cyan（与顶栏「+ 新对话」、设置页按钮一致）——
+  会话面板空态的「新建会话」不再单独是蓝色。
+- **积分余额与积分消耗分开**：
+  - 「积分余额」独立一块（`credits-balance`）：当前余额 + 积分使用倍率（`credits-multiplier-inline`）；
+  - 「积分消耗」按「模型调用分析」面板重做（`credits-usage`）：KPI 卡片（消费次数 / 累计消耗 /
+    平均单次消费 / 最大单笔消费 / 累计充值）+「消耗分布」卡片（柱状图 ↔ 面积图切换，`credits-usage-chart`）
+    +「积分消耗分析」卡片（消耗趋势 / 消耗次数分布 / 消耗次数排行 三个 tab，`credits-analysis`）。
+  - 图表沿用 `CreditsUsageChart`（`mode` / `embedded`），定价表、账本表、管理员区不变。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 473 项通过；`npm run build` 通过；已 rsync dist 与源文件到云服务器并 Playwright 截图确认。
+
+## 2026-12-18 积分消耗仪表盘 + 平台主页（v1.75）
+
+### Added
+- **平台主页**（`src/components/home/HomePage.tsx`）：点击侧栏左上产品名（`sidebar-workspace-home`）
+  进入；8 张功能卡片（对话 / 分子画板 / 分子轨迹 / 积分与倍率 / 硬件拓扑 / 任务 DAG /
+  量子金融 / 设置），点击直达对应页面。`uiStore` 新增 `homeOpen` + `openHome/closeHome`，
+  所有 `open*` 会清掉 `homeOpen`；顶栏标题/`inChatPage`、命令面板（新增「主页」条目）同步适配。
+- **积分消耗仪表盘**（`src/components/settings/CreditsDashboard.tsx`）：KPI 卡片组（积分余额 /
+  累计消费 / 累计充值 / 消费次数 / 积分使用倍率 / 平均单次消费）+ 分析面板（消耗趋势 /
+  消耗分布 / 消耗排行 三个 tab；趋势支持 面积图 ↔ 柱状图 切换，数据来自 `/me/credits` 账本）。
+  `CreditsUsageChart` 增加 `mode` / `embedded` 参数；原积分页的定价表、账本表与管理员区保持不变。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 473 项通过（新增 HomePage / 主页入口 / 仪表盘切换 7 项）；`npm run build` 通过；
+  已 rsync dist 与源文件到云服务器，Playwright 截图验证主页卡片与积分仪表盘。
+
+## 2026-12-18 侧栏「对话」图标换成对话气泡（v1.74）
+
+### Changed
+- 左侧导航「对话」原来和左上角工作区图标一样（四宫格 GridIcon）→ 换成圆角对话气泡
+  `ChatNavIcon`（气泡 + 三个点，16px 线条，与其它导航图标风格一致）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过；`npm run build` 通过；部署后截图确认新图标。
+
+## 2026-12-18 「让 Agent 解读结果」改为「Agent 解读」（v1.73）
+
+### Changed
+- `trajectory.askAgent` 文案：zh「Agent 解读」/ en「Agent interpret」/ ja「Agent 解釈」
+  （顶栏 🤖 图标的 tooltip 与 aria-label 同步）。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过；`npm run build` 通过；已部署 dist。
+
+## 2026-12-18 顶栏图标提示只留动作名（v1.72）
+
+### Changed
+- `data-tip` 从长解释（askAgentHint/deleteHint/clearHint）改为短名字：
+  「让 Agent 解读结果 / 删除此记录 / 清空旧记录 / 刷新」；同时去掉 `trajectory.askAgent` 的 🤖 前缀。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过；`npm run build` 通过。
+- 部署后 Playwright：hover 4 个图标 ::after content 分别为「让 Agent 解读结果 / 删除此记录 / 清空旧记录 / 刷新」。
+
+## 2026-12-17 顶栏图标统一为线条风 + hover 气泡提示（v1.71）
+
+### Changed
+- 轨迹页顶栏的 🤖 / 🧹 emoji 换成与其它顶栏图标一致的 15px 线条 SVG：
+  解读 = 机器人头（line），清空旧记录 = 列表 + ✕；删除 = 垃圾桶，刷新 = 环形箭头。
+- 顶栏图标按钮统一 `data-tip` + CSS 气泡：hover / focus-visible 在下方显示 tooltip
+  （`.topbar__icon[data-tip]:hover::after`），去掉原生 title 避免双提示；
+  覆盖 搜索 / 通知 / 会话收纳 / 刷新 / 解读 / 删除 / 清空。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过；`npm run build` 通过。
+- 部署后 Playwright：hover 解读图标出现气泡提示；图标均为线条风。
+
+## 2026-12-17 轨迹页三个动作也进顶栏图标组（v1.70）
+
+### Changed
+- 「清空旧记录 / 让 Agent 解读结果 / 删除此记录」从页内移到顶栏图标组（与 v1.69 的刷新图标并列）：
+  顶栏依次 🤖 解读、🗑 删除此记录、🧹 清空旧记录、↻ 刷新；带 title/aria-label 与 disabled 状态。
+- 实现：uiStore 新增 `trajOps`（TrajectoryPage 用 effect 注册 canClear/canInterpret/canDelete + 三个回调，
+  卸载时置 null）；TopBar 读 `trajOps` 渲染图标。页内原按钮与 `trajectory-page__actions` / `trajectory-detail__actions` 删除。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过（TrajectoryPage 测试改为同时渲染 TopBar）；`npm run build` 通过。
+- 部署后 Playwright：轨迹页顶栏 interpret-molecule/delete-run/clear-trajectories/refresh 各 1，页内无按钮。
+
+## 2026-12-17 轨迹页：删「返回对话」+ 按钮美化 + 刷新图标进顶栏（v1.69）
+
+### Changed
+- 删除轨迹页头部「← 返回对话」按钮（左侧导航可切回对话）；页头「刷新」按钮也删掉，
+  改为顶栏图标 `topbar-trajectories-refresh`（仅轨迹页显示），点击 `bumpTrajRefresh()` 自增
+  `trajRefreshNonce` 触发 TrajectoryPage 重新加载。
+- 按钮美化：新增 `.traj-btn` 胶囊样式（清空旧记录=危险柔和；让 Agent 解读结果=青色柔和；
+  删除此记录=危险柔和），「清空旧记录」加图标。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 466 项通过；`npm run build` 通过。
+- 部署后 Playwright：轨迹页 topbar-trajectories-refresh=1、close-trajectories=0、clear-trajectories=1；截图确认胶囊按钮。
+
+## 2026-12-17 量子金融箭头删除（v1.68）
+
+### Changed
+- 子项已无条件常驻，量子金融条目的「⌄」箭头不再有意义 → 删除 `sidebar-nav__chevron`。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 464 项通过；`npm run build` 通过。
+- 部署后 Playwright：`.sidebar-nav__chevron` = 0，`finance-subnav` = 1。
+
+## 2026-12-17 量子金融子卡片「字面意义一直展开」（v1.67）
+
+### Changed
+- 之前只在 `financePageOpen` 时展开子卡片（刷新回对话页就收起）。现在 `finance-subnav`
+  无条件渲染：不管在哪个页面都能看到量子金融 6 个子项（chevron 一直向下，aria-expanded 恒 true）。
+- 未进入量子金融时直接点子项 → `openFinancePage(route.path)` 直接进对应子页。
+  已进入时点击 ─ 正常切子页；子项高亮只在 `financePageOpen && financePath===path` 时生效。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 464 项通过；`npm run build` 通过。
+- 部署后 Playwright：新开页面（对话页）子卡片就在（1）；点「量子金融」后仍是 1；再点仍 1。
+
+## 2026-12-17 量子金融子卡片恢复「一直展开」（v1.66）
+
+### Changed
+- 取消 v1.65 的「再点收起」：量子金融子卡片在 `financePageOpen` 时始终展开（恢复 v1.60 行为）；
+  在子页点「量子金融」仍回首页。其它 v1.65 改动（删 ☰、删画板顶栏、跨页进画板修复）保留。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 463 项通过；`npm run build` 通过。
+- 部署后 Playwright：点「量子金融」3 次，子卡片始终为 1。
+
+## 2026-12-17 删顶栏三横线 / 删「把结构发给 Agent」/ 量子金融子卡片可收起（v1.65）
+
+### Changed
+- 顶栏左侧的 ☰（`toggle-sidebar`）删除——侧栏收纳已由工作区图标承担。
+- 分子画板自带的顶栏整条移除（embedded 模式下只剩「把结构发给 Agent」按钮），
+  删除 `molecule-studio/components/layout/TopBar.tsx` 与其测试，标签栏直接接在平台顶栏下。
+- 量子金融子卡片改为可点击切换：进入量子金融自动展开（`financeSubnavOpen: true`），
+  再点「量子金融」收起子卡片（页面仍在），再点重新展开并回首页。
+- 顺手修：在其它页面（设置/量子金融等）点「分子画板」进不去——nav-studio 先关掉当前页再设 hash。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 463 项通过；`npm run build` 通过。
+- 部署后 Playwright：无 toggle-sidebar；量子金融 3 连点 subnav 1→0→1；画板无 studio-send-to-chat / 画板顶栏；
+  从量子金融点「分子画板」可进入。
+
+## 2026-12-17 会话收纳并入顶栏 / 侧栏到顶 / 删「全部 Agent」（v1.62–v1.64）
+
+### Changed
+- v1.62：顶栏图标组新增「会话列表收纳」按钮（`chat-topbar-conversation-toggle`，仅对话页）：
+  点击切换 `conversationPanelOpen`（原会话面板头部的「›」已删），aria-pressed 高亮。
+- v1.63：左侧工作区名改为产品名「QuantumAgent · 异构量子智能体平台」（原显示租户名），
+  顶栏不再重复显示产品名；工作区名过宽时按空格折两行（word-break: keep-all）。
+- v1.64：LangSmith 布局——侧栏整列到顶（工作区名在侧栏顶部），顶栏只在右侧内容区、
+  用侧栏 border-right 与左边分开（`.app-body` / `.app-content` / `.app-main` 结构调整）；
+  删除顶栏「全部 Agent」下拉按钮。
+
+### Validation
+- 前端 `tsc -b`、`vitest run` 467 项通过；`npm run build` 通过。
+- 部署后 Playwright：顶栏无「全部 Agent」；收纳按钮切换会话面板（1→0）；侧栏到顶 + 顶栏分开；
+  对话页/设置页/分子画板页布局正常；会话面板无「新建 / 收起」按钮。
+
 ## 2026-12-17 全局搜索命令面板 + 积分通知 + 会话面板删按钮（v1.61）
 
 ### Added

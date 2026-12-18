@@ -13,6 +13,8 @@ export interface ExportMenuProps {
   current: BoardSnapshot | null;
   code: string;
   disabled?: boolean;
+  /** icon = 平台顶栏图标按钮；button = 工作台内文字按钮。 */
+  variant?: 'button' | 'icon';
 }
 const choices: ReadonlyArray<{ format: ExportFormat; label: string }> = [
   { format: 'xyz', label: '3D XYZ' },
@@ -22,7 +24,7 @@ const choices: ReadonlyArray<{ format: ExportFormat; label: string }> = [
 ];
 
 /** 用同一个序列化边界推导可用性和实际下载内容，避免按钮误导。 */
-export function ExportMenu({ current, code, disabled = false }: ExportMenuProps) {
+export function ExportMenu({ current, code, disabled = false, variant = 'button' }: ExportMenuProps) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -82,12 +84,16 @@ export function ExportMenu({ current, code, disabled = false }: ExportMenuProps)
     <div className="studio-export" ref={root}>
       <button
         type="button"
-        className="btn"
+        className={variant === 'icon' ? 'topbar__icon' : 'btn'}
         ref={trigger}
         disabled={disabled || availability.every((choice) => !!choice.error)}
+        aria-label="下载分子"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
+        data-testid="studio-download"
+        data-tip={variant === 'icon' ? '下载分子' : undefined}
+        title={variant === 'icon' ? '下载分子' : undefined}
         onClick={() => {
           setOpen((value) => !value);
           setError(null);
@@ -99,7 +105,14 @@ export function ExportMenu({ current, code, disabled = false }: ExportMenuProps)
           }
         }}
       >
-        下载分子
+        {variant === 'icon' ? (
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2v8M8 10l3-3M8 10 5 7" fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className="svg-stroke-current" />
+            <path d="M2.8 11.6v1.2h10.4v-1.2" fill="none" strokeWidth="1.4" strokeLinecap="round" className="svg-stroke-current" />
+          </svg>
+        ) : (
+          '下载分子'
+        )}
       </button>
       {open && !disabled && (
         <div

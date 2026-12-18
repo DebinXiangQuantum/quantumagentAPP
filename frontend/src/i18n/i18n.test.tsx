@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { DICTIONARIES, translate } from './index';
 import { useUiStore } from '../store/uiStore';
-import { TopBar } from '../components/layout/TopBar';
+import { SessionSidebar } from '../components/layout/SessionSidebar';
 
 describe('i18n 字典契约', () => {
   it('zh / en / ja 三字典 key 集合完全一致', () => {
@@ -97,8 +97,9 @@ describe('语言切换（组件级）', () => {
     useUiStore.getState().resetForTest();
   });
 
-  it('切换 EN/JA 后 TopBar 产品名与检查器 Tab 文案即时变化', () => {
-    const view = render(<TopBar />);
+  it('切换 EN/JA 后侧栏产品名文案即时变化', () => {
+    // v1.63：产品名从顶栏移到左侧工作区名（SessionSidebar）
+    const view = render(<SessionSidebar />);
     expect(screen.getByText('QuantumAgent · 异构量子智能体平台')).toBeInTheDocument();
 
     act(() => {

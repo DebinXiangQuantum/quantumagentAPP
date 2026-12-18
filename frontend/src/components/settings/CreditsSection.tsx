@@ -3,6 +3,7 @@
  *
  * 职责：
  *  - 显示当前租户余额 + 定价表（对话/CPU/GPU/真机）=（GET /me/credits）；
+ *  - 仪表盘面板（CreditsDashboard）：KPI 卡片 + 趋势/分布/排行图表；
  *  - 显示最近账本（charge 消费 / topup 充值）；
  *  - admin 追加「全部租户余额总览」+ 给指定租户充值（GET /admin/credits、POST …/topup）；
  *  - admin 可随时调整全局积分使用倍率（PUT /admin/credits/multiplier），
@@ -13,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApi } from '../../api';
 import { useTranslate } from '../../i18n';
 import type { AdminCredits, MyCredits } from '../../types/domain';
-import { CreditsUsageChart } from './CreditsUsageChart';
+import { CreditsDashboard } from './CreditsDashboard';
 
 function fmt(n: number): string {
   return (Math.round(n * 1000) / 1000).toLocaleString('zh-CN');
@@ -95,12 +96,6 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
   };
 
   const pricing = mine?.pricing;
-  const consumed = mine
-    ? mine.ledger.filter((e) => e.amount < 0).reduce((sum, e) => sum + Math.abs(e.amount), 0)
-    : 0;
-  const topped = mine
-    ? mine.ledger.filter((e) => e.amount > 0).reduce((sum, e) => sum + e.amount, 0)
-    : 0;
 
   return (
     <section className="settings-section" data-testid="credits-section">
@@ -111,33 +106,7 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
       {loading ? <p className="settings-hint">{t('credits.loading')}</p> : null}
       {error ? <div className="settings-inline-error" role="alert">{error}</div> : null}
 
-      {mine ? (
-        <div className="credits-balance" data-testid="credits-balance">
-          <span className="credits-balance__label">{t('credits.balance')}</span>
-          <span className="credits-balance__amount mono">
-            {fmt(mine.balance)} {pricing?.currency ?? '积分'}
-          </span>
-        </div>
-      ) : null}
-
-      {mine ? (
-        <div className="credits-usage" data-testid="credits-usage">
-          <span className="credits-usage__title">{t('credits.usage.title')}</span>
-          <span className="credits-usage__item">
-            {t('credits.usage.consumed')}: <b className="mono credits-neg">{fmt(consumed)}</b>
-          </span>
-          <span className="credits-usage__item">
-            {t('credits.usage.topped')}: <b className="mono credits-pos">{fmt(topped)}</b>
-          </span>
-          {pricing ? (
-            <span className="credits-usage__item" data-testid="credits-multiplier-inline">
-              {t('credits.multiplier.label')}: <b className="mono">{fmt(pricing.multiplier)}×</b>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {mine ? <CreditsUsageChart ledger={mine.ledger} /> : null}
+      {mine ? <CreditsDashboard mine={mine} /> : null}
 
       {pricing ? (
         <table className="settings-table credits-pricing" data-testid="credits-pricing">
@@ -159,33 +128,6 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
             </tr>
           </tbody>
         </table>
-      ) : null}
-
-      {mine && mine.ledger.length > 0 ? (
-        <table className="settings-table credits-ledger" data-testid="credits-ledger">
-          <thead>
-            <tr>
-              <th>{t('credits.col.time')}</th>
-              <th>{t('credits.col.kind')}</th>
-              <th>{t('credits.col.amount')}</th>
-              <th>{t('credits.col.after')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mine.ledger.slice(0, 20).map((e) => (
-              <tr key={e.id} data-testid={`credit-entry-${e.id}`}>
-                <td className="mono truncate">{e.ts.replace('T', ' ').slice(0, 19)}</td>
-                <td>{t(`credits.kind.${e.kind === 'topup' ? 'topup' : 'charge'}`)}</td>
-                <td className={`mono ${e.amount >= 0 ? 'credits-pos' : 'credits-neg'}`}>
-                  {e.amount >= 0 ? '+' : ''}{fmt(e.amount)}
-                </td>
-                <td className="mono">{fmt(e.balance_after)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : mine ? (
-        <p className="settings-hint">{t('credits.ledger.empty')}</p>
       ) : null}
 
       {admin && adminData ? (

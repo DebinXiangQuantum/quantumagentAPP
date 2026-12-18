@@ -124,6 +124,42 @@
   background: var(--bg-elevated);
   color: var(--text-primary);
 }
+/* v1.71：顶栏图标统一的 hover 提示（data-tip → 气泡） */
+.topbar__icon {
+  position: relative;
+}
+.topbar__icon[data-tip]:hover::after,
+.topbar__icon[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  padding: 4px var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+}
+.topbar__icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.topbar__icon:disabled:hover {
+  background: transparent;
+  color: var(--text-secondary);
+}
+/* v1.62：会话列表收纳按钮=切换会话面板开合，开启态高亮 */
+.topbar__icon[aria-pressed='true'] {
+  color: var(--accent-cyan);
+  background: var(--bg-elevated);
+}
 /* v1.61：顶栏「通知」= 积分余额 + 最近积分变动（账本）弹层 */
 .topbar__notif {
   position: absolute;
@@ -336,7 +372,9 @@
 
 /* ============ 三栏主体 ============ */
 /* v1.24：常驻左侧导航 + 主区（单页切换），不再有右侧检查器列 */
-.app-main {
+/* v1.64：LangSmith 布局——侧栏整列到顶（工作区名在侧栏顶部），顶栏只在右侧内容区，
+   顶栏与左侧侧栏用 sidebar 的 border-right 分开 */
+.app-body {
   flex: 1;
   display: grid;
   grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
@@ -344,8 +382,26 @@
   /* v1.55：收/展时列宽平滑过渡，衔接连贯 */
   transition: grid-template-columns var(--motion-panel) var(--ease-out);
 }
-.app-main--sidebar-collapsed {
+.app-body--sidebar-collapsed {
   grid-template-columns: var(--shell-sidebar-rail-width) minmax(0, 1fr);
+}
+.app-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-main > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* ============ 会话侧栏 ============ */
@@ -736,8 +792,8 @@
 
 /* ============ 断点 <960px：侧栏抽屉化 ============ */
 @media (max-width: 959px) {
-  .app-main,
-  .app-main--sidebar-collapsed {
+  .app-body,
+  .app-body--sidebar-collapsed {
     grid-template-columns: minmax(0, 1fr);
   }
   .inspector-page,
@@ -897,19 +953,7 @@
   background: var(--bg-base);
 }
 
-/* 外壳内主按钮跟随蓝色强调（新建会话 / 引导页「新对话」） */
-.session-sidebar .btn--primary,
-.conversation-panel .btn--primary,
-.chat-hero-actions .btn--primary {
-  background: var(--shell-accent);
-  border-color: var(--shell-accent);
-  color: #fff;
-}
-.session-sidebar .btn--primary:hover,
-.conversation-panel .btn--primary:hover,
-.chat-hero-actions .btn--primary:hover {
-  filter: brightness(0.95);
-}
+/* v1.76：主按钮统一跟随全局 .btn--primary（accent-cyan），不再在侧栏/会话面板里改蓝。 */
 
 /* 顶栏居中页面标题 */
 .topbar__title {
@@ -924,6 +968,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  min-height: var(--topbar-height);
   padding: var(--space-12) var(--space-12) var(--space-8);
 }
 .sidebar-workspace__avatar {
@@ -959,6 +1004,11 @@
   font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary);
+  /* v1.64：产品名较长，按空格折两行（「QuantumAgent ·」/「异构量子智能体平台」） */
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 /* 侧栏导航列表（v1.53：flex:1 → 设置/用户行被推到侧栏最底部） */
@@ -1213,3 +1263,140 @@
   color: var(--shell-accent);
   background: var(--shell-accent-soft);
 }
+
+/* ============ v1.75：平台主页（点击侧栏产品名进入） ============ */
+.home-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: var(--space-24, 24px) clamp(20px, 4vw, 56px) 40px;
+}
+.home-page__header {
+  position: relative;
+  margin-bottom: var(--space-24, 24px);
+  padding: 18px 20px 18px 22px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  background: linear-gradient(120deg, var(--bg-elevated), var(--bg-surface));
+}
+.home-page__header::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  background: var(--shell-accent, var(--accent-cyan));
+}
+/* v1.83：欢迎文字改成中性柔和灰，不用刺眼的淡蓝 */
+.home-page__greeting {
+  margin: 0;
+  font-size: clamp(24px, 2.1vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--text-primary) 68%, var(--bg-surface));
+  line-height: 1.25;
+}
+.home-page__subtitle {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+/* v1.82：默认一排 4 个方块，窄屏 3/2/1 个 */
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1400px) {
+  .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .home-grid { grid-template-columns: 1fr; }
+}
+.home-card {
+  --home-tone: var(--shell-accent, var(--accent-cyan));
+  --home-tone-soft: var(--shell-accent-soft);
+  position: relative;
+  overflow: hidden;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, var(--home-tone-soft), transparent 58%),
+    var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.home-card--blue   { --home-tone: #3b82f6; --home-tone-soft: rgba(59, 130, 246, 0.10); }
+.home-card--teal   { --home-tone: #14b8a6; --home-tone-soft: rgba(20, 184, 166, 0.10); }
+.home-card--violet { --home-tone: #8b5cf6; --home-tone-soft: rgba(139, 92, 246, 0.10); }
+.home-card--amber  { --home-tone: #d97706; --home-tone-soft: rgba(217, 119, 6, 0.10); }
+.home-card--green  { --home-tone: #16a34a; --home-tone-soft: rgba(22, 163, 74, 0.10); }
+.home-card--orange { --home-tone: #ea580c; --home-tone-soft: rgba(234, 88, 12, 0.10); }
+.home-card--pink   { --home-tone: #db2777; --home-tone-soft: rgba(219, 39, 119, 0.10); }
+.home-card--gray   { --home-tone: #64748b; --home-tone-soft: rgba(100, 116, 139, 0.10); }
+.home-card:hover,
+.home-card:focus-visible {
+  border-color: color-mix(in srgb, var(--home-tone) 55%, var(--border-default));
+  background:
+    linear-gradient(180deg, var(--home-tone-soft), transparent 62%),
+    var(--bg-elevated);
+  box-shadow: 0 8px 18px -12px var(--home-tone);
+  transform: translateY(-2px);
+  outline: none;
+}
+.home-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--home-tone);
+}
+.home-card__title {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .home-card { height: 120px; }
+}
+/* 侧栏工作区名作为「回主页」按钮 */
+.sidebar-workspace__name--btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+.sidebar-workspace__name--btn:hover { color: var(--shell-accent, var(--accent-cyan)); }
+.sidebar-workspace--active .sidebar-workspace__name { color: var(--shell-accent, var(--accent-cyan)); }
