@@ -213,6 +213,12 @@ export const ja: Record<string, string> = {
   // —— DAG ——
   'dag.list.title': 'タスク一覧',
   'dag.list.hint': 'タスクをクリックすると完全な DAG を表示します',
+  'dag.list.search': 'タスク名または ID で検索',
+  'dag.list.noMatch': '一致するタスクがありません',
+  'dag.list.total': '全 {n} 件',
+  'dag.list.prev': '前へ',
+  'dag.list.next': '次へ',
+  'dag.list.page': '{page} / {pages} ページ',
   'dag.list.steps': '{n} ステップ',
   'dag.list.succeeded': '{n} 成功',
   'dag.list.failed': '{n} 失敗',

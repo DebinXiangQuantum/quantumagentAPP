@@ -215,6 +215,12 @@ export const zh: Record<string, string> = {
   // —— DAG ——
   'dag.list.title': '任务列表',
   'dag.list.hint': '点击任务查看完整 DAG',
+  'dag.list.search': '搜索任务名称或 ID',
+  'dag.list.noMatch': '没有匹配的任务',
+  'dag.list.total': '共 {n} 个任务',
+  'dag.list.prev': '上一页',
+  'dag.list.next': '下一页',
+  'dag.list.page': '第 {page} / {pages} 页',
   'dag.list.steps': '{n} 个步骤',
   'dag.list.succeeded': '{n} 成功',
   'dag.list.failed': '{n} 失败',

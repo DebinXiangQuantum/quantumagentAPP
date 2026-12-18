@@ -4,7 +4,7 @@
  * node kind gpu=accent-cyan qpu=accent-violet cpu=text-secondary。
  */
 
-/* 任务列表：一行最多三张卡片；点进任务后 DAG 独占整行（.dag-detail）。
+/* 任务列表：自适应方卡 + 搜索/分页；点进任务后 DAG 独占整行（.dag-detail）。
    列表卡片不含画布，不会再被固定尺寸挤成横向滚动。 */
 .inspector-panel__dags {
   display: grid;
@@ -15,7 +15,9 @@
 }
 .inspector-panel__dags > .inspector-panel__actions,
 .inspector-panel__dags > .inspector-panel__error,
-.inspector-panel__dags > .dag-list__head {
+.inspector-panel__dags > .dag-list__head,
+.inspector-panel__dags > .dag-list__empty,
+.inspector-panel__dags > .dag-list__pager {
   grid-column: 1 / -1;
 }
 /* 侧栏检查器窄容器兜底：永远单列 */
@@ -35,6 +37,33 @@
   font-weight: 600;
 }
 .dag-list__hint {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.dag-list__search {
+  width: min(280px, 100%);
+  margin-left: auto;
+  flex-shrink: 1;
+}
+.dag-list__empty {
+  margin: 0;
+  padding: var(--space-24);
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+}
+.dag-list__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  padding-top: var(--space-4);
+}
+.dag-list__total,
+.dag-list__page {
   color: var(--text-secondary);
   font-size: var(--fs-caption);
 }

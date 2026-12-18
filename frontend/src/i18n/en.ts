@@ -213,6 +213,12 @@ export const en: Record<string, string> = {
   // —— DAG ——
   'dag.list.title': 'Task list',
   'dag.list.hint': 'Click a task to view its full DAG',
+  'dag.list.search': 'Search task name or ID',
+  'dag.list.noMatch': 'No matching tasks',
+  'dag.list.total': '{n} tasks',
+  'dag.list.prev': 'Previous',
+  'dag.list.next': 'Next',
+  'dag.list.page': 'Page {page} / {pages}',
   'dag.list.steps': '{n} steps',
   'dag.list.succeeded': '{n} succeeded',
   'dag.list.failed': '{n} failed',

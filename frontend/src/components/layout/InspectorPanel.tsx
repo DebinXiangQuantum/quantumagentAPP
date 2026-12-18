@@ -20,6 +20,9 @@ import { useTranslate } from '../../i18n';
 import { formatRelativeTime } from '../../utils/format';
 import type { Task } from '../../types/domain';
 
+/** 任务列表每页上限：宽屏两行方卡，避免长页面下拉。 */
+const TASK_PAGE_SIZE = 10;
+
 export const INSPECTOR_TABS: ReadonlyArray<{ id: InspectorTab; key: string }> = [
   { id: 'hardware', key: 'inspector.tab.hardware' },
   { id: 'dag', key: 'inspector.tab.dag' },
@@ -45,6 +48,8 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
   const [cancelError, setCancelError] = useState<string | null>(null);
   /** 任务 DAG 子页：null = 任务列表；非 null = 该任务专属 DAG 详情。 */
   const [selectedDagTaskId, setSelectedDagTaskId] = useState<string | null>(null);
+  const [taskQuery, setTaskQuery] = useState('');
+  const [taskPage, setTaskPage] = useState(1);
 
   // 当前会话的任务优先；无则展示全部（跨会话可观察）
   const scopedTasks = activeCid
@@ -52,6 +57,15 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
     : [];
   const visibleTasks = scopedTasks.length > 0 ? scopedTasks : tasks;
   const selectedTask = visibleTasks.find((tk) => tk.id === selectedDagTaskId) ?? null;
+  const query = taskQuery.trim().toLowerCase();
+  const filteredTasks = query
+    ? visibleTasks.filter(
+        (tk) => tk.name.toLowerCase().includes(query) || tk.id.toLowerCase().includes(query),
+      )
+    : visibleTasks;
+  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / TASK_PAGE_SIZE));
+  const page = Math.min(taskPage, totalPages);
+  const pagedTasks = filteredTasks.slice((page - 1) * TASK_PAGE_SIZE, page * TASK_PAGE_SIZE);
 
   // 任务被清空/切换会话后自动回到列表，避免停留在不存在的任务详情
   useEffect(() => {
@@ -167,8 +181,23 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
               <div className="dag-list__head">
                 <h3 className="dag-list__title">{t('dag.list.title')}</h3>
                 <span className="dag-list__hint">{t('dag.list.hint')}</span>
+                <input
+                  type="search"
+                  className="input dag-list__search"
+                  data-testid="dag-search"
+                  value={taskQuery}
+                  placeholder={t('dag.list.search')}
+                  aria-label={t('dag.list.search')}
+                  onChange={(e) => {
+                    setTaskQuery(e.target.value);
+                    setTaskPage(1);
+                  }}
+                />
               </div>
-              {visibleTasks.map((task) => {
+              {pagedTasks.length === 0 ? (
+                <p className="dag-list__empty">{t('dag.list.noMatch')}</p>
+              ) : null}
+              {pagedTasks.map((task) => {
                 const succeeded = task.steps.filter((s) => s.status === 'succeeded').length;
                 const failed = task.steps.filter((s) => s.status === 'failed').length;
                 return (
@@ -197,6 +226,32 @@ export function InspectorBody(props: { tab: InspectorTab }): JSX.Element {
                   </button>
                 );
               })}
+              <div className="dag-list__pager">
+                <span className="dag-list__total">
+                  {t('dag.list.total', { n: filteredTasks.length })}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  data-testid="dag-page-prev"
+                  disabled={page <= 1}
+                  onClick={() => setTaskPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('dag.list.prev')}
+                </button>
+                <span className="dag-list__page mono" data-testid="dag-page-info">
+                  {t('dag.list.page', { page, pages: totalPages })}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  data-testid="dag-page-next"
+                  disabled={page >= totalPages}
+                  onClick={() => setTaskPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  {t('dag.list.next')}
+                </button>
+              </div>
             </>
           )}
         </div>

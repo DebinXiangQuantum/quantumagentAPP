@@ -52,4 +52,40 @@ describe('InspectorPanel task history', () => {
     fireEvent.click(screen.getByTestId('dag-back-list'));
     expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(3);
   });
+
+  it('搜索框按任务名称/ID 过滤', () => {
+    render(<InspectorPanel />);
+    const input = screen.getByTestId('dag-search') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'VQE' } });
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(1);
+    expect(screen.getByTestId('dag-task-t-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('dag-task-t-2')).toBeNull();
+
+    fireEvent.change(input, { target: { value: 't-2' } });
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(1);
+    expect(screen.getByTestId('dag-task-t-2')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 't-1' } });
+    expect(screen.getByTestId('dag-task-t-1')).toBeInTheDocument();
+  });
+
+  it('任务超过一页时分页展示，每页最多 10 个', () => {
+    const base = useAppStore.getState().tasks[0];
+    useAppStore.setState({
+      tasks: Array.from({ length: 12 }, (_, i) => ({
+        ...base,
+        id: `bulk-${i}`,
+        name: `bulk-task-${i}`,
+      })),
+    });
+    render(<InspectorPanel />);
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(10);
+    expect(screen.getByTestId('dag-page-info')).toHaveTextContent('第 1 / 2 页');
+    expect(screen.getByTestId('dag-page-prev')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('dag-page-next'));
+    expect(screen.getAllByTestId(/^dag-task-/)).toHaveLength(2);
+    expect(screen.getByTestId('dag-page-info')).toHaveTextContent('第 2 / 2 页');
+    expect(screen.getByTestId('dag-page-next')).toBeDisabled();
+  });
 });
