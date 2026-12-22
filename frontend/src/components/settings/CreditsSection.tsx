@@ -109,25 +109,57 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
       {mine ? <CreditsDashboard mine={mine} /> : null}
 
       {pricing ? (
-        <table className="settings-table credits-pricing" data-testid="credits-pricing">
-          <thead>
-            <tr>
-              <th>{t('credits.col.item')}</th>
-              <th>{t('credits.col.price')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>{t('credits.price.chat')}</td><td className="mono">{pricing.points_per_1k_tokens} / 1k tokens</td></tr>
-            <tr><td>{t('credits.price.cpu')}</td><td className="mono">{pricing.points_per_cpu_second} / s</td></tr>
-            <tr><td>{t('credits.price.gpu')}</td><td className="mono">{pricing.points_per_gpu_second} / s</td></tr>
-            <tr><td>{t('credits.price.qpu')}</td><td className="mono">{pricing.points_per_qpu_shot} / shot</td></tr>
-            <tr><td>{t('credits.price.qpuMin')}</td><td className="mono">{pricing.min_qpu_charge} / 次</td></tr>
-            <tr data-testid="credits-price-multiplier">
-              <td>{t('credits.price.multiplier')}</td>
-              <td className="mono">{fmt(pricing.multiplier)}×</td>
-            </tr>
-          </tbody>
-        </table>
+        <section className="credits-pricing" data-testid="credits-pricing">
+          <header className="credits-pricing__header">
+            <h4 className="credits-pricing__title">{t('credits.pricing.title')}</h4>
+            <span className="credits-pricing__note">{t('credits.pricing.note')}</span>
+          </header>
+          <div className="credits-pricing__grid">
+            <div className="credits-price-card credits-price-card--chat">
+              <span className="credits-price-card__icon" aria-hidden="true">✦</span>
+              <span className="credits-price-card__label">{t('credits.price.chat')}</span>
+              <span className="credits-price-card__value mono">
+                {pricing.points_per_1k_tokens} <small>{t('credits.pricing.unit.tokens')}</small>
+              </span>
+            </div>
+            <div className="credits-price-card credits-price-card--cpu">
+              <span className="credits-price-card__icon" aria-hidden="true">▣</span>
+              <span className="credits-price-card__label">{t('credits.price.cpu')}</span>
+              <span className="credits-price-card__value mono">
+                {pricing.points_per_cpu_second} <small>{t('credits.pricing.unit.second')}</small>
+              </span>
+            </div>
+            <div className="credits-price-card credits-price-card--gpu">
+              <span className="credits-price-card__icon" aria-hidden="true">◇</span>
+              <span className="credits-price-card__label">{t('credits.price.gpu')}</span>
+              <span className="credits-price-card__value mono">
+                {pricing.points_per_gpu_second} <small>{t('credits.pricing.unit.second')}</small>
+              </span>
+            </div>
+            <div className="credits-price-card credits-price-card--qpu">
+              <span className="credits-price-card__icon" aria-hidden="true">◎</span>
+              <span className="credits-price-card__label">{t('credits.price.qpu')}</span>
+              <span className="credits-price-card__value mono">
+                {pricing.points_per_qpu_shot} <small>{t('credits.pricing.unit.shot')}</small>
+              </span>
+            </div>
+            <div className="credits-price-card credits-price-card--qpu-min">
+              <span className="credits-price-card__icon" aria-hidden="true">⌁</span>
+              <span className="credits-price-card__label">{t('credits.price.qpuMin')}</span>
+              <span className="credits-price-card__value mono">
+                {pricing.min_qpu_charge} <small>{t('credits.pricing.unit.run')}</small>
+              </span>
+            </div>
+            <div
+              className="credits-price-card credits-price-card--multiplier"
+              data-testid="credits-price-multiplier"
+            >
+              <span className="credits-price-card__icon" aria-hidden="true">×</span>
+              <span className="credits-price-card__label">{t('credits.price.multiplier')}</span>
+              <span className="credits-price-card__value mono">{fmt(pricing.multiplier)}×</span>
+            </div>
+          </div>
+        </section>
       ) : null}
 
       {admin && adminData ? (

@@ -838,3 +838,85 @@
   padding: var(--space-8) var(--space-16);
   overflow-x: auto;
 }
+
+/* ============ 计费单价卡片（替代原表格，突出单项价格） ============ */
+.credits-pricing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.credits-pricing__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+.credits-pricing__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.credits-pricing__note {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.credits-pricing__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+.credits-price-card {
+  --card-accent: var(--accent-cyan);
+  --card-tint: color-mix(in srgb, var(--accent-cyan) 8%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--border-default);
+  border-top: 2px solid var(--card-accent);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--card-tint), var(--bg-surface) 70%);
+  box-shadow: var(--shadow-1);
+}
+.credits-price-card--chat { --card-accent: #3b82f6; --card-tint: color-mix(in srgb, #3b82f6 8%, transparent); }
+.credits-price-card--cpu { --card-accent: var(--accent-cyan); }
+.credits-price-card--gpu { --card-accent: #8b5cf6; --card-tint: color-mix(in srgb, #8b5cf6 8%, transparent); }
+.credits-price-card--qpu { --card-accent: var(--warning); --card-tint: color-mix(in srgb, var(--warning) 8%, transparent); }
+.credits-price-card--qpu-min { --card-accent: var(--danger); --card-tint: color-mix(in srgb, var(--danger) 8%, transparent); }
+.credits-price-card--multiplier { --card-accent: var(--success); --card-tint: color-mix(in srgb, var(--success) 8%, transparent); }
+.credits-price-card__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--card-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+.credits-price-card__label {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+.credits-price-card__value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.credits-price-card__value small {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+@media (max-width: 960px) {
+  .credits-pricing__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .credits-pricing__grid { grid-template-columns: minmax(0, 1fr); }
+}
