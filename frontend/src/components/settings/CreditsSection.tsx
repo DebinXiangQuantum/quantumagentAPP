@@ -139,6 +139,7 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
         </button>
       </div>
 
+      <div className="credits-view-panel" data-testid="credits-view-panel">
       {view === 'usage' ? (
         <>
           {mine ? <CreditsDashboard mine={mine} /> : null}
@@ -277,6 +278,7 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
       ) : null}
         </>
       )}
+      </div>
     </section>
   );
 }

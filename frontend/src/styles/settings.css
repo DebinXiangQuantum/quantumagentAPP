@@ -922,6 +922,16 @@
 }
 
 /* ============ 积分页两个视图切换卡片 ============ */
+.credits-view-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 760px;
+  margin-top: var(--space-12);
+}
+.credits-view-panel > * {
+  width: 100%;
+}
 .credits-view-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

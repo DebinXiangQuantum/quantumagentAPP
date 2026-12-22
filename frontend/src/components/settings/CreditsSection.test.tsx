@@ -10,6 +10,7 @@ describe('CreditsSection', () => {
 
   it('普通用户：两个视图卡片可切换，余额与定价表分别可见', async () => {
     render(<CreditsSection />);
+    expect(screen.getByTestId('credits-view-panel')).toBeInTheDocument();
     const bal = await screen.findByTestId('credits-balance');
     expect(bal.textContent).toContain('1,000');
     expect(screen.queryByTestId('credits-pricing')).toBeNull();
