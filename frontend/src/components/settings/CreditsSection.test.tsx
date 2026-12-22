@@ -17,6 +17,8 @@ describe('CreditsSection', () => {
 
     fireEvent.click(screen.getByTestId('credits-tab-pricing'));
     expect(await screen.findByTestId('credits-pricing')).toBeInTheDocument();
+    expect(screen.getByTestId('credits-model-rates')).toBeInTheDocument();
+    expect(screen.getByTestId('credits-model-rate-glm-5.3-flash').textContent).toContain('0.6×');
     expect(screen.getByTestId('credits-tab-pricing')).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByTestId('credits-tab-usage'));
     expect(screen.getByTestId('credits-dashboard')).toBeInTheDocument();
@@ -24,20 +26,21 @@ describe('CreditsSection', () => {
     expect(screen.queryByTestId('credits-admin')).toBeNull();
   });
 
-  it('管理员：可随时调整积分使用倍率并立即影响定价表', async () => {
+  it('管理员：可按 AI 调整对话倍率并立即影响模型单价', async () => {
     setApi(createFakeApi({ tenantRole: 'admin' }));
     render(<CreditsSection admin />);
     fireEvent.click(screen.getByTestId('credits-tab-pricing'));
-    const input = await screen.findByTestId('credits-multiplier-input');
+    const input = await screen.findByTestId('credits-model-multiplier-input-glm-5.3');
     expect((input as HTMLInputElement).value).toBe('1');
 
     fireEvent.change(input, { target: { value: '2' } });
-    fireEvent.click(screen.getByTestId('credits-multiplier-submit'));
+    fireEvent.click(screen.getByTestId('credits-model-multiplier-submit-glm-5.3'));
 
-    const notice = await screen.findByTestId('credits-multiplier-notice');
+    const notice = await screen.findByTestId('credits-model-multiplier-notice');
     expect(notice.textContent).toContain('2');
-    expect(screen.getByTestId('credits-price-multiplier').textContent).toContain('2');
-    expect(screen.getByTestId('credits-pricing').textContent).toContain('2 / 1k tokens');
+    const card = screen.getByTestId('credits-model-rate-glm-5.3');
+    expect(card.textContent).toContain('2×');
+    expect(card.textContent).toContain('2 / 1k tokens');
   });
 
   it('有消费账本时渲染积分消耗折线图（累计趋势）', async () => {

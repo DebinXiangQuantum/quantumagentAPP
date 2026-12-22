@@ -181,8 +181,12 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
   const myNodes = new Map<string, MyNode>();
   const creditBalances = new Map<string, number>([['demo', 1000], ['other', 1000]]);
   let creditMultiplier = 1;
+  const creditModelMultipliers: Record<string, number> = {
+    'glm-5.3': 1,
+    'glm-5.3-flash': 0.6,
+  };
   const round6 = (value: number): number => Math.round(value * 1_000_000) / 1_000_000;
-  /** 与后端 Billing.pricing() 同构：基价 + 倍率 + 生效单价。 */
+  /** 与后端 Billing.pricing() 同构：基价 + 全局倍率 + 各模型倍率 + 生效单价。 */
   const creditPricing = (): CreditsPricing => ({
     currency: '积分', initial_balance: 1000, multiplier: creditMultiplier,
     base_points_per_1k_tokens: 1, base_points_per_cpu_second: 0.02,
@@ -194,6 +198,12 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
     points_per_qpu_shot: round6(0.1 * creditMultiplier),
     min_qpu_charge: round6(50 * creditMultiplier),
     chars_per_token: 4, token_source: 'estimated (chars/4)',
+    model_multipliers: { ...creditModelMultipliers },
+    model_points_per_1k_tokens: Object.fromEntries(
+      Object.entries(creditModelMultipliers).map(([ref, value]) => [
+        ref, round6(1 * creditMultiplier * value),
+      ]),
+    ),
   });
   const channels: ModelChannel[] = clone(TEST_CHANNELS);
   const plugins: PluginInfo[] = clone(TEST_PLUGINS);
@@ -823,6 +833,17 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApiClient {
       }
       creditMultiplier = multiplier;
       return { pricing: creditPricing() };
+    },
+    async updateCreditsModelMultiplier(
+      ref: string,
+      multiplier: number,
+    ): Promise<{ ref: string; multiplier: number; pricing: CreditsPricing }> {
+      if (!ref.trim()) throw new ApiError(422, '模型不能为空', null);
+      if (!Number.isFinite(multiplier) || multiplier < 0 || multiplier > 1000) {
+        throw new ApiError(422, '倍率需在 0 到 1000 之间', null);
+      }
+      creditModelMultipliers[ref] = multiplier;
+      return { ref, multiplier, pricing: creditPricing() };
     },
     async listMyModels(): Promise<{ models: MyChannel[] }> {
       return { models: Array.from(myChannels.values()).map((c) => clone(c)) };

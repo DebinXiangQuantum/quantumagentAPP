@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass
@@ -439,6 +440,31 @@ class BillingConfig(_StrictModel):
     #: 真机每次运行底价（≈¥5；1 积分≈¥0.1）。shots 计费不足底价时按底价收。
     min_qpu_charge: float = Field(default=50.0, ge=0)
     chars_per_token: float = Field(default=4.0, gt=0)
+    #: 对话模型（model_ref）各自的倍率；未列出的模型按 1×，与全局倍率叠加。
+    model_multipliers: dict[str, float] = Field(default_factory=dict)
+
+    @field_validator("model_multipliers")
+    @classmethod
+    def _validate_model_multipliers(cls, value: dict[str, float]) -> dict[str, float]:
+        clean: dict[str, float] = {}
+        for ref, raw in value.items():
+            key = str(ref).strip()
+            if not key:
+                raise ValueError("model_multipliers key must be non-empty")
+            try:
+                multiplier = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"model_multipliers[{key!r}] must be a number") from exc
+            if (
+                not math.isfinite(multiplier)
+                or multiplier < 0
+                or multiplier > MAX_BILLING_MULTIPLIER
+            ):
+                raise ValueError(
+                    f"model_multipliers[{key!r}] must be in [0, {MAX_BILLING_MULTIPLIER:g}]"
+                )
+            clean[key] = round(multiplier, 6)
+        return clean
 
 
 class AppConfig(_StrictModel):

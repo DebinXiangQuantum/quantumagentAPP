@@ -159,6 +159,24 @@ class LocalConfigStore:
         data.setdefault("billing", {})["multiplier"] = value
         self.save(data)
 
+    def set_billing_model_multiplier(self, ref: str, multiplier: float) -> None:
+        """写 ``[billing.model_multipliers] "<ref>"``，保留其余配置。"""
+        key = str(ref or "").strip()
+        if not key:
+            raise ValueError("ref must be non-empty")
+        value = float(multiplier)
+        if (
+            not math.isfinite(value)
+            or value < 0
+            or value > MAX_BILLING_MULTIPLIER
+        ):
+            raise ValueError(
+                f"multiplier must be finite and in [0, {MAX_BILLING_MULTIPLIER:g}]"
+            )
+        data = self.load()
+        data.setdefault("billing", {}).setdefault("model_multipliers", {})[key] = value
+        self.save(data)
+
     # ---------- 插件启停（§8 plugin_state） ----------
 
     def set_plugin_enabled(self, plugin_id: str, enabled: bool) -> None:

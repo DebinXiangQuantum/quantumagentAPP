@@ -253,6 +253,11 @@ export interface ApiClient {
   topupCredits(tenantId: string, amount: number): Promise<{ tenant_id: string; balance: number; entry: CreditEntry }>;
   /** v1.14 积分：随时调整全局使用倍率（admin，PUT /admin/credits/multiplier）。 */
   updateCreditsMultiplier(multiplier: number): Promise<{ pricing: CreditsPricing }>;
+  /** v1.15 积分：按 AI 模型调整对话倍率（admin，PUT /admin/credits/model-multiplier）。 */
+  updateCreditsModelMultiplier(
+    ref: string,
+    multiplier: number,
+  ): Promise<{ ref: string; multiplier: number; pricing: CreditsPricing }>;
   /** v1.10 计算节点管理（admin）：列表 / 新增编辑 / 删除。 */
   listAdminHardwareNodes(): Promise<{ nodes: HardwareNodeAdmin[] }>;
   putAdminHardwareNode(id: string, input: HardwareNodeAdminInput): Promise<HardwareNodeAdmin>;
@@ -807,6 +812,16 @@ export class RestClient implements ApiClient {
       method: 'PUT',
       body: JSON.stringify({ multiplier }),
     });
+  }
+
+  updateCreditsModelMultiplier(
+    ref: string,
+    multiplier: number,
+  ): Promise<{ ref: string; multiplier: number; pricing: CreditsPricing }> {
+    return this.request<{ ref: string; multiplier: number; pricing: CreditsPricing }>(
+      '/api/v1/admin/credits/model-multiplier',
+      { method: 'PUT', body: JSON.stringify({ ref, multiplier }) },
+    );
   }
 
   listAdminHardwareNodes(): Promise<{ nodes: HardwareNodeAdmin[] }> {

@@ -5,7 +5,9 @@
 - ``GET /api/v1/admin/credits``：全部租户余额总览（admin）；
 - ``POST /api/v1/admin/credits/{tenant_id}/topup``：给指定租户充值（admin）；
 - ``PUT /api/v1/admin/credits/multiplier``：随时调整全局积分使用倍率（admin，
-  写 config.local.toml 并立即生效）。
+  写 config.local.toml 并立即生效）；
+- ``PUT /api/v1/admin/credits/model-multiplier``：按 model_ref 调整单个 AI 的
+  对话倍率（admin，与全局倍率叠加，立即生效）。
 
 计费口径见 :mod:`qap.billing.service`；单价来自 ``config.toml [billing]``。
 """
@@ -18,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from qap.api.deps import get_state, require_admin, require_tenant
 from qap.api.state import AppState
 from qap.core.config import MAX_BILLING_MULTIPLIER
-from qap.core.errors import ConflictError, NotFoundError
+from qap.core.errors import ConflictError, NotFoundError, ValidationFailed
 from qap.tenancy.service import TenantContext
 
 router = APIRouter(tags=["billing"])
@@ -42,6 +44,17 @@ class MultiplierRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    multiplier: float = Field(
+        ge=0, le=MAX_BILLING_MULTIPLIER, allow_inf_nan=False,
+    )
+
+
+class ModelMultiplierRequest(BaseModel):
+    """PUT …/admin/credits/model-multiplier 请求体（单个 AI 模型）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(min_length=1)
     multiplier: float = Field(
         ge=0, le=MAX_BILLING_MULTIPLIER, allow_inf_nan=False,
     )
@@ -99,6 +112,26 @@ async def admin_set_multiplier(
     state.local_store.set_billing_multiplier(payload.multiplier)
     state.billing.set_multiplier(payload.multiplier)
     return {"pricing": state.billing.pricing()}
+
+
+@router.put("/admin/credits/model-multiplier")
+async def admin_set_model_multiplier(
+    payload: ModelMultiplierRequest,
+    tenant: TenantContext = Depends(require_admin),
+    state: AppState = Depends(get_state),
+) -> dict:
+    """按模型设置对话倍率（admin）：落盘 config.local.toml 并即时生效。"""
+    ref = payload.ref.strip()
+    if not ref:
+        raise ValidationFailed("ref must be non-empty")
+    if state.local_store is None:
+        raise ConflictError("no config.local.toml backing store configured")
+    try:
+        state.local_store.set_billing_model_multiplier(ref, payload.multiplier)
+        multiplier = state.billing.set_model_multiplier(ref, payload.multiplier)
+    except ValueError as exc:
+        raise ValidationFailed(str(exc)) from exc
+    return {"ref": ref, "multiplier": multiplier, "pricing": state.billing.pricing()}
 
 
 @router.post("/admin/credits/{tenant_id}/topup")

@@ -921,6 +921,77 @@
   .credits-pricing__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ============ 各 AI 模型倍率卡片（对话按模型计费） ============ */
+.credits-model-rates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+}
+.credits-model-rates__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.credits-model-rates__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.credits-model-rates__hint {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.credits-model-rates__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+.credits-model-rate-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.credits-model-rate-card__ref {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.credits-model-rate-card__value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.credits-model-rate-card__price {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.credits-model-rate-card__price small { font-size: var(--fs-caption); }
+.credits-model-rate-card__edit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: 4px;
+}
+.credits-model-rate-card__input { width: 96px; }
+.credits-model-rate-card__save { flex-shrink: 0; }
+@media (max-width: 960px) {
+  .credits-model-rates__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .credits-model-rates__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ============ 积分页两个视图切换卡片 ============ */
 .credits-view-panel {
   display: flex;

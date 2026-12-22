@@ -28,6 +28,7 @@ import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
 
 const STUDIO_HASH = '#/molecule-studio';
+const SETTINGS_HASH = '#/settings';
 const MoleculeStudio = lazy(() => import('../molecule-studio/MoleculeStudio'));
 
 export function AppShell(): JSX.Element {
@@ -43,6 +44,7 @@ export function AppShell(): JSX.Element {
   const studioOpen = useUiStore((s) => s.studioOpen);
   const conversationPanelOpen = useUiStore((s) => s.conversationPanelOpen);
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
+  const openSettings = useUiStore((s) => s.openSettings);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeHome = useUiStore((s) => s.closeHome);
@@ -57,6 +59,10 @@ export function AppShell(): JSX.Element {
       if (typeof window === 'undefined') return;
       const studio = window.location.hash === STUDIO_HASH;
       setStudioOpen(studio);
+      if (window.location.hash === SETTINGS_HASH) {
+        openSettings();
+        return;
+      }
       if (studio) {
         closeTrajectories();
         closeHome();
@@ -69,7 +75,7 @@ export function AppShell(): JSX.Element {
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories, closeTrajectories, closeHome, closeUsageLog, setStudioOpen]);
+  }, [openTrajectories, closeTrajectories, closeHome, closeUsageLog, setStudioOpen, openSettings]);
 
   // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
   useEffect(() => {
@@ -84,6 +90,19 @@ export function AppShell(): JSX.Element {
       setStudioOpen(false);
     }
   }, [studioOpen, homeOpen, settingsOpen, creditsOpen, usageLogOpen, trajectoriesOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
+
+  // 设置页（管理员入口）也支持直链 #/settings，关闭时清掉 hash。
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const base = window.location.pathname + window.location.search;
+    if (settingsOpen) {
+      if (window.location.hash !== SETTINGS_HASH) {
+        window.history.replaceState(null, '', base + SETTINGS_HASH);
+      }
+    } else if (window.location.hash === SETTINGS_HASH) {
+      window.history.replaceState(null, '', base);
+    }
+  }, [settingsOpen]);
 
   // 地址栏与轨迹页状态同步：打开写 hash（可分享/刷新保留），关闭清除 hash
   // （避免关闭后刷新又被深链拽回轨迹页、看不到对话）。

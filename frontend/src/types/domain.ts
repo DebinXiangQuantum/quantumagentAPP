@@ -931,6 +931,10 @@ export interface CreditsPricing {
   min_qpu_charge: number;
   chars_per_token: number;
   token_source: string;
+  /** 各对话模型（model_ref）独立倍率；未列出的模型按 1×。 */
+  model_multipliers: Record<string, number>;
+  /** 各模型已叠加全局倍率的对话单价（积分 / 1k tokens）。 */
+  model_points_per_1k_tokens: Record<string, number>;
 }
 
 /** 一条积分账目（charge=消费 / topup=充值）。 */

@@ -65,6 +65,37 @@ class Billing:
         self._cfg.multiplier = round(multiplier, 6)
         return self._cfg.multiplier
 
+    @property
+    def model_multipliers(self) -> dict[str, float]:
+        """各对话模型的倍率快照（未配置模型返回空表，计费时按 1×）。"""
+        return dict(self._cfg.model_multipliers)
+
+    def model_multiplier(self, model_ref: str | None) -> float:
+        """读取某模型倍率；未知/私有模型按 1×（仍叠加全局倍率）。"""
+        if not model_ref:
+            return 1.0
+        return float(self._cfg.model_multipliers.get(model_ref, 1.0))
+
+    def set_model_multiplier(self, model_ref: str, value: float) -> float:
+        """运行时设置某对话模型倍率（admin）；非法值拒绝且保持旧值。"""
+        key = str(model_ref or "").strip()
+        if not key:
+            raise ValueError("model_ref must be non-empty")
+        try:
+            multiplier = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("model multiplier must be a finite number") from exc
+        if (
+            not math.isfinite(multiplier)
+            or multiplier < 0
+            or multiplier > MAX_BILLING_MULTIPLIER
+        ):
+            raise ValueError(
+                f"model multiplier must be finite and in [0, {MAX_BILLING_MULTIPLIER:g}]"
+            )
+        self._cfg.model_multipliers[key] = round(multiplier, 6)
+        return self._cfg.model_multipliers[key]
+
     def _scaled(self, value: float) -> float:
         """按全局倍率折算，统一保留 6 位小数（与账本精度一致）。"""
         return round(float(value) * self._cfg.multiplier, 6)
@@ -87,6 +118,11 @@ class Billing:
             "min_qpu_charge": self._scaled(self._cfg.min_qpu_charge),
             "chars_per_token": self._cfg.chars_per_token,
             "token_source": "estimated (chars/%g)" % self._cfg.chars_per_token,
+            "model_multipliers": self.model_multipliers,
+            "model_points_per_1k_tokens": {
+                ref: self._scaled(self._cfg.points_per_1k_tokens * multiplier)
+                for ref, multiplier in self._cfg.model_multipliers.items()
+            },
         }
 
     # ---------- 账户 ----------
@@ -111,8 +147,12 @@ class Billing:
         total = max(0, int(prompt_chars)) + max(0, int(completion_chars))
         return int(math.ceil(total / self._cfg.chars_per_token))
 
-    def chat_cost(self, tokens: int) -> float:
-        return self._scaled(tokens / 1000.0 * self._cfg.points_per_1k_tokens)
+    def chat_cost(self, tokens: int, model_ref: str | None = None) -> float:
+        return self._scaled(
+            tokens / 1000.0
+            * self._cfg.points_per_1k_tokens
+            * self.model_multiplier(model_ref)
+        )
 
     def compute_cost(self, kind: str, seconds: float) -> float:
         rate = self._cfg.points_per_gpu_second if kind == "gpu" else self._cfg.points_per_cpu_second
@@ -147,7 +187,7 @@ class Billing:
 
     def charge_chat(self, tenant_id: str, model_ref: str, prompt_chars: int, completion_chars: int) -> dict:
         tokens = self.estimate_tokens(prompt_chars, completion_chars)
-        cost = self.chat_cost(tokens)
+        cost = self.chat_cost(tokens, model_ref)
         res = self.charge(tenant_id, "chat", cost, {
             "model": model_ref, "prompt_chars": int(prompt_chars),
             "completion_chars": int(completion_chars), "tokens": tokens,

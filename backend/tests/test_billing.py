@@ -113,6 +113,24 @@ def test_estimates(tmp_path: Path):
     assert b.qpu_cost(1024) == 10.24
 
 
+def test_chat_cost_uses_per_model_multiplier(tmp_path: Path):
+    b = _billing(
+        tmp_path,
+        points_per_1k_tokens=1.0,
+        model_multipliers={"claude": 1.5, "glm-5.3-flash": 0.5},
+    )
+    assert b.chat_cost(1000, "claude") == 1.5
+    assert b.chat_cost(1000, "glm-5.3-flash") == 0.5
+    # 未配置的私有/新模型按 1×，仍叠加全局倍率
+    assert b.chat_cost(1000, "user:demo:mine") == 1.0
+
+    assert b.set_model_multiplier("claude", 2.0) == 2.0
+    assert b.chat_cost(1000, "claude") == 2.0
+    pricing = b.pricing()
+    assert pricing["model_multipliers"]["claude"] == 2.0
+    assert pricing["model_points_per_1k_tokens"]["claude"] == 2.0
+
+
 def test_qpu_min_charge_floor(tmp_path: Path):
     # 真机最低消费：少量 shot 也按底价（¥5 ≈ 50 积分）收
     b = _billing(tmp_path, points_per_qpu_shot=0.1, min_qpu_charge=50.0)
@@ -316,6 +334,34 @@ async def test_route_admin_updates_multiplier_and_persists(bundle, tmp_path):
 
     me = await bundle.http.get("/api/v1/me/credits", headers=USER)
     assert me.json()["pricing"]["multiplier"] == 2.0
+
+
+async def test_route_admin_updates_model_multiplier_and_persists(bundle, tmp_path):
+    from qap.core.local_store import LocalConfigStore
+
+    local_path = tmp_path / "config.local.toml"
+    bundle.state.local_store = LocalConfigStore(local_path)
+
+    r = await bundle.http.put(
+        "/api/v1/admin/credits/model-multiplier", headers=ADMIN,
+        json={"ref": "glm-5.3", "multiplier": 0.7},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["ref"] == "glm-5.3"
+    assert r.json()["pricing"]["model_multipliers"]["glm-5.3"] == 0.7
+    assert LocalConfigStore(local_path).load()["billing"]["model_multipliers"]["glm-5.3"] == 0.7
+    assert bundle.state.billing.chat_cost(1000, "glm-5.3") == 0.7
+
+    me = await bundle.http.get("/api/v1/me/credits", headers=USER)
+    assert me.json()["pricing"]["model_multipliers"]["glm-5.3"] == 0.7
+
+
+async def test_route_user_cannot_update_model_multiplier(bundle):
+    r = await bundle.http.put(
+        "/api/v1/admin/credits/model-multiplier", headers=USER,
+        json={"ref": "glm-5.3", "multiplier": 0.5},
+    )
+    assert r.status_code == 403
 
 
 async def test_route_user_cannot_update_multiplier(bundle):
