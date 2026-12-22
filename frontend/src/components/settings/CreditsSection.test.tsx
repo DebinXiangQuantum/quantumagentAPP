@@ -8,11 +8,17 @@ import { CreditsSection } from './CreditsSection';
 describe('CreditsSection', () => {
   beforeEach(() => { setApi(createFakeApi()); });
 
-  it('普通用户：显示余额与定价表', async () => {
+  it('普通用户：两个视图卡片可切换，余额与定价表分别可见', async () => {
     render(<CreditsSection />);
     const bal = await screen.findByTestId('credits-balance');
     expect(bal.textContent).toContain('1,000');
+    expect(screen.queryByTestId('credits-pricing')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('credits-tab-pricing'));
     expect(await screen.findByTestId('credits-pricing')).toBeInTheDocument();
+    expect(screen.getByTestId('credits-tab-pricing')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('credits-tab-usage'));
+    expect(screen.getByTestId('credits-dashboard')).toBeInTheDocument();
     // admin 分区不应出现
     expect(screen.queryByTestId('credits-admin')).toBeNull();
   });
@@ -20,6 +26,7 @@ describe('CreditsSection', () => {
   it('管理员：可随时调整积分使用倍率并立即影响定价表', async () => {
     setApi(createFakeApi({ tenantRole: 'admin' }));
     render(<CreditsSection admin />);
+    fireEvent.click(screen.getByTestId('credits-tab-pricing'));
     const input = await screen.findByTestId('credits-multiplier-input');
     expect((input as HTMLInputElement).value).toBe('1');
 
@@ -95,6 +102,7 @@ describe('CreditsSection', () => {
   it('管理员：显示全部租户总览并可充值', async () => {
     setApi(createFakeApi({ tenantRole: 'admin' }));
     render(<CreditsSection admin />);
+    fireEvent.click(screen.getByTestId('credits-tab-pricing'));
     const table = await screen.findByTestId('credits-admin-table');
     expect(table.textContent).toContain('other');
 

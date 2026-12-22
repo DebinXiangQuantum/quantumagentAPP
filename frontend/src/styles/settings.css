@@ -920,3 +920,57 @@
 @media (max-width: 600px) {
   .credits-pricing__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ============ 积分页两个视图切换卡片 ============ */
+.credits-view-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+.credits-view-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-16);
+  text-align: left;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+.credits-view-tab:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+.credits-view-tab--active {
+  border-color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 8%, var(--bg-surface));
+}
+.credits-view-tab__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.credits-view-tab__icon--usage { background: #3b82f6; }
+.credits-view-tab__icon--pricing { background: #14b8a6; }
+.credits-view-tab__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.credits-view-tab__text strong { font-size: var(--fs-body); font-weight: 600; }
+.credits-view-tab__text small { font-size: var(--fs-caption); color: var(--text-secondary); }
+@media (max-width: 600px) {
+  .credits-view-tabs { grid-template-columns: minmax(0, 1fr); }
+}

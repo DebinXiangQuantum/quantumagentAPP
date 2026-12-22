@@ -33,6 +33,8 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
   const [multiplierInput, setMultiplierInput] = useState('');
   const [savingMultiplier, setSavingMultiplier] = useState(false);
   const [multiplierNotice, setMultiplierNotice] = useState<string | null>(null);
+  /** 积分页两个视图：消耗分析 / 倍率与单价。 */
+  const [view, setView] = useState<'usage' | 'pricing'>('usage');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,8 +108,43 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
       {loading ? <p className="settings-hint">{t('credits.loading')}</p> : null}
       {error ? <div className="settings-inline-error" role="alert">{error}</div> : null}
 
-      {mine ? <CreditsDashboard mine={mine} /> : null}
+      <div className="credits-view-tabs" role="tablist" aria-label={t('credits.title')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'usage'}
+          className={`credits-view-tab${view === 'usage' ? ' credits-view-tab--active' : ''}`}
+          data-testid="credits-tab-usage"
+          onClick={() => setView('usage')}
+        >
+          <span className="credits-view-tab__icon credits-view-tab__icon--usage" aria-hidden="true">Σ</span>
+          <span className="credits-view-tab__text">
+            <strong>{t('credits.tab.usage')}</strong>
+            <small>{t('credits.tab.usageHint')}</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'pricing'}
+          className={`credits-view-tab${view === 'pricing' ? ' credits-view-tab--active' : ''}`}
+          data-testid="credits-tab-pricing"
+          onClick={() => setView('pricing')}
+        >
+          <span className="credits-view-tab__icon credits-view-tab__icon--pricing" aria-hidden="true">×</span>
+          <span className="credits-view-tab__text">
+            <strong>{t('credits.tab.pricing')}</strong>
+            <small>{t('credits.tab.pricingHint')}</small>
+          </span>
+        </button>
+      </div>
 
+      {view === 'usage' ? (
+        <>
+          {mine ? <CreditsDashboard mine={mine} /> : null}
+        </>
+      ) : (
+        <>
       {pricing ? (
         <section className="credits-pricing" data-testid="credits-pricing">
           <header className="credits-pricing__header">
@@ -238,6 +275,8 @@ export function CreditsSection({ admin = false }: { admin?: boolean }): JSX.Elem
           </form>
         </div>
       ) : null}
+        </>
+      )}
     </section>
   );
 }
