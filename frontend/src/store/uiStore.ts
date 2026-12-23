@@ -36,6 +36,7 @@ export type UiPage =
   | 'credits'
   | 'usageLog'
   | 'trajectories'
+  | 'reports'
   | 'hardware'
   | 'dag'
   | 'finance'
@@ -66,7 +67,7 @@ function removeSession(key: string): void {
 function parsePage(raw: string | null): UiPage | null {
   const pages: readonly UiPage[] = [
     'chat', 'home', 'settings', 'credits', 'usageLog',
-    'trajectories', 'hardware', 'dag', 'finance', 'studio',
+    'trajectories', 'reports', 'hardware', 'dag', 'finance', 'studio',
   ];
   return pages.includes(raw as UiPage) ? (raw as UiPage) : null;
 }
@@ -84,6 +85,7 @@ function pageFlags(page: UiPage) {
     settingsOpen: page === 'settings',
     creditsOpen: page === 'credits',
     trajectoriesOpen: page === 'trajectories',
+    reportsOpen: page === 'reports',
     inspectorPageOpen: page === 'hardware' || page === 'dag',
     inspectorTab: page === 'dag' ? ('dag' as const) : ('hardware' as const),
     studioOpen: page === 'studio',
@@ -178,6 +180,8 @@ export interface UiState {
   usageLogOpen: boolean;
   /** ChemFlow 运行轨迹浏览页（覆盖侧栏+对话区，检查器保留） */
   trajectoriesOpen: boolean;
+  /** 对话计算报告独立页（与分子轨迹分开） */
+  reportsOpen: boolean;
   /** v1.24：左侧导航进入的「硬件拓扑 / 任务 DAG」页（inspectorTab 决定内容） */
   inspectorPageOpen: boolean;
   /** v1.24：分子画板是否在当前主区展示（由 #/molecule-studio 地址驱动，常驻侧栏切换） */
@@ -221,6 +225,7 @@ export interface UiState {
   openUsageLog: () => void;
   closeUsageLog: () => void;
   openTrajectories: (runId?: string) => void;
+  closeReports: () => void;
   openConversationReport: (
     conversationId: string,
     artifactId?: string,
@@ -254,7 +259,7 @@ export interface UiState {
 function persistChatIfIdle(get: () => UiState): void {
   const s = get();
   if (!s.homeOpen && !s.settingsOpen && !s.creditsOpen && !s.usageLogOpen &&
-      !s.trajectoriesOpen && !s.inspectorPageOpen && !s.studioOpen && !s.financePageOpen) {
+      !s.trajectoriesOpen && !s.reportsOpen && !s.inspectorPageOpen && !s.studioOpen && !s.financePageOpen) {
     writeLastPage('chat');
   }
 }
@@ -268,6 +273,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   settingsOpen: false,
   creditsOpen: false,
   trajectoriesOpen: false,
+  reportsOpen: false,
   inspectorPageOpen: false,
   studioOpen: false,
   financePageOpen: false,
@@ -295,29 +301,29 @@ export const useUiStore = create<UiState>((set, get) => ({
   selectInspectorTab: (tab) => set({ inspectorTab: tab }),
   openHome: () => {
     writeLastPage('home');
-    set({ homeOpen: true, usageLogOpen: false, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+    set({ homeOpen: true, usageLogOpen: false, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, reportsOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
   },
   closeHome: () => { set({ homeOpen: false }); persistChatIfIdle(get); },
   openSettings: () => {
     writeLastPage('settings');
-    set({ homeOpen: false, usageLogOpen: false, settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+    set({ homeOpen: false, usageLogOpen: false, settingsOpen: true, creditsOpen: false, trajectoriesOpen: false, reportsOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
   },
   closeSettings: () => { set({ settingsOpen: false }); persistChatIfIdle(get); },
   openCredits: () => {
     writeLastPage('credits');
-    set({ homeOpen: false, usageLogOpen: false, creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+    set({ homeOpen: false, usageLogOpen: false, creditsOpen: true, settingsOpen: false, trajectoriesOpen: false, reportsOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
   },
   closeCredits: () => { set({ creditsOpen: false }); persistChatIfIdle(get); },
   openUsageLog: () => {
     writeLastPage('usageLog');
-    set({ homeOpen: false, usageLogOpen: true, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
+    set({ homeOpen: false, usageLogOpen: true, settingsOpen: false, creditsOpen: false, trajectoriesOpen: false, reportsOpen: false, inspectorPageOpen: false, studioOpen: false, financePageOpen: false, financeSubnavOpen: false });
   },
   closeUsageLog: () => { set({ usageLogOpen: false }); persistChatIfIdle(get); },
   openTrajectories: (runId?: string) => {
     writeLastPage('trajectories');
     set({
       homeOpen: false, usageLogOpen: false,
-      trajectoriesOpen: true,
+      trajectoriesOpen: true, reportsOpen: false,
       focusRunId: runId ?? null,
       focusReport: null,
       settingsOpen: false,
@@ -328,10 +334,10 @@ export const useUiStore = create<UiState>((set, get) => ({
     });
   },
   openConversationReport: (conversationId, artifactId, messageId) => {
-    writeLastPage('trajectories');
+    writeLastPage('reports');
     set({
       homeOpen: false, usageLogOpen: false,
-      trajectoriesOpen: true,
+      trajectoriesOpen: false, reportsOpen: true,
       focusRunId: null,
       focusReport: { conversationId, artifactId, messageId },
       settingsOpen: false,
@@ -342,7 +348,11 @@ export const useUiStore = create<UiState>((set, get) => ({
     });
   },
   closeTrajectories: () => {
-    set({ trajectoriesOpen: false, focusRunId: null, focusReport: null, trajSidebarOpen: false });
+    set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false });
+    persistChatIfIdle(get);
+  },
+  closeReports: () => {
+    set({ reportsOpen: false, focusReport: null });
     persistChatIfIdle(get);
   },
   openHardwarePage: () => {
@@ -353,7 +363,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       inspectorTab: 'hardware',
       settingsOpen: false,
       creditsOpen: false,
-      trajectoriesOpen: false,
+      trajectoriesOpen: false, reportsOpen: false,
       studioOpen: false,
       financePageOpen: false, financeSubnavOpen: false,
     });
@@ -366,7 +376,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       inspectorTab: 'dag',
       settingsOpen: false,
       creditsOpen: false,
-      trajectoriesOpen: false,
+      trajectoriesOpen: false, reportsOpen: false,
       studioOpen: false,
       financePageOpen: false, financeSubnavOpen: false,
     });
@@ -377,7 +387,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set(open
       ? { studioOpen: true, settingsOpen: false, creditsOpen: false, inspectorPageOpen: false,
           financePageOpen: false, financeSubnavOpen: false,
-          trajectoriesOpen: false, focusRunId: null, focusReport: null, trajSidebarOpen: false }
+          trajectoriesOpen: false, reportsOpen: false, focusRunId: null, focusReport: null, trajSidebarOpen: false }
       : { studioOpen: false, studioOps: null });
     if (open) writeLastPage('studio');
     else persistChatIfIdle(get);
@@ -389,7 +399,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       financePath: path ?? '/home',
       settingsOpen: false,
       creditsOpen: false,
-      trajectoriesOpen: false,
+      trajectoriesOpen: false, reportsOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
     });
@@ -461,7 +471,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       homeOpen: false, usageLogOpen: false,
       settingsOpen: false,
       creditsOpen: false,
-      trajectoriesOpen: false,
+      trajectoriesOpen: false, reportsOpen: false,
       inspectorPageOpen: false,
       studioOpen: false,
       financePageOpen: false,

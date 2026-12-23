@@ -20,7 +20,6 @@ import { moleculeFormula } from '../../utils/molecule';
 import { MarkdownContent } from '../chat/MarkdownContent';
 import { EnergyCurveChart } from './EnergyCurveChart';
 import { QpuPanel } from './QpuPanel';
-import { ConversationReport } from './ConversationReport';
 import { interpretViaAgent } from './askAgent';
 import {
   computeText,
@@ -165,8 +164,6 @@ function VariantChips({
 export function TrajectoryPage(): JSX.Element {
   const t = useTranslate();
   const focusRunId = useUiStore((s) => s.focusRunId);
-  const focusReport = useUiStore((s) => s.focusReport);
-  const openTrajectories = useUiStore((s) => s.openTrajectories);
   const trajRefreshNonce = useUiStore((s) => s.trajRefreshNonce);
   const setTrajOps = useUiStore((s) => s.setTrajOps);
   const [runs, setRuns] = useState<ChemflowMoleculeSummary[]>([]);
@@ -276,10 +273,6 @@ export function TrajectoryPage(): JSX.Element {
 
   // v1.70：把「清空旧记录 / 让 Agent 解读结果 / 删除此记录」注册给顶栏图标组
   useEffect(() => {
-    if (focusReport) {
-      setTrajOps(null);
-      return () => setTrajOps(null);
-    }
     setTrajOps({
       canClear: runs.length > 0,
       canInterpret: Boolean(summary) && !interpBusy,
@@ -298,7 +291,7 @@ export function TrajectoryPage(): JSX.Element {
       },
     });
     return () => setTrajOps(null);
-  }, [focusReport, runs.length, summary, detail, interpBusy, clearAll, removeRun, setTrajOps]);
+  }, [runs.length, summary, detail, interpBusy, clearAll, removeRun, setTrajOps]);
 
   const tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'pipeline', label: t('trajectory.tabPipeline') },
@@ -308,19 +301,6 @@ export function TrajectoryPage(): JSX.Element {
     { id: 'qpu', label: t('trajectory.tabQpu') },
     { id: 'report', label: t('trajectory.tabReport') },
   ];
-
-  if (focusReport) {
-    return (
-      <section className="trajectory-page" data-testid="trajectory-page" aria-label={t('trajectory.title')}>
-        <div className="trajectory-page__inner">
-          <ConversationReport
-            focus={focusReport}
-            onBackToPipeline={() => openTrajectories()}
-          />
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className="trajectory-page" data-testid="trajectory-page" aria-label={t('trajectory.title')}>

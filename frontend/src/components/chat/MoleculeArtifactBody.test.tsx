@@ -119,7 +119,8 @@ describe('MoleculeArtifactBody Agent XYZ 与报告跳转', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('molecule-card-report'));
-    expect(useUiStore.getState().trajectoriesOpen).toBe(true);
+    expect(useUiStore.getState().reportsOpen).toBe(true);
+    expect(useUiStore.getState().trajectoriesOpen).toBe(false);
     expect(useUiStore.getState().focusReport).toEqual({
       conversationId: 'c-32',
       artifactId: 'a-103',

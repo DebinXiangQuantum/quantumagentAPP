@@ -42,6 +42,16 @@
 }
 .conversation-report__cards {
   max-width: 900px;
+  align-items: start;
+}
+/* 报告页卡片与对话内卡片保持同一套风格，但不强制 460px 等高留白 */
+.conversation-report__cards > .artifact-card {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+.conversation-report__cards > .artifact-card .artifact-card__body {
+  overflow: visible;
 }
 .conversation-report__others {
   border: 1px solid var(--border-default);

@@ -63,6 +63,7 @@ export function TopBar(): JSX.Element {
   const t = useTranslate();
   const homeOpen = useUiStore((s) => s.homeOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const reportsOpen = useUiStore((s) => s.reportsOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const studioOpen = useUiStore((s) => s.studioOpen);
@@ -134,8 +135,10 @@ export function TopBar(): JSX.Element {
                 ? t('nav.credits')
                 : usageLogOpen
                   ? t('nav.usageLog')
-                  : trajectoriesOpen
-                    ? t('nav.trajectories')
+                  : reportsOpen
+                    ? t('nav.reports')
+                    : trajectoriesOpen
+                      ? t('nav.trajectories')
                     : inspectorPageOpen
                       ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
                       : financePageOpen

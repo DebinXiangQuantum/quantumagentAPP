@@ -1,4 +1,4 @@
-/** SeriesArtifactBody：结果曲线 / 指标结果渲染（不显示未注册渲染器与默认原始 JSON）。 */
+/** SeriesArtifactBody：数值表进卡片、扫描点渲染曲线，不展示原始数据。 */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SeriesArtifactBody } from './SeriesArtifactBody';
@@ -19,16 +19,17 @@ const CO2_SERIES = {
 };
 
 describe('SeriesArtifactBody', () => {
-  it('异质指标点渲染成指标卡，并显示 Hartree 与 eV', () => {
+  it('多标签指标渲染为结构化结果表，无原始数据入口', () => {
     render(<SeriesArtifactBody payload={CO2_SERIES} />);
     const card = screen.getByTestId('series-card');
     expect(card.getAttribute('data-mode')).toBe('metrics');
     expect(screen.queryByText('原始数据（未注册的渲染器）')).toBeNull();
+    expect(screen.queryByText('查看原始数据')).toBeNull();
+    expect(screen.getByTestId('series-results-table')).toBeInTheDocument();
     expect(screen.getByText('总能量')).toBeInTheDocument();
-    expect(screen.getByText('-185.064696')).toBeInTheDocument();
-    expect(screen.getByText('≈ -5035.867 eV')).toBeInTheDocument();
-    expect(screen.getAllByTestId('series-metric')).toHaveLength(3);
-    expect(card.querySelector('details')?.hasAttribute('open')).toBe(false);
+    expect(screen.getByText('-185.064696 Ha')).toBeInTheDocument();
+    expect(screen.getByText('HOMO')).toBeInTheDocument();
+    expect(screen.getByText('LUMO')).toBeInTheDocument();
   });
 
   it('连续扫描点渲染 SVG 曲线而不是原始 JSON', () => {
@@ -48,6 +49,6 @@ describe('SeriesArtifactBody', () => {
     );
     expect(screen.getByTestId('series-card').getAttribute('data-mode')).toBe('curve');
     expect(screen.getByRole('img', { name: /N₂ 键长扫描/ })).toBeInTheDocument();
-    expect(screen.queryByText('原始数据（未注册的渲染器）')).toBeNull();
+    expect(screen.queryByText('查看原始数据')).toBeNull();
   });
 });

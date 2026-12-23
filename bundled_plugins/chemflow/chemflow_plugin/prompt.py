@@ -156,7 +156,9 @@ def build_chemflow_system_prompt() -> str:
             "也要先调用 show_molecule_structure(molecule=...) 在对话里给出该分子的结构卡片"
             "（蛋白质会给 RCSB PDB 的真实结构卡片）；解析不到时如实说明需要 SMILES/PDB ID。"
             "一次分子计算（chemflow_run_molecule / run_qcl）会自动在对话里落三张卡片："
-            "分子结构卡片 + 计算结果卡片 + 代码卡片。",
+            "分子结构卡片 + 计算结果卡片 + 代码卡片。数值结果（总能量、HOMO、LUMO、"
+            "能隙等）只写进结果卡片（QAP_SERIES / emit_artifact），正文不要再用 Markdown "
+            "表格或列表重复同一组数值，只做简要解读与结论。",
             "7.6 确认闸门（v1.20）：真正调用 chemflow_run_molecule / run_qcl / "
             "chemflow_skill_run / submit_task 这些耗时计算之前，先确认用户已确认——"
             "若本轮的上下文里还没有确认过的记录（没有 request_confirmation 返回 "

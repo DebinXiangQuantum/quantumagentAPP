@@ -146,11 +146,14 @@ export function SessionSidebar(): JSX.Element {
   const openCredits = useUiStore((s) => s.openCredits);
   const closeCredits = useUiStore((s) => s.closeCredits);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
+  const openConversationReport = useUiStore((s) => s.openConversationReport);
+  const closeReports = useUiStore((s) => s.closeReports);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const usageLogOpen = useUiStore((s) => s.usageLogOpen);
   const openUsageLog = useUiStore((s) => s.openUsageLog);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const reportsOpen = useUiStore((s) => s.reportsOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const inspectorTab = useUiStore((s) => s.inspectorTab);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
@@ -242,7 +245,7 @@ export function SessionSidebar(): JSX.Element {
         <button
           type="button"
           className={`sidebar-nav__item${
-            !homeOpen && !settingsOpen && !creditsOpen && !usageLogOpen && !trajectoriesOpen && !inspectorPageOpen && !financePageOpen && !studioOpen
+            !homeOpen && !settingsOpen && !creditsOpen && !usageLogOpen && !trajectoriesOpen && !reportsOpen && !inspectorPageOpen && !financePageOpen && !studioOpen
               ? ' sidebar-nav__item--active'
               : ''
           }`}
@@ -252,6 +255,7 @@ export function SessionSidebar(): JSX.Element {
             closeSettings();
             closeCredits();
             closeTrajectories();
+            closeReports();
             closeInspectorPage();
             closeFinancePage();
             leaveStudio();
@@ -269,6 +273,7 @@ export function SessionSidebar(): JSX.Element {
             closeSettings();
             closeCredits();
             closeTrajectories();
+            closeReports();
             closeInspectorPage();
             closeFinancePage();
             window.location.hash = '#/molecule-studio';
@@ -276,6 +281,18 @@ export function SessionSidebar(): JSX.Element {
         >
           <StudioNavIcon />
           <span className="truncate">{t('nav.studio')}</span>
+        </button>
+        <button
+          type="button"
+          className={`sidebar-nav__item${reportsOpen ? ' sidebar-nav__item--active' : ''}`}
+          data-testid="nav-reports"
+          onClick={() => {
+            leaveStudio();
+            openConversationReport('');
+          }}
+        >
+          <TrajNavIcon />
+          <span className="truncate">{t('nav.reports')}</span>
         </button>
         <button
           type="button"

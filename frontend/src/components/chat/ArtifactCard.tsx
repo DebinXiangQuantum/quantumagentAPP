@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { useTranslate } from '../../i18n';
 import type { Artifact } from '../../types/domain';
 import { renderArtifactBody, type ArtifactContext } from './renderers';
+import { seriesModeOf } from './SeriesArtifactBody';
 
 /** 已知类型的徽标 i18n key；未知类型回退为 type 本体（等宽展示）。 */
 export const ARTIFACT_TYPE_KEYS: Record<string, string> = {
@@ -71,7 +72,12 @@ export function ArtifactCard(props: {
     return type === 'molecule' || type === 'result' || type === 'code' || type === 'series';
   });
   const a = normalizeArtifact(props.artifact);
-  const labelKey = ARTIFACT_TYPE_KEYS[a.type];
+  const labelKey =
+    a.type === 'series'
+      ? seriesModeOf(a.payload) === 'metrics'
+        ? 'artifact.type.result'
+        : 'artifact.type.series'
+      : ARTIFACT_TYPE_KEYS[a.type];
   const label = labelKey ? t(labelKey) : a.type;
   const streaming = props.streaming === true;
   const rootCls = streaming ? 'artifact-card card artifact-card--streaming' : 'artifact-card card';

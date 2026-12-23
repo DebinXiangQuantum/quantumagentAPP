@@ -66,10 +66,12 @@ function findRelatedCode(groups: MessageArtifacts[], primary: MessageArtifacts |
 
 export function ConversationReport({
   focus,
+  hasPipelineRuns = false,
   onBackToPipeline,
 }: {
   focus: ReportFocus;
-  onBackToPipeline: () => void;
+  hasPipelineRuns?: boolean;
+  onBackToPipeline?: () => void;
 }): JSX.Element {
   const t = useTranslate();
   const [title, setTitle] = useState('');
@@ -139,9 +141,11 @@ export function ConversationReport({
           <h2 className="conversation-report__title">{t('report.conversationTitle')}</h2>
           <p className="conversation-report__subtitle">{title || focus.conversationId}</p>
         </div>
-        <button type="button" className="btn btn--sm" onClick={onBackToPipeline}>
-          {t('report.backToPipeline')}
-        </button>
+        {hasPipelineRuns && onBackToPipeline ? (
+          <button type="button" className="btn btn--sm" onClick={onBackToPipeline}>
+            {t('report.backToPipeline')}
+          </button>
+        ) : null}
       </header>
 
       {error ? (
@@ -150,10 +154,12 @@ export function ConversationReport({
       {loading ? (
         <div className="conversation-report__empty">{t('report.loading')}</div>
       ) : groups.length === 0 ? (
-        <div className="conversation-report__empty">
-          {t('report.empty')}
-          <p className="text-faint">{t('report.openFromChat')}</p>
-        </div>
+        hasPipelineRuns ? (
+          <div className="conversation-report__empty">
+            {t('report.empty')}
+            <p className="text-faint">{t('report.openFromChat')}</p>
+          </div>
+        ) : null
       ) : (
         <div className="conversation-report__body">
           {primary ? (

@@ -1,10 +1,11 @@
 /**
- * SeriesArtifactBody.tsx —— 对话内嵌「结果曲线 / 指标结果」正文（artifact.type='series'）。
+ * SeriesArtifactBody.tsx —— 对话内嵌「计算结果 / 结果曲线」正文（artifact.type='series'）。
  *
  * 契约：payload = { title?, xLabel?, yLabel?, points: [{ x, y, label?, xyz? }] }。
- *  - 多标签、不同物理量的点（如 total energy / HOMO / LUMO / gap）：渲染指标卡；
- *  - 连续扫描点（如键长-能量）：渲染 SVG 折线曲线 + 数值表；
- *  - 原始 JSON 只放在折叠区，默认不展示，避免「只有数据没渲染」的观感。
+ *  - 多标签指标（如 total energy / HOMO / LUMO / gap）：渲染结构化结果表，
+ *    把正文里原本的 Markdown 数值表收进卡片，不重复粘贴文本；
+ *  - 连续扫描点：渲染 SVG 折线曲线；
+ *  - 原始 JSON 不再展示。
  */
 import { useMemo, useState, type JSX } from 'react';
 import { useTranslate } from '../../i18n';
@@ -34,25 +35,7 @@ interface Series {
   points: Point[];
 }
 
-const LABEL_ZH: Record<string, string> = {
-  'total energy': '总能量',
-  energy: '能量',
-  homo: 'HOMO',
-  lumo: 'LUMO',
-  gap: '能隙',
-  'homo-lumo gap': 'HOMO–LUMO 能隙',
-  'homo-lumo': 'HOMO–LUMO 能隙',
-  'relative energy': '相对能量',
-};
-
-function labelText(raw: string): string {
-  const key = raw.trim().toLowerCase();
-  return LABEL_ZH[key] ?? raw.trim();
-}
-
-function isEnergyLabel(label: string): boolean {
-  return /\b(energy|homo|lumo|gap|hartree|ha)\b/i.test(label);
-}
+export type SeriesMode = 'metrics' | 'curve';
 
 function parseSeries(raw: unknown): Series | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -79,21 +62,38 @@ function parseSeries(raw: unknown): Series | null {
   };
 }
 
-/** 标签各不相同且多为能量/轨道指标时走指标卡，否则走扫描曲线。 */
-function isMetricSeries(s: Series): boolean {
-  const labels = s.points.map((p) => (p.label ?? '').trim());
-  if (!labels.every(Boolean)) return false;
-  const distinct = new Set(labels.map((l) => l.toLowerCase()));
-  if (distinct.size !== s.points.length || s.points.length < 2) return false;
-  const sequential = s.points.every((p, i) => p.x === i + 1);
-  const energyLike = labels.some(isEnergyLabel);
-  return sequential || (energyLike && /^(ha|hartree|ev)$/i.test(s.yLabel.trim()));
+/** 决定渲染模式，供 ArtifactCard 选择徽标文案。 */
+export function seriesModeOf(payload: unknown): SeriesMode | null {
+  const s = parseSeries(payload);
+  if (!s) return null;
+  const labels = s.points.map((p) => (p.label ?? '').trim().toLowerCase());
+  const distinct = new Set(labels.filter(Boolean));
+  return distinct.size === s.points.length && s.points.length >= 2 ? 'metrics' : 'curve';
 }
 
-function formatValue(value: number): string {
+const LABEL_ZH: Record<string, string> = {
+  'total energy': '总能量',
+  energy: '能量',
+  homo: 'HOMO',
+  lumo: 'LUMO',
+  gap: 'HOMO–LUMO 能隙',
+  'homo-lumo gap': 'HOMO–LUMO 能隙',
+  'homo-lumo': 'HOMO–LUMO 能隙',
+  'relative energy': '相对能量',
+};
+
+function labelText(raw: string): string {
+  return LABEL_ZH[raw.trim().toLowerCase()] ?? raw.trim();
+}
+
+function isEnergyLabel(label: string): boolean {
+  return /\b(energy|homo|lumo|gap|hartree|ha)\b/i.test(label);
+}
+
+function formatValue(value: number, digits = 6): string {
   const abs = Math.abs(value);
   if (abs !== 0 && (abs < 1e-3 || abs >= 1e6)) return value.toExponential(4);
-  return value.toFixed(6);
+  return value.toFixed(digits);
 }
 
 function axisTick(value: number): string {
@@ -112,6 +112,37 @@ function plotRange(values: number[]): { min: number; max: number; at: (v: number
   const low = min / mag;
   const span = max / mag - low;
   return { min, max, at: (v) => (span === 0 ? 0.5 : (v / mag - low) / span) };
+}
+
+/** 结构化结果表：把正文里的 Markdown 数值表收进卡片。 */
+function ResultsTable({ series, t }: { series: Series; t: (key: string, params?: Record<string, string | number>) => string }): JSX.Element {
+  const hartree = /^(ha|hartree)$/i.test(series.yLabel.trim()) || series.points.some((p) => isEnergyLabel(p.label ?? ''));
+  return (
+    <table className="series-card__table" data-testid="series-results-table">
+      <thead>
+        <tr>
+          <th>{t('series.card.colName')}</th>
+          <th>{t('series.card.colValue')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {series.points.map((p, i) => {
+          const label = p.label ?? t('series.card.point', { index: i + 1 });
+          const showEv = hartree && isEnergyLabel(label);
+          return (
+            <tr key={`${label}-${i}`}>
+              <td>{labelText(label)}</td>
+              <td className="mono">
+                {formatValue(p.y)}
+                {hartree ? ' Ha' : ''}
+                {showEv ? <span className="series-card__ev">{t('series.card.ev', { value: formatValue(p.y * HARTREE_TO_EV, 2) })}</span> : null}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
 function SeriesCurve({ series, t }: { series: Series; t: (key: string, params?: Record<string, string | number>) => string }): JSX.Element {
@@ -137,7 +168,7 @@ function SeriesCurve({ series, t }: { series: Series; t: (key: string, params?: 
         className="series-card__svg"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`${series.title || t('series.card.curve')}，${series.points.length} 个数据点`}
+        aria-label={`${series.title || t('artifact.type.series')}，${series.points.length} 个数据点`}
       >
         <path className="series-card__axis" d={`M${left} ${top}V${top + plotH}H${left + plotW}`} />
         <path className="series-card__grid" d={`M${left} ${top + plotH / 2}H${left + plotW}`} />
@@ -149,17 +180,14 @@ function SeriesCurve({ series, t }: { series: Series; t: (key: string, params?: 
           {series.xLabel || 'x'}
         </text>
         <text className="series-card__axis-label" x={left} y={10}>{series.yLabel || 'y'}</text>
-        <polyline
-          className="series-card__line"
-          points={positions.map((p) => `${p.x},${p.y}`).join(' ')}
-        />
+        <polyline className="series-card__line" points={positions.map((p) => `${p.x},${p.y}`).join(' ')} />
         {positions.map((pos, i) => (
           <g
             key={i}
             className="series-card__point"
             role="button"
             tabIndex={0}
-            aria-label={`${series.points[i].label || t('series.card.point', { index: i + 1 })}: ${formatValue(series.points[i].y)}`}
+            aria-label={`${series.points[i].label || t('series.card.point', { index: i + 1 })}: ${formatValue(series.points[i].y, 4)}`}
             onClick={() => setSelected(i)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -176,8 +204,8 @@ function SeriesCurve({ series, t }: { series: Series; t: (key: string, params?: 
       {point ? (
         <div className="series-card__selection mono">
           <span>{point.label || t('series.card.point', { index: (selected ?? 0) + 1 })}</span>
-          <strong>{formatValue(point.y)} {series.yLabel}</strong>
-          <span className="text-faint">x = {formatValue(point.x)}</span>
+          <strong>{formatValue(point.y, 4)} {series.yLabel}</strong>
+          <span className="text-faint">x = {formatValue(point.x, 4)}</span>
         </div>
       ) : null}
       {point?.xyz ? (
@@ -198,44 +226,10 @@ export function SeriesArtifactBody({ payload }: { payload: unknown }): JSX.Eleme
   if (!series) {
     return <div className="series-card series-card--empty">{t('series.card.noPoints')}</div>;
   }
-  const metric = isMetricSeries(series);
-  const hartree = /^(ha|hartree)$/i.test(series.yLabel.trim()) || series.points.some((p) => isEnergyLabel(p.label ?? ''));
+  const mode = seriesModeOf(payload);
   return (
-    <div className="series-card" data-testid="series-card" data-mode={metric ? 'metrics' : 'curve'}>
-      <div className="series-card__heading">
-        <span className="series-card__title">{series.title || t('series.card.metrics')}</span>
-        <span className="series-card__sub text-faint">
-          {metric ? t('series.card.metrics') : t('series.card.curve')} · {series.points.length}
-        </span>
-      </div>
-      {metric ? (
-        <div className="series-card__metrics">
-          {series.points.map((p, i) => {
-            const label = p.label ?? t('series.card.point', { index: i + 1 });
-            const ev = hartree && isEnergyLabel(label) ? p.y * HARTREE_TO_EV : null;
-            return (
-              <div className="series-card__metric" key={`${label}-${i}`} data-testid="series-metric">
-                <div className="series-card__metric-label">{labelText(label)}</div>
-                <div className="series-card__metric-value mono">
-                  {formatValue(p.y)}
-                  {hartree ? <span className="series-card__unit"> Ha</span> : null}
-                </div>
-                {ev !== null ? (
-                  <div className="series-card__metric-sub mono">
-                    {t('series.card.ev', { value: ev.toFixed(3) })}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <SeriesCurve series={series} t={t} />
-      )}
-      <details className="series-card__raw">
-        <summary>{t('series.card.rawToggle')}</summary>
-        <pre className="artifact-json mono">{JSON.stringify(payload, null, 2)}</pre>
-      </details>
+    <div className="series-card" data-testid="series-card" data-mode={mode ?? 'curve'}>
+      {mode === 'metrics' ? <ResultsTable series={series} t={t} /> : <SeriesCurve series={series} t={t} />}
     </div>
   );
 }

@@ -42,6 +42,7 @@ const MESSAGES: Message[] = [
           points: [
             { label: 'total energy', x: 1, y: -185.06469568222178 },
             { label: 'HOMO', x: 2, y: -0.3939789829572127 },
+            { label: 'LUMO', x: 3, y: 0.3297777498933481 },
           ],
         },
       },
@@ -76,7 +77,7 @@ describe('ConversationReport', () => {
     );
     expect(await screen.findByTestId('report-primary')).toBeInTheDocument();
     expect(screen.getByTestId('series-card')).toBeInTheDocument();
-    expect(screen.getByText('总能量')).toBeInTheDocument();
+    expect(screen.getByTestId('series-results-table')).toBeInTheDocument();
     expect(screen.getByTestId('molecule-card')).toBeInTheDocument();
     expect(screen.getByTestId('mock-3d-viewer')).toBeInTheDocument();
     expect(screen.getAllByTestId('code-card').length).toBeGreaterThan(0);

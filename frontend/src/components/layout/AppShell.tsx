@@ -23,6 +23,7 @@ import { CreditsPage } from '../settings/CreditsPage';
 import { UsageLogPage } from '../settings/UsageLogPage';
 import { HomePage } from '../home/HomePage';
 import { TrajectoryPage } from '../chemflow/TrajectoryPage';
+import { ConversationReportPage } from '../chemflow/ConversationReportPage';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
@@ -39,6 +40,7 @@ export function AppShell(): JSX.Element {
   const creditsOpen = useUiStore((s) => s.creditsOpen);
   const usageLogOpen = useUiStore((s) => s.usageLogOpen);
   const trajectoriesOpen = useUiStore((s) => s.trajectoriesOpen);
+  const reportsOpen = useUiStore((s) => s.reportsOpen);
   const inspectorPageOpen = useUiStore((s) => s.inspectorPageOpen);
   const financePageOpen = useUiStore((s) => s.financePageOpen);
   const studioOpen = useUiStore((s) => s.studioOpen);
@@ -47,6 +49,7 @@ export function AppShell(): JSX.Element {
   const openSettings = useUiStore((s) => s.openSettings);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
   const openConversationReport = useUiStore((s) => s.openConversationReport);
+  const closeReports = useUiStore((s) => s.closeReports);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeHome = useUiStore((s) => s.closeHome);
   const closeUsageLog = useUiStore((s) => s.closeUsageLog);
@@ -67,12 +70,25 @@ export function AppShell(): JSX.Element {
       }
       if (studio) {
         closeTrajectories();
+        closeReports();
         closeHome();
         closeUsageLog();
         return;
       }
       const hash = window.location.hash;
-      if (hash.startsWith('#/trajectories')) {
+      if (hash.startsWith('#/reports')) {
+        const query = new URLSearchParams(hash.split('?')[1] ?? '');
+        const conversation = query.get('conversation');
+        if (conversation) {
+          openConversationReport(
+            conversation,
+            query.get('artifact') ?? undefined,
+            query.get('message') ?? undefined,
+          );
+        } else {
+          openConversationReport('');
+        }
+      } else if (hash.startsWith('#/trajectories')) {
         const query = new URLSearchParams(hash.split('?')[1] ?? '');
         const conversation = query.get('conversation');
         if (conversation) {
@@ -89,12 +105,12 @@ export function AppShell(): JSX.Element {
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories, openConversationReport, closeTrajectories, closeHome, closeUsageLog, setStudioOpen, openSettings]);
+  }, [openTrajectories, openConversationReport, closeTrajectories, closeReports, closeHome, closeUsageLog, setStudioOpen, openSettings]);
 
   // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
   useEffect(() => {
     if (!studioOpen) return;
-    if (homeOpen || settingsOpen || creditsOpen || usageLogOpen || trajectoriesOpen || inspectorPageOpen || financePageOpen) {
+    if (homeOpen || settingsOpen || creditsOpen || usageLogOpen || trajectoriesOpen || reportsOpen || inspectorPageOpen || financePageOpen) {
       if (typeof window !== 'undefined' && window.location.hash === STUDIO_HASH) {
         window.history.replaceState(
           null, '',
@@ -103,7 +119,7 @@ export function AppShell(): JSX.Element {
       }
       setStudioOpen(false);
     }
-  }, [studioOpen, homeOpen, settingsOpen, creditsOpen, usageLogOpen, trajectoriesOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
+  }, [studioOpen, homeOpen, settingsOpen, creditsOpen, usageLogOpen, trajectoriesOpen, reportsOpen, inspectorPageOpen, financePageOpen, setStudioOpen]);
 
   // 设置页（管理员入口）也支持直链 #/settings，关闭时清掉 hash。
   useEffect(() => {
@@ -125,25 +141,31 @@ export function AppShell(): JSX.Element {
     const hash = window.location.hash;
     if (hash === STUDIO_HASH) return;
     const isTraj = hash.startsWith('#/trajectories');
-    if (trajectoriesOpen) {
-      let desired = '#/trajectories';
-      if (focusReport) {
+    const isReports = hash.startsWith('#/reports');
+    if (reportsOpen) {
+      let desired = '#/reports';
+      if (focusReport?.conversationId) {
         const q = new URLSearchParams({ conversation: focusReport.conversationId });
         if (focusReport.artifactId) q.set('artifact', focusReport.artifactId);
         if (focusReport.messageId) q.set('message', focusReport.messageId);
-        desired = `#/trajectories?${q.toString()}`;
-      } else if (focusRunId) {
-        desired = `#/trajectories?run=${encodeURIComponent(focusRunId)}`;
+        desired = `#/reports?${q.toString()}`;
       }
       if (hash !== desired) {
         window.history.replaceState(null, '', desired);
       }
-    } else if (isTraj) {
+    } else if (trajectoriesOpen) {
+      const desired = focusRunId
+        ? `#/trajectories?run=${encodeURIComponent(focusRunId)}`
+        : '#/trajectories';
+      if (hash !== desired) {
+        window.history.replaceState(null, '', desired);
+      }
+    } else if (isTraj || isReports) {
       window.history.replaceState(
         null, '', window.location.pathname + window.location.search,
       );
     }
-  }, [trajectoriesOpen, focusRunId, focusReport]);
+  }, [trajectoriesOpen, reportsOpen, focusRunId, focusReport]);
 
   return (
     <div className="app-shell">
@@ -170,6 +192,8 @@ export function AppShell(): JSX.Element {
               <UsageLogPage />
             ) : settingsOpen ? (
               <SettingsPage />
+            ) : reportsOpen ? (
+              <ConversationReportPage />
             ) : trajectoriesOpen ? (
               <TrajectoryPage />
             ) : inspectorPageOpen ? (
