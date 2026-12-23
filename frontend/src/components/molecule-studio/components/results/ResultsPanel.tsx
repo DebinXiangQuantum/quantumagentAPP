@@ -3,7 +3,7 @@
  * Props 中的 stale 由父层判断；只在用户显式选择时调用 onPoint，绝不自动更换结构。
  * 不校验 xyz 的化学语义，交由父层结构解析器负责；不执行任何日志内容。
  */
-import { useMemo, useState, useRef, useLayoutEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useRef, useLayoutEffect, type ReactNode } from 'react';
 import './ResultsPanel.css';
 
 export type Point = { x: number; y: number; label?: string; xyz?: string; moleculeIndex?: number };
@@ -215,6 +215,14 @@ export function ResultsPanel({ result, stale, onPoint, onFix, onCollapse, empty,
   const selected = selection?.stdout === result?.stdout && selection?.group === activeGroup ? selection.index : null;
   const point = selected === null ? undefined : series?.points[selected];
   const failed = result && ['failed', 'timeout'].includes(result.status);
+  const running = result?.status === 'running';
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    setWaited(0);
+    const timer = window.setInterval(() => setWaited((v) => v + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
   /** 每次显式点击只通知一次；无 xyz 的点仍可查看数值，由父层决定是否更新结构。 */
   function choose(index: number): void {
     if (!series || !result) return;
@@ -254,7 +262,12 @@ export function ResultsPanel({ result, stale, onPoint, onFix, onCollapse, empty,
         </div>
       )}
       {result?.status === 'cancelled' && <p className="results-notice">任务已取消，已返回的数据可能不完整。</p>}
-      {result?.status === 'running' && <p className="results-muted">计算中，完成后会自动显示结果。</p>}
+      {running && (
+        <p className="results-muted">
+          计算中，已等待 {waited} 秒。大分子 RHF 单点需串行计算多个构象，通常约 30–90 秒；
+          全部数据点算完后会一次性显示图表与日志，期间可点「停止运行」中断。
+        </p>
+      )}
       {!result ? (
         (empty ?? <div className="results-empty">运行计算后，结果将显示在这里。</div>)
       ) : (
@@ -356,10 +369,12 @@ export function ResultsPanel({ result, stale, onPoint, onFix, onCollapse, empty,
                 </>
               ) : (
                 <div className="results-empty">
-                  {result.status === 'running' ? '尚未收到数值序列。' : '本次执行未返回可绘制的数值序列。'}
-                  <button type="button" onClick={() => setView('logs')}>
-                    查看原始日志
-                  </button>
+                  {running ? '计算中，全部数据点完成后会一次性生成图表。' : '本次执行未返回可绘制的数值序列。'}
+                  {!running && (
+                    <button type="button" onClick={() => setView('logs')}>
+                      查看原始日志
+                    </button>
+                  )}
                 </div>
               )}
             </>

@@ -33,6 +33,22 @@ class Gate:
         return {"status": "ok", "stdout": "out", "stderr": "", "elapsed_s": 0.1, "images": []}
 
 
+
+
+class StreamGate(Gate):
+    """在作业结束前输出一行，验证轮询可看到增量日志。"""
+    async def run(self, code, on_output=None):
+        self.code = code
+        self.started.set()
+        if on_output:
+            on_output('stdout', 'point 1 done\n')
+        try:
+            await self.finish.wait()
+        finally:
+            self.stopped = True
+        return {"status": "ok", "stdout": "point 1 done\npoint 2 done\n",
+                "stderr": "", "elapsed_s": 0.2, "images": []}
+
 BASE = "/api/v1/chemflow/studio/runs"
 AUTH = {"Authorization": "Bearer owner"}
 OTHER = {"Authorization": "Bearer other"}
@@ -154,3 +170,24 @@ async def test_studio_edit_only_propagates_to_experts_and_stops_at_next_message(
     assert any(card.payload.get("content") == source for card in edited.artifacts)
     await rig.chat(conv, "现在执行代码")
     assert invoked == ["chemflow", "chemflow"]
+
+
+async def test_running_job_exposes_incremental_stdout():
+    from qap.agents.studio_jobs import StudioJobs
+    gate = StreamGate()
+    async with make_client(StudioJobs(gate)) as c:
+        created = await c.post(BASE, headers=AUTH, json={"code": CODE})
+        assert created.status_code == 202
+        run_id = created.json()["run_id"]
+        await asyncio.wait_for(gate.started.wait(), timeout=2)
+        for _ in range(50):
+            state = (await c.get(BASE + "/" + run_id, headers=AUTH)).json()
+            if state["stdout"]:
+                break
+            await asyncio.sleep(0.01)
+        assert state["status"] == "running"
+        assert "point 1 done" in state["stdout"]
+        gate.finish.set()
+        final = (await c.get(BASE + "/" + run_id, headers=AUTH)).json()
+        assert final["status"] == "ok"
+        assert "point 2 done" in final["stdout"]

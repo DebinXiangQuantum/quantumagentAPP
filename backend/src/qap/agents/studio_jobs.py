@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 import time
 from dataclasses import dataclass
@@ -36,6 +37,11 @@ class StudioJobs:
         self.runner = runner
         self.jobs: dict[str, _Job] = {}
         self._probe_lock = asyncio.Lock()
+        run = getattr(runner, 'run', None)
+        try:
+            self._streaming = 'on_output' in inspect.signature(run).parameters
+        except (TypeError, ValueError):
+            self._streaming = False
 
     @classmethod
     def configured(cls, settings: ChemFlowConfig) -> StudioJobs | None:
@@ -80,8 +86,17 @@ class StudioJobs:
 
     async def _execute(self, job: _Job, code: str) -> None:
         """取消穿透到子进程；基础设施异常不向客户端泄露宿主路径。"""
+        limit = getattr(self.runner, 'max_output_chars', 200000)
+
+        def on_output(stream: str, text: str) -> None:
+            previous = job.result.get(stream, '')
+            if isinstance(previous, str):
+                job.result[stream] = (previous + text)[:limit]
+
         try:
-            job.result.update(await self.runner.run(code))
+            result = (await self.runner.run(code, on_output=on_output) if self._streaming
+                      else await self.runner.run(code))
+            job.result.update(result)
         except asyncio.CancelledError:
             job.result["status"] = "cancelled"
             raise

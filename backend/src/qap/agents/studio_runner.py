@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import codecs
 import binascii
 import json
 import math
@@ -14,6 +15,7 @@ import struct
 import subprocess
 import sys
 import time
+from typing import Callable
 import zlib
 
 
@@ -258,8 +260,12 @@ class StudioRunner:
         except (OSError, subprocess.TimeoutExpired):
             return False
 
-    async def run(self, code: str) -> dict:
-        """Run the source program and return bounded output and PNG artifacts."""
+    async def run(self, code: str, on_output: Callable[[str, str], None] | None = None) -> dict:
+        """Run the source program and return bounded output and PNG artifacts.
+
+        ``on_output``, when provided, receives incremental stdout/stderr chunks so
+        long serial calculations can show progress while the job is still running.
+        """
         if not isinstance(code, str) or not code.strip() or len(code.encode('utf-8')) > _MAX_SOURCE_BYTES:
             raise ValueError('code must be nonempty UTF-8 source of at most 1 MiB')
         started = time.monotonic()
@@ -278,13 +284,24 @@ class StudioRunner:
         overflow = None
         exceeded = asyncio.Event()
 
+        decoders = [codecs.getincrementaldecoder('utf-8')('replace') for _ in range(3)]
+
         async def read_stream(stream: asyncio.StreamReader, index: int, limit: int) -> None:
             """Drain continuously without ever buffering more than a fixed cap."""
             while chunk := await stream.read(16384):
                 remaining = limit - len(buffers[index])
-                buffers[index].extend(chunk[:max(0, remaining)])
+                kept = chunk[:max(0, remaining)]
+                buffers[index].extend(kept)
                 if len(chunk) > remaining:
                     exceeded.set()
+                if on_output is not None and index < 2 and kept:
+                    text = decoders[index].decode(kept)
+                    if text:
+                        on_output('stdout' if index == 0 else 'stderr', text)
+            if on_output is not None and index < 2:
+                text = decoders[index].decode(b'', final=True)
+                if text:
+                    on_output('stdout' if index == 0 else 'stderr', text)
 
         async def feed() -> None:
             """Send only program bytes, then close stdin; tolerate early job exit."""
