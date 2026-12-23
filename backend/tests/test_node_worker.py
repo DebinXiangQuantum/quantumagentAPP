@@ -68,6 +68,16 @@ class TestWorkerExecute:
         body = resp.json()
         assert body["exit_code"] != 0 or body.get("timed_out") is True
 
+    async def test_preinstalled_packages_skip_pip(self, worker_server) -> None:
+        resp = await worker_server.post("/execute", json={
+            "code": "import numpy; print(numpy.__version__)",
+            "packages": ["numpy"], "timeout_s": 30,
+        })
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["exit_code"] == 0
+        assert body["installed_packages"] == []
+
     async def test_malformed_request_rejected(self, worker_server) -> None:
         resp = await worker_server.post("/execute", json={"code": "", "timeout_s": 5})
         assert resp.status_code == 422

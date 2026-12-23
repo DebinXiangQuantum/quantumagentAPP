@@ -80,7 +80,11 @@ _PLATFORM_BRIDGE: tuple[str, ...] = (
     "逐步写入运行轨迹（trajectory），返回 run_id 与能量。未返回真实 counts 与"
     "设备/后端前，禁止声称已取得真机或 GPU 结果。",
     "`submit_task`：提交真实 DAG。classical 步可携带在计算节点执行的 Python "
-    "`code` 和 `packages`；quantum 步携带 circuit 与 shots。",
+    "`code` 和 `packages`；quantum 步携带 circuit 与 shots。"
+    "`qchemflow`/`qcl` 与 `numpy` 已预装，`packages` 必须留空，禁止填 qchemflow"
+    "（PyPI 无此包）。QCL 代码必须在 `@qcl.workflow` 函数内调用 "
+    "`qcl.scf.rhf(mol).to(cpu)`，再以 `compile(mol, cpu).run()` 执行；"
+    "禁止在 workflow 外直接调用 `qcl.scf.rhf`，否则报 RuntimeError。",
     "`query_task_results`：轮询真实状态、实测时长和真实 counts；classical "
     "节点的完整输出在每步 `execution.stdout`（另含 stderr/exit_code/"
     "duration_ms/peak_rss_mb/timed_out）。必须读取该字段后再解读数值，"

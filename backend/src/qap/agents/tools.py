@@ -147,7 +147,7 @@ _SUBMIT_TASK_SPEC = {
                                 },
                                 "packages": {
                                     "type": "array", "items": {"type": "string"},
-                                    "description": "节点环境预装包（pip，幂等）",
+                                    "description": "节点环境需额外安装的 pip 包（幂等；qchemflow/qcl、numpy 等已预装，无需填写）",
                                 },
                                 "node_id": {
                                     "type": "string",

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import hmac
+import importlib.util
 import os
 import signal
 import subprocess
@@ -129,10 +130,21 @@ def create_worker_app(
         timeout = min(request.timeout_s, MAX_TIMEOUT_SECONDS)
         installed: list[str] = []
         # 可选装包：节点环境幂等安装（已装即跳过；失败原样上抛为 5xx，
-        # 由客户端转成步骤错误——不静默吞掉网络/仓源问题）
-        if request.packages:
+        # 由客户端转成步骤错误——不静默吞掉网络/仓源问题）。
+        # qchemflow 是 App 内预装运行时，没有 PyPI 包；qcl 可导入即视为已满足。
+        def preinstalled(package: str) -> bool:
+            name = package.split("==")[0].split(">=")[0].split("[")[0].strip().replace("-", "_")
+            if name in {"qchemflow", "qcl"}:
+                return True  # App 内预装的 QCL 运行时，PyPI 无此包
+            try:
+                return importlib.util.find_spec(name) is not None
+            except (ImportError, ValueError):
+                return False
+
+        needed = [p for p in request.packages if not preinstalled(p)]
+        if needed:
             proc = subprocess.run(
-                [sys.executable, "-m", "pip", "install", "--quiet", *request.packages],
+                [sys.executable, "-m", "pip", "install", "--quiet", *needed],
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -145,7 +157,7 @@ def create_worker_app(
                     duration_ms=0.0,
                     installed_packages=[],
                 )
-            installed = list(request.packages)
+            installed = list(needed)
 
         # 临时工作目录执行（互不污染；结束后保留由系统清理策略处理）
         workdir = Path(tempfile.mkdtemp(prefix="qap-node-exec-"))
