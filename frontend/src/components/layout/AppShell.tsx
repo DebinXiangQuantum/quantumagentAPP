@@ -46,10 +46,12 @@ export function AppShell(): JSX.Element {
   const setStudioOpen = useUiStore((s) => s.setStudioOpen);
   const openSettings = useUiStore((s) => s.openSettings);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
+  const openConversationReport = useUiStore((s) => s.openConversationReport);
   const closeTrajectories = useUiStore((s) => s.closeTrajectories);
   const closeHome = useUiStore((s) => s.closeHome);
   const closeUsageLog = useUiStore((s) => s.closeUsageLog);
   const focusRunId = useUiStore((s) => s.focusRunId);
+  const focusReport = useUiStore((s) => s.focusReport);
   const bootError = useAppStore((s) => s.bootError);
   const retryBootstrap = useAppStore((s) => s.retryBootstrap);
 
@@ -69,13 +71,25 @@ export function AppShell(): JSX.Element {
         closeUsageLog();
         return;
       }
-      const m = window.location.hash.match(/^#\/trajectories(?:\?run=([^&]+))?/);
-      if (m) openTrajectories(m[1] ? decodeURIComponent(m[1]) : undefined);
+      const hash = window.location.hash;
+      if (hash.startsWith('#/trajectories')) {
+        const query = new URLSearchParams(hash.split('?')[1] ?? '');
+        const conversation = query.get('conversation');
+        if (conversation) {
+          openConversationReport(
+            conversation,
+            query.get('artifact') ?? undefined,
+            query.get('message') ?? undefined,
+          );
+        } else {
+          openTrajectories(query.get('run') ?? undefined);
+        }
+      }
     };
     parse();
     window.addEventListener('hashchange', parse);
     return () => window.removeEventListener('hashchange', parse);
-  }, [openTrajectories, closeTrajectories, closeHome, closeUsageLog, setStudioOpen, openSettings]);
+  }, [openTrajectories, openConversationReport, closeTrajectories, closeHome, closeUsageLog, setStudioOpen, openSettings]);
 
   // 从侧栏切换到其它页面时，清掉画板地址（否则刷新/返回会被地址拽回画板）。
   useEffect(() => {
@@ -112,9 +126,15 @@ export function AppShell(): JSX.Element {
     if (hash === STUDIO_HASH) return;
     const isTraj = hash.startsWith('#/trajectories');
     if (trajectoriesOpen) {
-      const desired = focusRunId
-        ? `#/trajectories?run=${encodeURIComponent(focusRunId)}`
-        : '#/trajectories';
+      let desired = '#/trajectories';
+      if (focusReport) {
+        const q = new URLSearchParams({ conversation: focusReport.conversationId });
+        if (focusReport.artifactId) q.set('artifact', focusReport.artifactId);
+        if (focusReport.messageId) q.set('message', focusReport.messageId);
+        desired = `#/trajectories?${q.toString()}`;
+      } else if (focusRunId) {
+        desired = `#/trajectories?run=${encodeURIComponent(focusRunId)}`;
+      }
       if (hash !== desired) {
         window.history.replaceState(null, '', desired);
       }
@@ -123,7 +143,7 @@ export function AppShell(): JSX.Element {
         null, '', window.location.pathname + window.location.search,
       );
     }
-  }, [trajectoriesOpen, focusRunId]);
+  }, [trajectoriesOpen, focusRunId, focusReport]);
 
   return (
     <div className="app-shell">

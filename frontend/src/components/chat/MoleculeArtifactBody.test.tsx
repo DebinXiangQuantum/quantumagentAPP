@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
+import { useUiStore } from '../../store/uiStore';
 
 vi.mock('../molecule-studio/components/viewer/Molecule3DViewer', () => ({
   Molecule3DViewer: ({ label }: { label: string }) => (
@@ -86,5 +87,44 @@ describe('MoleculeArtifactBody protein card', () => {
     expect(card.textContent).toContain('76');
     expect(card.textContent).toContain('1UBQ');
     expect(screen.queryByTestId('molecule-card-report')).toBeNull();
+  });
+});
+
+describe('MoleculeArtifactBody Agent XYZ 与报告跳转', () => {
+  it('缺少首行原子数的 XYZ 也能渲染 3D 与分子式，不显示原始坐标文本', () => {
+    render(
+      <MoleculeArtifactBody
+        payload={{
+          format: 'xyz',
+          content: 'CO2\nC 0.0 0.0 0.0\nO -1.16 0.0 0.0\nO 1.16 0.0 0.0\n',
+          label: 'CO2 RHF/STO-3G E=-185.064696 Ha',
+          energy_hartree: -185.06469568222178,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('mock-3d-viewer')).toBeInTheDocument();
+    expect(screen.queryByTestId('molecule-card-placeholder')).toBeNull();
+    const card = screen.getByTestId('molecule-card');
+    expect(card.textContent).toContain('CO2');
+    expect(card.textContent).toContain('3 个原子');
+    expect(card.textContent).not.toContain('C 0.0 0.0 0.0');
+  });
+
+  it('带会话上下文时点击按钮跳转计算报告页', () => {
+    window.location.hash = '';
+    render(
+      <MoleculeArtifactBody
+        payload={{ format: 'xyz', content: H2_XYZ, label: 'H₂', energy_hartree: -1.1372 }}
+        context={{ conversationId: 'c-32', messageId: 'm-242', artifactId: 'a-103' }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('molecule-card-report'));
+    expect(useUiStore.getState().trajectoriesOpen).toBe(true);
+    expect(useUiStore.getState().focusReport).toEqual({
+      conversationId: 'c-32',
+      artifactId: 'a-103',
+      messageId: 'm-242',
+    });
+    useUiStore.getState().resetForTest();
   });
 });

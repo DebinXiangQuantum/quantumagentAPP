@@ -12,6 +12,16 @@ import { WaveformCanvas } from '../viz/WaveformCanvas';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
 import { ResultArtifactBody } from './ResultArtifactBody';
 import { CodeArtifactBody } from './CodeArtifactBody';
+import { SeriesArtifactBody } from './SeriesArtifactBody';
+
+/** Artifact 所在上下文（用于从卡片跳转计算报告时定位会话与产物）。 */
+export interface ArtifactContext {
+  conversationId?: string;
+  messageId?: string;
+  artifactId?: string;
+  compact?: boolean;
+  hideReportButton?: boolean;
+}
 
 /** 原始 JSON 降级视图（含"原始数据"标记，供测试与用户识别）。 */
 export function JsonFallbackBody(props: { payload: unknown }): JSX.Element {
@@ -30,7 +40,11 @@ export function JsonFallbackBody(props: { payload: unknown }): JSX.Element {
   );
 }
 
-export function renderArtifactBody(type: string, payload: unknown): JSX.Element {
+export function renderArtifactBody(
+  type: string,
+  payload: unknown,
+  context?: ArtifactContext,
+): JSX.Element {
   switch (type) {
     case 'circuit':
       return <CircuitCanvas payload={payload} />;
@@ -39,7 +53,9 @@ export function renderArtifactBody(type: string, payload: unknown): JSX.Element 
     case 'waveform':
       return <WaveformCanvas payload={payload} />;
     case 'molecule':
-      return <MoleculeArtifactBody payload={payload} />;
+      return <MoleculeArtifactBody payload={payload} context={context} hideReportButton={context?.hideReportButton} />;
+    case 'series':
+      return <SeriesArtifactBody payload={payload} />;
     case 'result':
       return <ResultArtifactBody payload={payload} />;
     case 'code':

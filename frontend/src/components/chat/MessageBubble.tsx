@@ -119,6 +119,11 @@ export function MessageBubble(props: {
                 <ArtifactCard
                   key={typeof artifact?.id === 'string' ? artifact.id : `artifact-${i}`}
                   artifact={linkResult(artifact, artifacts)}
+                  context={{
+                    conversationId: message.conversation_id,
+                    messageId: message.id,
+                    artifactId: typeof artifact?.id === 'string' ? artifact.id : undefined,
+                  }}
                 />
               ))}
             </div>

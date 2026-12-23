@@ -1098,6 +1098,31 @@
   position: absolute;
   inset: 0;
 }
+.molecule-card__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 180px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.molecule-card__placeholder-icon {
+  font-size: 28px;
+  color: var(--accent-cyan);
+  line-height: 1;
+}
+.molecule-card--compact .molecule-card__viewer,
+.molecule-card--compact .molecule-card__placeholder {
+  height: 140px;
+}
+.molecule-card--compact .molecule-card__stats {
+  font-size: 11px;
+}
 .molecule-card__raw {
   margin: 0;
   padding: var(--space-8);

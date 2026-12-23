@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import { useTranslate } from '../../i18n';
 import type { Artifact } from '../../types/domain';
-import { renderArtifactBody } from './renderers';
+import { renderArtifactBody, type ArtifactContext } from './renderers';
 
 /** 已知类型的徽标 i18n key；未知类型回退为 type 本体（等宽展示）。 */
 export const ARTIFACT_TYPE_KEYS: Record<string, string> = {
@@ -26,6 +26,7 @@ export const ARTIFACT_TYPE_KEYS: Record<string, string> = {
   molecule: 'artifact.type.molecule',
   result: 'artifact.type.result',
   code: 'artifact.type.code',
+  series: 'artifact.type.series',
 };
 
 interface NormalizedArtifact {
@@ -61,12 +62,13 @@ export function ArtifactCard(props: {
   artifact: Artifact;
   /** v1.4：流式插入态（骨架/半透明；completed 后转正常卡） */
   streaming?: boolean;
+  context?: ArtifactContext;
 }): JSX.Element {
   const t = useTranslate();
   // 分子结果 / 计算结果 / 代码卡片默认展开：直接看 3D、指标与代码。
   const [expanded, setExpanded] = useState(() => {
     const type = (props.artifact as { type?: unknown } | null | undefined)?.type;
-    return type === 'molecule' || type === 'result' || type === 'code';
+    return type === 'molecule' || type === 'result' || type === 'code' || type === 'series';
   });
   const a = normalizeArtifact(props.artifact);
   const labelKey = ARTIFACT_TYPE_KEYS[a.type];
@@ -118,7 +120,7 @@ export function ArtifactCard(props: {
         </span>
       </button>
       {expanded ? (
-        <div className="artifact-card__body fade-in">{renderArtifactBody(a.type, a.payload)}</div>
+        <div className="artifact-card__body fade-in">{renderArtifactBody(a.type, a.payload, props.context)}</div>
       ) : null}
     </div>
   );

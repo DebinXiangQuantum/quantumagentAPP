@@ -197,6 +197,10 @@ export function ChatPanel(): JSX.Element {
                             key={typeof artifact?.id === 'string' ? artifact.id : `stream-artifact-${i}`}
                             artifact={artifact}
                             streaming
+                            context={{
+                              conversationId: activeCid ?? undefined,
+                              artifactId: typeof artifact?.id === 'string' ? artifact.id : undefined,
+                            }}
                           />
                         ))}
                       </div>

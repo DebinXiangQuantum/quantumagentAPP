@@ -1,0 +1,53 @@
+/** SeriesArtifactBody：结果曲线 / 指标结果渲染（不显示未注册渲染器与默认原始 JSON）。 */
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { SeriesArtifactBody } from './SeriesArtifactBody';
+
+vi.mock('../molecule-studio/components/viewer/Molecule3DViewer', () => ({
+  Molecule3DViewer: ({ label }: { label: string }) => <div data-testid="mock-3d-viewer">{label}</div>,
+}));
+
+const CO2_SERIES = {
+  title: 'CO2 RHF/STO-3G',
+  xLabel: 'system',
+  yLabel: 'Ha',
+  points: [
+    { label: 'total energy', x: 1, y: -185.06469568222178, xyz: '3\nCO2\nC 0.0 0.0 0.0\nO -1.16 0.0 0.0\nO 1.16 0.0 0.0\n' },
+    { label: 'HOMO', x: 2, y: -0.3939789829572127 },
+    { label: 'LUMO', x: 3, y: 0.3297777498933481 },
+  ],
+};
+
+describe('SeriesArtifactBody', () => {
+  it('异质指标点渲染成指标卡，并显示 Hartree 与 eV', () => {
+    render(<SeriesArtifactBody payload={CO2_SERIES} />);
+    const card = screen.getByTestId('series-card');
+    expect(card.getAttribute('data-mode')).toBe('metrics');
+    expect(screen.queryByText('原始数据（未注册的渲染器）')).toBeNull();
+    expect(screen.getByText('总能量')).toBeInTheDocument();
+    expect(screen.getByText('-185.064696')).toBeInTheDocument();
+    expect(screen.getByText('≈ -5035.867 eV')).toBeInTheDocument();
+    expect(screen.getAllByTestId('series-metric')).toHaveLength(3);
+    expect(card.querySelector('details')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('连续扫描点渲染 SVG 曲线而不是原始 JSON', () => {
+    render(
+      <SeriesArtifactBody
+        payload={{
+          title: 'N₂ 键长扫描',
+          xLabel: '键长 (Å)',
+          yLabel: '能量 (Ha)',
+          points: [
+            { x: 0.9, y: -108.5 },
+            { x: 1.1, y: -109.1 },
+            { x: 1.3, y: -108.9 },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByTestId('series-card').getAttribute('data-mode')).toBe('curve');
+    expect(screen.getByRole('img', { name: /N₂ 键长扫描/ })).toBeInTheDocument();
+    expect(screen.queryByText('原始数据（未注册的渲染器）')).toBeNull();
+  });
+});

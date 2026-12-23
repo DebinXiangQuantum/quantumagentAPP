@@ -192,6 +192,8 @@ export interface UiState {
   conversationPanelOpen: boolean;
   /** 打开轨迹页时要定位的 run_id（深链 #/trajectories?run=xxx）；null=默认首条 */
   focusRunId: string | null;
+  /** 从对话分子卡片跳转计算报告时定位的会话/消息/产物 */
+  focusReport: { conversationId: string; messageId?: string; artifactId?: string } | null;
   /** 轨迹页左侧「会话列表」抽屉是否展开（顶栏三条横杠按钮控制） */
   trajSidebarOpen: boolean;
   /** v1.69：顶栏刷新图标的计数器（+1 触发 TrajectoryPage 重新加载） */
@@ -219,6 +221,11 @@ export interface UiState {
   openUsageLog: () => void;
   closeUsageLog: () => void;
   openTrajectories: (runId?: string) => void;
+  openConversationReport: (
+    conversationId: string,
+    artifactId?: string,
+    messageId?: string,
+  ) => void;
   closeTrajectories: () => void;
   openHardwarePage: () => void;
   openDagPage: () => void;
@@ -268,6 +275,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   financeSubnavOpen: false,
   conversationPanelOpen: true,
   focusRunId: null,
+  focusReport: null,
   trajSidebarOpen: false,
   trajRefreshNonce: 0,
   trajOps: null,
@@ -311,6 +319,21 @@ export const useUiStore = create<UiState>((set, get) => ({
       homeOpen: false, usageLogOpen: false,
       trajectoriesOpen: true,
       focusRunId: runId ?? null,
+      focusReport: null,
+      settingsOpen: false,
+      creditsOpen: false,
+      inspectorPageOpen: false,
+      studioOpen: false,
+      financePageOpen: false, financeSubnavOpen: false,
+    });
+  },
+  openConversationReport: (conversationId, artifactId, messageId) => {
+    writeLastPage('trajectories');
+    set({
+      homeOpen: false, usageLogOpen: false,
+      trajectoriesOpen: true,
+      focusRunId: null,
+      focusReport: { conversationId, artifactId, messageId },
       settingsOpen: false,
       creditsOpen: false,
       inspectorPageOpen: false,
@@ -319,7 +342,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     });
   },
   closeTrajectories: () => {
-    set({ trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false });
+    set({ trajectoriesOpen: false, focusRunId: null, focusReport: null, trajSidebarOpen: false });
     persistChatIfIdle(get);
   },
   openHardwarePage: () => {
@@ -354,7 +377,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set(open
       ? { studioOpen: true, settingsOpen: false, creditsOpen: false, inspectorPageOpen: false,
           financePageOpen: false, financeSubnavOpen: false,
-          trajectoriesOpen: false, focusRunId: null, trajSidebarOpen: false }
+          trajectoriesOpen: false, focusRunId: null, focusReport: null, trajSidebarOpen: false }
       : { studioOpen: false, studioOps: null });
     if (open) writeLastPage('studio');
     else persistChatIfIdle(get);
@@ -446,6 +469,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       financeSubnavOpen: false,
       conversationPanelOpen: true,
       focusRunId: null,
+      focusReport: null,
       trajSidebarOpen: false,
       trajRefreshNonce: 0,
       trajOps: null,
