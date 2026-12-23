@@ -20,6 +20,7 @@ import { clearFinanceSession } from '../api/financeAuth';
 import type { AuthUser } from '../types/domain';
 import { useAppStore } from './appStore';
 import { useUiStore } from './uiStore';
+import { clearStudioSession, rehydrateStudio } from '../components/molecule-studio/store/appStore';
 
 export type AuthStatus = 'checking' | 'anonymous' | 'authenticated';
 
@@ -43,11 +44,14 @@ export interface AuthState {
 
 /** 登录成功后统一切换 API 单例与数据 Store，防止跨用户状态泄漏。 */
 function adoptSession(token: string, user: AuthUser): void {
+  const previous = useAuthStore.getState().user;
   clearFinanceSession(); // v1.30：换账号后不残留上一个用户的量子金融登录态
+  clearStudioSession(previous?.id); // 分子画板按账号隔离，不把上一个用户的代码/结果带进新会话
   setStoredAuthToken(token);
   setStoredAuthUser(user);
   resetApiClient();
   useAppStore.getState().resetForTest();
+  rehydrateStudio(user.id);
   // v1.80：登录/注册成功后的第一页固定为主页
   useUiStore.getState().openHome();
   useAuthStore.setState({ status: 'authenticated', user, error: null, busy: false });
@@ -55,7 +59,9 @@ function adoptSession(token: string, user: AuthUser): void {
 
 /** 清除认证与用户数据（退出、令牌过期、恢复失败共用）。 */
 function dropSession(): void {
+  const previous = useAuthStore.getState().user;
   clearFinanceSession(); // v1.30：退出登录同步清空量子金融登录态
+  clearStudioSession(previous?.id);
   clearStoredAuthToken();
   setStoredAuthUser(null);
   resetApiClient();

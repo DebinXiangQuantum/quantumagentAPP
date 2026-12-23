@@ -1,8 +1,9 @@
 /** 统一页面的消息注入和精确的历史结果对应关系。 */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useAppStore, draftFileName } from './appStore';
+import { act } from '@testing-library/react';
+import { clearStudioSession, rehydrateStudio, useAppStore, draftFileName } from './appStore';
 import { linkResult } from '../utils/history';
-beforeEach(() => useAppStore.setState(useAppStore.getInitialState()));
+beforeEach(() => clearStudioSession());
 describe('工作台数据', () => {
   it('重复进入会生成新 nonce，消费推送不能暗中替换当前代码', () => {
     const state = useAppStore.getState();
@@ -36,3 +37,24 @@ describe('工作台数据', () => {
     ).not.toHaveProperty('history');
   });
 });
+
+  it('刷新能从会话缓存恢复源码、结果与结构，退出时按账号清除', () => {
+    const run = { code: 'print(1)', result: { run_id: 'r1', status: 'ok' as const, stdout: 'ans', stderr: '' } };
+    const current = {
+      molecule: { atoms: ['C'], coords: [[0, 0, 0]], bonds: [], charge: 0, spin: 0 } as unknown as import('../chem/model').MoleculeData,
+      molfile2d: 'mol',
+      idcode: 'abc',
+      label: '甲烷',
+    };
+    useAppStore.setState({ program: 'print(1)', run, current, draft: { kind: 'board', structure: current } });
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    useAppStore.setState(useAppStore.getInitialState());
+    rehydrateStudio();
+    expect(useAppStore.getState().program).toBe('print(1)');
+    expect(useAppStore.getState().run).toEqual(run);
+    expect(useAppStore.getState().current).toEqual(current);
+    expect(useAppStore.getState().draft).toEqual({ kind: 'board', structure: current });
+    clearStudioSession();
+    expect(useAppStore.getState().program).toBe('');
+    expect(sessionStorage.getItem('qap.molecule-studio.v1.anon')).toBeNull();
+  });

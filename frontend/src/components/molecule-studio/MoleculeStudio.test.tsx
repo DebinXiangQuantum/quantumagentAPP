@@ -75,7 +75,7 @@ import './test/setup';
 import { useUiStore } from '../../store/uiStore';
 import MoleculeStudio from './MoleculeStudio';
 import { SAMPLE_FILES } from './samples';
-import { useAppStore } from './store/appStore';
+import { clearStudioSession, useAppStore } from './store/appStore';
 
 import { setApi } from '../../api';
 import { createFakeApi } from '../../test/fakeApi';
@@ -86,7 +86,7 @@ const panel = (_id: string) => document.querySelector<HTMLElement>('.molecule-st
 const editor = () => EditorView.findFromDOM(panel('qcl').querySelector('.cm-editor') as HTMLElement)!;
 const reset = () => {
   fake.reset();
-  useAppStore.setState(useAppStore.getInitialState());
+  clearStudioSession();
   setApi(createFakeApi());
 };
 beforeEach(reset);
@@ -194,6 +194,26 @@ describe('合一工作台', () => {
     expect(screen.getByLabelText('标准输出')).toHaveTextContent('last result');
     expect(screen.getByText('计算完成')).toBeVisible();
     expect(screen.queryByText('计算失败')).toBeNull();
+  });
+  it('刷新页面后保留代码、结果与画板结构', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    api.startStudioRun = vi.fn(async () => ({ run_id: 'refresh', status: 'running' as const, stdout: '', stderr: '' }));
+    api.getStudioRun = vi.fn(async () => ({ run_id: 'refresh', status: 'ok' as const, stdout: 'kept result', stderr: '' }));
+    const { unmount } = render(<MoleculeStudio />);
+    await openCode('print(refresh)\n');
+    fireEvent.click(screen.getByRole('button', { name: '运行代码' }));
+    await waitFor(() => expect(screen.getByLabelText('标准输出')).toHaveTextContent('kept result'), { timeout: 4000 });
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    unmount();
+    // 模拟刷新：内存态清空，仅从会话缓存恢复。
+    useAppStore.setState(useAppStore.getInitialState());
+    const { rehydrateStudio } = await import('./store/appStore');
+    rehydrateStudio();
+    render(<MoleculeStudio />);
+    expect(await screen.findByLabelText('标准输出')).toHaveTextContent('kept result');
+    expect(editor().state.doc.toString()).toBe('print(refresh)\n');
+    expect(screen.getByRole('button', { name: '重新运行' })).toBeVisible();
   });
   it('等待中可停止计算', async () => {
     const api = createFakeApi();

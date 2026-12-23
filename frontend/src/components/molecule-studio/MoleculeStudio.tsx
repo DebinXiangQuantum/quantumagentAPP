@@ -127,7 +127,6 @@ export default function MoleculeStudio({ embedded = false }: { embedded?: boolea
       window.clearTimeout(warm);
       ticket.current++;
       disposeChemService();
-      useAppStore.setState({ current: null });
     };
   }, []);
 
