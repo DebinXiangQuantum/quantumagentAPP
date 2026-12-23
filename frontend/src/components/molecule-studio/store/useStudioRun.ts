@@ -68,7 +68,13 @@ export function useStudioRun() {
       if (!result.run_id) throw new Error('服务器没有返回任务编号。');
       update(submitted, { code, result });
     } catch (err) {
-      update(submitted, { code, result: { run_id: '', status: 'failed', stdout: '', stderr: errorMessage(err) } });
+      // 提交被限流或网络失败时不能覆盖上一次成功结果，否则会丢失已算出的图表和日志。
+      if (useAppStore.getState().run === submitted) useAppStore.setState({ run: previous });
+      setIssue(
+        previous
+          ? `提交未完成：${errorMessage(err)} 已保留上一次计算结果。`
+          : `提交未完成：${errorMessage(err)}`,
+      );
     }
   };
   const cancel = async () => {

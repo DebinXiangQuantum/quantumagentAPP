@@ -7,6 +7,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { EditorView } from 'codemirror';
+import { ApiError } from '../../api/client';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -175,6 +176,24 @@ describe('合一工作台', () => {
     await openCode('print(456)');
     expect(screen.getByText(/已过期/)).toBeVisible();
     expect(start).toHaveBeenCalledTimes(1);
+  });
+  it('提交被限流时保留上一次计算结果并给出提示', async () => {
+    const api = createFakeApi();
+    setApi(api);
+    api.startStudioRun = vi.fn(async () => ({ run_id: 'ok', status: 'running' as const, stdout: '', stderr: '' }));
+    api.getStudioRun = vi.fn(async () => ({ run_id: 'ok', status: 'ok' as const, stdout: 'last result', stderr: '' }));
+    render(<MoleculeStudio />);
+    await openCode('print(123)\n');
+    fireEvent.click(screen.getByRole('button', { name: '运行代码' }));
+    await waitFor(() => expect(screen.getByLabelText('标准输出')).toHaveTextContent('last result'), { timeout: 4000 });
+    api.startStudioRun = vi.fn(async () => {
+      throw new ApiError(429, '已有计算运行中，请稍后重试。(quota_exceeded)', 3);
+    });
+    fireEvent.click(screen.getByRole('button', { name: '重新运行' }));
+    await waitFor(() => expect(screen.getByText(/已保留上一次计算结果/)).toBeVisible());
+    expect(screen.getByLabelText('标准输出')).toHaveTextContent('last result');
+    expect(screen.getByText('计算完成')).toBeVisible();
+    expect(screen.queryByText('计算失败')).toBeNull();
   });
   it('等待中可停止计算', async () => {
     const api = createFakeApi();
