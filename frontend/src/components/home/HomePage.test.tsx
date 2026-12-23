@@ -21,7 +21,7 @@ describe('HomePage 平台主页', () => {
     }
   });
 
-  it('点击「积分与倍率」卡片进入积分页并关闭主页', () => {
+  it('点击「用量与配额」卡片进入积分页并关闭主页', () => {
     render(<HomePage />);
     fireEvent.click(screen.getByTestId('home-card-credits'));
     expect(useUiStore.getState().creditsOpen).toBe(true);

@@ -2,7 +2,7 @@
  * CreditsPage.test.tsx —— 用户「我的积分」子页面（v1.15）。
  *
  * 覆盖：
- *  1. 左侧导航「积分与倍率」可打开积分页；
+ *  1. 左侧导航「用量与配额」可打开积分页；
  *  2. 页面展示剩余积分余额、全局积分倍率、积分使用情况；
  *  3. 左侧导航底部「设置」可打开设置页。
  */
@@ -21,7 +21,7 @@ describe('我的积分子页面', () => {
     setApi(createFakeApi());
   });
 
-  it('左侧导航「积分与倍率」打开积分页并展示余额/倍率/使用情况', async () => {
+  it('左侧导航「用量与配额」打开积分页并展示余额/倍率/使用情况', async () => {
     render(<AppShell />);
     fireEvent.click(screen.getByTestId('nav-credits'));
     expect(screen.getByTestId('credits-page')).toBeInTheDocument();
