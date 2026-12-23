@@ -132,7 +132,7 @@ studio_runtime_root = "/var/tmp/qap-studio-runtime"
 studio_python = "venv/bin/python"
 studio_bwrap = "bwrap"
 # 进程虚拟内存上限。四噻吩等 CPU 样例建议以专用隔离环境配置 6144 MiB。
-studio_memory_mib = 2048
+studio_memory_mib = 6144
 enabled = true
 command = ""
 output_dir = "data/chemflow"

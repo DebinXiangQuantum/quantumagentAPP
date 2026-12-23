@@ -196,7 +196,7 @@ class StudioRunner:
     """Execute complete programs inside a dedicated Linux namespace sandbox."""
 
     def __init__(self, runtime_root: Path, python: Path, *, timeout_s: float = 120.0,
-                 max_output_chars: int = 200000, bwrap: str = "bwrap", memory_mib: int = 2048) -> None:
+                 max_output_chars: int = 200000, bwrap: str = "bwrap", memory_mib: int = 6144) -> None:
         """Keep explicit runtime and resource configuration."""
         if not math.isfinite(timeout_s) or not 0 < timeout_s <= 3600:
             raise ValueError("timeout_s must be finite and in (0, 3600]")

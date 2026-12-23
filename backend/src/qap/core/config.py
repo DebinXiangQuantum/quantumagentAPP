@@ -173,7 +173,7 @@ class ChemFlowConfig(_StrictModel):
     studio_runtime_root: str = ""
     studio_python: str = "venv/bin/python"
     studio_bwrap: str = "bwrap"
-    studio_memory_mib: int = Field(default=2048, ge=512, le=8192)
+    studio_memory_mib: int = Field(default=6144, ge=512, le=8192)
 
 
 class TopologyConfig(_StrictModel):
