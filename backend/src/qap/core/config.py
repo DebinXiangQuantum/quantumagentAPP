@@ -171,6 +171,8 @@ class ChemFlowConfig(_StrictModel):
     qcl_timeout_seconds: float = Field(default=120.0, gt=0)
     # 画板用户提交的代码仅在显式指定的独立只读运行时内执行。
     studio_runtime_root: str = ""
+    studio_node_id: str = "cpu-node-0"
+    studio_exec_url: str | None = None
     studio_python: str = "venv/bin/python"
     studio_bwrap: str = "bwrap"
     studio_memory_mib: int = Field(default=6144, ge=512, le=8192)

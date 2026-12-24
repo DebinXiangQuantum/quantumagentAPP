@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Any
+
+import json
 
 import httpx
 
@@ -76,6 +79,53 @@ class NodeWorkerClient:
                 f"node worker returned HTTP {resp.status_code}: {resp.text[:200]}"
             )
         return resp.json()
+
+    async def execute_stream(
+        self,
+        code: str,
+        *,
+        timeout_s: float = 120.0,
+        packages: list[str] | None = None,
+        execution_id: str | None = None,
+        memory_mib: int | None = None,
+        output_limit_bytes: int | None = None,
+        credential: str | None = None,
+        username: str | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """NDJSON 流式分发：逐条产出增量 stdout/stderr 与最终 result。"""
+        headers: dict[str, str] | None = None
+        if credential is not None and credential.strip():
+            headers = {"X-QAP-GPU-Credential": credential}
+            if username is not None and username.strip():
+                headers["X-QAP-GPU-User"] = username
+        payload = {
+            "code": code,
+            "timeout_s": timeout_s,
+            "packages": packages or [],
+            "execution_id": execution_id,
+            "memory_mib": memory_mib,
+            "output_limit_bytes": output_limit_bytes,
+        }
+        try:
+            async with self._http.stream(
+                "POST", "/execute/stream", json=payload, headers=headers,
+                timeout=timeout_s + 30.0,
+            ) as resp:
+                if resp.status_code == 401:
+                    raise GpuCredentialRejected(
+                        "GPU worker rejected the credential; enter the GPU password or access key again"
+                    )
+                if resp.status_code != 200:
+                    raise WorkerUnreachable(
+                        f"node worker stream returned HTTP {resp.status_code}: "
+                        + (await resp.aread()).decode("utf-8", "replace")[:200]
+                    )
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    yield json.loads(line)
+        except httpx.HTTPError as exc:
+            raise WorkerUnreachable(f"node worker unreachable: {exc}") from exc
 
     async def cancel(
         self,

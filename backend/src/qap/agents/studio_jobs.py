@@ -44,10 +44,26 @@ class StudioJobs:
             self._streaming = False
 
     @classmethod
-    def configured(cls, settings: ChemFlowConfig) -> StudioJobs | None:
-        """未显式配置专用运行目录时不接受用户代码。"""
+    def configured(
+        cls,
+        settings: ChemFlowConfig,
+        exec_url: str | None = None,
+    ) -> StudioJobs | None:
+        """优先分发到计算节点 worker；无节点端点时退回本机隔离沙箱。"""
+        if not settings.enabled:
+            return None
+        endpoint = os.environ.get("QAP_STUDIO_EXEC_URL") or settings.studio_exec_url or exec_url
+        if endpoint:
+            from qap.agents.node_studio_runner import NodeStudioRunner
+            return cls(NodeStudioRunner(
+                endpoint,
+                timeout_s=settings.qcl_timeout_seconds,
+                max_output_chars=settings.max_output_chars,
+                memory_mib=settings.studio_memory_mib,
+                node_name=settings.studio_node_id,
+            ))
         root = os.environ.get("QAP_STUDIO_RUNTIME_ROOT") or settings.studio_runtime_root
-        if not settings.enabled or not root or not Path(root).is_absolute():
+        if not root or not Path(root).is_absolute():
             return None
         from qap.agents.studio_runner import StudioRunner
         path = Path(root)
@@ -68,8 +84,10 @@ class StudioJobs:
     async def submit(self, owner: str, code: str) -> dict:
         """串行探测运行环境，避免提交高峰并发启动大量探测进程。"""
         async with self._probe_lock:
-            if not await asyncio.to_thread(self.runner.available):
-                raise QapError("studio_unavailable", "隔离运行环境不可用，仍可编辑和预览分子。")
+            probe = self.runner.available
+            ok = await probe() if inspect.iscoroutinefunction(probe) else await asyncio.to_thread(probe)
+            if not ok:
+                raise QapError("studio_unavailable", "计算节点或隔离运行环境不可用，仍可编辑和预览分子。")
             return self.start(owner, code)
 
     def start(self, owner: str, code: str) -> dict:

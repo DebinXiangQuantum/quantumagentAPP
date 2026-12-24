@@ -613,5 +613,8 @@ def build_app_state(
         email_verification=email_verification,
         confirmations=confirmations,
         finance_sso_store=finance_sso_store,
-        studio_runs=StudioJobs.configured(app_config.chemflow),
+        studio_runs=StudioJobs.configured(
+            app_config.chemflow,
+            exec_url=nodes.exec_endpoint(app_config.chemflow.studio_node_id),
+        ),
     )

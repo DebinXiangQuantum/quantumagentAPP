@@ -129,6 +129,9 @@ outbox_dir = "data/email_outbox"
 # 分子画板的隔离 CPU 运行时。空目录表示只允许预览，严禁指向项目/用户主目录。
 # 部署时运行 bundled_plugins/chemflow/bootstrap-studio-runtime.sh 准备该目录。
 studio_runtime_root = "/var/tmp/qap-studio-runtime"
+# 画板计算分发到硬件拓扑里的计算节点（node worker /execute/stream）
+studio_node_id = "cpu-node-0"
+studio_exec_url = ""
 studio_python = "venv/bin/python"
 studio_bwrap = "bwrap"
 # 进程虚拟内存上限。四噻吩等 CPU 样例建议以专用隔离环境配置 6144 MiB。
