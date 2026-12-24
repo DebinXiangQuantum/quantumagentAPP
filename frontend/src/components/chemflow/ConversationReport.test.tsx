@@ -85,3 +85,27 @@ describe('ConversationReport', () => {
     expect(screen.queryByTestId('series-card-report')).toBeNull();
   });
 });
+
+describe('dedupeReportGroups', () => {
+  it('同一计算的多次重复只保留信息最完整的一条', async () => {
+    const { dedupeReportGroups } = await import('./ConversationReport');
+    const metric = {
+      title: 'HCl RHF/STO-3G 计算结果',
+      payload: { title: 'HCl', xLabel: 'system', yLabel: 'Ha', points: [
+        { label: 'total energy', x: 1, y: -455.134809702157 },
+        { label: 'HOMO', x: 2, y: -0.423180436 },
+      ] },
+    };
+    const groups = [
+      { conversationId: 'c-1', messageId: 'm-1', title: 'HCl 氯化氢', artifacts: [{ id: 'a-1', type: 'molecule', title: 'HCl 氯化氢', payload: {} }] },
+      { conversationId: 'c-1', messageId: 'm-2', title: 'HCl', artifacts: [{ id: 'a-2', type: 'result', title: 'HCl 计算结果', payload: { metrics: [{ label: 'E', value: -455.13 }] } }] },
+      { conversationId: 'c-1', messageId: 'm-3', title: 'HCl RHF/STO-3G 计算结果', artifacts: [{ id: 'a-3', type: 'series', ...metric }] },
+      { conversationId: 'c-2', messageId: 'm-4', title: 'H₂ (氢气分子)', artifacts: [{ id: 'a-4', type: 'molecule', title: 'H₂ (氢气分子)', payload: {} }] },
+      { conversationId: 'c-2', messageId: 'm-5', title: 'h2', artifacts: [{ id: 'a-5', type: 'molecule', title: 'h2', payload: {} }] },
+    ];
+    const result = dedupeReportGroups(groups);
+    expect(result).toHaveLength(2);
+    expect(result[0].messageId).toBe('m-3');
+    expect(result[1].messageId).toBe('m-5');
+  });
+});

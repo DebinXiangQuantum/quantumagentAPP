@@ -75,6 +75,40 @@ export interface ReportGroup {
   relatedCode?: Artifact | null;
 }
 
+/** 合并同一计算的多次尝试（如名称大小写/下标/「比较 vs 对比」差异）。 */
+function reportKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[₂２]/g, '2')
+    .replace(/[（(].*?[）)]/g, '')
+    .replace(/(计算结果|结果曲线|修复版|比较|对比|氯化氢|氢气分子|e=-?[\d.]+|rhf\/sto-3g|sto-3g)/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fa5]/g, '')
+    .trim();
+}
+
+function reportScore(group: ReportGroup): number {
+  const hasMetrics = group.artifacts.some((a) => {
+    if (a.type === 'series') return seriesModeOf(a.payload) === 'metrics';
+    if (a.type === 'result') {
+      const payload = a.payload && typeof a.payload === 'object' ? a.payload as Record<string, unknown> : {};
+      return Array.isArray(payload.metrics) && payload.metrics.length > 0;
+    }
+    return false;
+  });
+  return (hasMetrics ? 100 : 0) + group.artifacts.length;
+}
+
+/** 去重：同一次计算只保留信息最完整的一条（并列时取最新）。 */
+export function dedupeReportGroups(groups: ReportGroup[]): ReportGroup[] {
+  const byKey = new Map<string, ReportGroup>();
+  for (const g of groups) {
+    const key = reportKey(g.title) || `${g.conversationId}:${g.messageId}`;
+    const prev = byKey.get(key);
+    if (!prev || reportScore(g) >= reportScore(prev)) byKey.set(key, g);
+  }
+  return Array.from(byKey.values());
+}
+
 /** 报告详情区（与分子轨迹详情共用同一套区块/标签样式）。 */
 export function ReportDetail({ group }: { group: ReportGroup }): JSX.Element {
   const t = useTranslate();

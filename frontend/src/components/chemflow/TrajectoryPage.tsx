@@ -18,7 +18,7 @@ import { useUiStore } from '../../store/uiStore';
 import { useTranslate } from '../../i18n';
 import { moleculeFormula } from '../../utils/molecule';
 import { MarkdownContent } from '../chat/MarkdownContent';
-import { ReportDetail, type ReportGroup } from './ConversationReport';
+import { ReportDetail, dedupeReportGroups, type ReportGroup } from './ConversationReport';
 import type { Artifact } from '../../types/domain';
 import { EnergyCurveChart } from './EnergyCurveChart';
 import { QpuPanel } from './QpuPanel';
@@ -229,7 +229,7 @@ export function TrajectoryPage(): JSX.Element {
           });
         }
       }
-      setReportGroups(groups);
+      setReportGroups(dedupeReportGroups(groups));
     } catch {
       // 报告加载失败不阻断轨迹浏览
     }
