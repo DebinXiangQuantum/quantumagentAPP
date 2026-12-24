@@ -167,7 +167,7 @@ async def test_studio_edit_only_propagates_to_experts_and_stops_at_next_message(
     conv = rig.new_conversation("orchestrator")
     edited = await rig.chat(conv, "【分子画板 · 仅修改代码】帮我修改氢分子")
     assert not invoked
-    assert any(card.payload.get("content") == source for card in edited.artifacts)
+    assert any(card.type == "code" and card.payload.get("code") == source for card in edited.artifacts)
     await rig.chat(conv, "现在执行代码")
     assert invoked == ["chemflow", "chemflow"]
 

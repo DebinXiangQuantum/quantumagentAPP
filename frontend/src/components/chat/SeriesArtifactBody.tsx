@@ -21,6 +21,7 @@ interface Point {
   y: number;
   label?: string;
   xyz?: string;
+  unit?: string;
 }
 
 interface SeriesPayload {
@@ -54,6 +55,7 @@ function parseSeries(raw: unknown): Series | null {
       y: row.y,
       label: typeof row.label === 'string' ? row.label : undefined,
       xyz: typeof row.xyz === 'string' ? row.xyz : undefined,
+      unit: typeof row.unit === 'string' ? row.unit : undefined,
     });
   }
   return {
@@ -130,13 +132,15 @@ function ResultsTable({ series, t }: { series: Series; t: (key: string, params?:
       <tbody>
         {series.points.map((p, i) => {
           const label = p.label ?? t('series.card.point', { index: i + 1 });
-          const showEv = hartree && isEnergyLabel(label);
+          const isEv = typeof p.unit === 'string' && /^ev$/i.test(p.unit.trim());
+          const showHa = hartree && !isEv;
+          const showEv = showHa && isEnergyLabel(label);
           return (
             <tr key={`${label}-${i}`}>
               <td>{labelText(label)}</td>
               <td className="mono">
                 {formatValue(p.y)}
-                {hartree ? ' Ha' : ''}
+                {isEv ? ' eV' : showHa ? ' Ha' : ''}
                 {showEv ? <span className="series-card__ev">{t('series.card.ev', { value: formatValue(p.y * HARTREE_TO_EV, 2) })}</span> : null}
               </td>
             </tr>

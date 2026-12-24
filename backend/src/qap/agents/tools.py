@@ -1031,14 +1031,35 @@ class PlatformTools:
         run_id = run_raw.strip() if isinstance(run_raw, str) and run_raw.strip() else None
         if delivered:
             context.studio_injected = True
-            self.record_molecule_artifact(
-                context,
-                fmt=fmt,
-                content=content,
-                label=label,
-                energy_hartree=energy,
-                run_id=run_id,
-            )
+            if fmt in ("qcl", "py", "python"):
+                # 源码不是分子结构：不能落成「分子」占位卡；有能量时只出计算结果卡。
+                if energy is not None:
+                    title = label or "计算结果"
+                    if "计算结果" not in title:
+                        title = f"{title} 计算结果"
+                    self.record_result_artifact(
+                        context,
+                        label=title,
+                        energy_hartree=energy,
+                        run_id=run_id,
+                    )
+                else:
+                    self.record_code_artifact(
+                        context,
+                        code=content,
+                        label=label,
+                        language="qcl" if fmt == "qcl" else "python",
+                        run_id=run_id,
+                    )
+            else:
+                self.record_molecule_artifact(
+                    context,
+                    fmt=fmt,
+                    content=content,
+                    label=label,
+                    energy_hartree=energy,
+                    run_id=run_id,
+                )
         return {
             "ok": True,
             "format": fmt,

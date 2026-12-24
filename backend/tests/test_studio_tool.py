@@ -142,3 +142,32 @@ def test_extract_board_payload_none_when_no_fence() -> None:
     from qap.agents.tools import extract_board_payload
 
     assert extract_board_payload("没有代码块，只有说明。") is None
+
+
+@pytest.mark.asyncio
+async def test_open_molecule_board_qcl_never_creates_molecule_placeholder() -> None:
+    """format=qcl 是源码推送，不能落成「分子」占位卡；有能量时落成计算结果卡。"""
+    bus = EventBus()
+    ctx1 = ctx()
+    tools = make_tools(bus)
+    code = "import qcl\nmol = qcl.Molecule('H 0 0 0; Cl 0 0 1.2746', 'sto-3g')\n"
+    await tools.execute(ctx1, "open_molecule_board", json.dumps({
+        "format": "qcl", "content": code, "label": "HCl RHF/STO-3G", "energy_hartree": -455.134809702157,
+    }))
+    assert [a.type for a in ctx1.pending_artifacts] == ["result"]
+    assert "计算结果" in ctx1.pending_artifacts[0].title
+    assert ctx1.pending_artifacts[0].payload["energy_hartree"] == -455.134809702157
+
+    ctx2 = ctx()
+    await tools.execute(ctx2, "open_molecule_board", json.dumps({
+        "format": "qcl", "content": code, "label": "HCl RHF/STO-3G",
+    }))
+    assert [a.type for a in ctx2.pending_artifacts] == ["code"]
+    assert ctx2.pending_artifacts[0].payload["code"] == code
+
+    ctx3 = ctx()
+    await tools.execute(ctx3, "open_molecule_board", json.dumps({
+        "format": "xyz", "content": "2\nHCl\nH 0 0 0\nCl 0 0 1.2746",
+        "label": "HCl 氯化氢", "energy_hartree": -455.134809702157,
+    }))
+    assert [a.type for a in ctx3.pending_artifacts] == ["molecule"]

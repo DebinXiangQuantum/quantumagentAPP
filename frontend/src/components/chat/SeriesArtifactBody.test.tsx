@@ -33,6 +33,19 @@ describe('SeriesArtifactBody', () => {
     expect(screen.getByText('LUMO')).toBeInTheDocument();
   });
 
+  it('支持 eV 单位的能隙指标行，不误标 Ha', () => {
+    render(
+      <SeriesArtifactBody
+        payload={{
+          ...CO2_SERIES,
+          points: [...CO2_SERIES.points, { label: 'gap', x: 4, y: 22.515722, unit: 'eV' }],
+        }}
+      />,
+    );
+    expect(screen.getByText('HOMO–LUMO 能隙')).toBeInTheDocument();
+    expect(screen.getByText('22.515722 eV')).toBeInTheDocument();
+  });
+
   it('带会话上下文时显示「查看计算报告」按钮并跳转到报告页', () => {
     useUiStore.getState().resetForTest();
     render(
