@@ -117,3 +117,20 @@
   color: var(--text-secondary);
   font-size: var(--fs-caption, 12px);
 }
+
+/* 指标卡沿用「分子轨迹」的能量区块边框与强调线 */
+.series-card__block {
+  padding: var(--space-12, 12px);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--accent-cyan);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.series-card__block .trajectory-detail__block-title {
+  margin-top: 0;
+}
+.artifact-card__body:has(> .series-card__block) {
+  padding: 0;
+  border-top: none;
+  background: transparent;
+}

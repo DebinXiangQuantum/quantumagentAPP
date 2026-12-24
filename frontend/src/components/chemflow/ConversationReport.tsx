@@ -1,14 +1,15 @@
 /**
  * ConversationReport.tsx —— 从对话分子卡片进入的「计算报告」视图。
  *
- * 读取会话中已持久化的 artifacts（分子结构 / 结果曲线 / 代码 / 计算结果），
- * 把本次计算的完整结果集中展示，而不是跳去分子画板。
+ * 与「分子轨迹」页共用同一套版式：左侧结果列表 + 右侧详情（概要 / 标签页 /
+ * 带左侧强调线的区块 + 能量结果表），读取会话中已持久化的 artifacts。
  */
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import { getApi } from '../../api';
 import { useTranslate } from '../../i18n';
 import type { Artifact, Message } from '../../types/domain';
 import { ArtifactCard } from '../chat/ArtifactCard';
+import { seriesModeOf } from '../chat/SeriesArtifactBody';
 import './ConversationReport.css';
 
 export interface ReportFocus {
@@ -64,6 +65,15 @@ function findRelatedCode(groups: MessageArtifacts[], primary: MessageArtifacts |
   return bestScore > 0 ? best : null;
 }
 
+type ReportTab = 'all' | 'series' | 'molecule' | 'code';
+
+function shortTitle(group: MessageArtifacts): string {
+  const named = group.artifacts.find((a) => a.title && a.title.trim())?.title
+    ?? group.artifacts.find((a) => a.type === 'series')?.title
+    ?? '';
+  return named.replace(/(计算结果|结果曲线)$/, '').trim() || '计算结果';
+}
+
 export function ConversationReport({
   focus,
   hasPipelineRuns = false,
@@ -76,6 +86,8 @@ export function ConversationReport({
   const t = useTranslate();
   const [title, setTitle] = useState('');
   const [groups, setGroups] = useState<MessageArtifacts[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<ReportTab>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,6 +106,13 @@ export function ConversationReport({
           if (artifacts.length > 0) list.push({ message, artifacts });
         }
         setGroups(list);
+        const initial = (focus.artifactId
+          ? list.find((g) => g.artifacts.some((a) => a.id === focus.artifactId))
+          : null)
+          ?? (focus.messageId ? list.find((g) => g.message.id === focus.messageId) : null)
+          ?? list[list.length - 1]
+          ?? null;
+        setSelectedId(initial?.message.id ?? null);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -104,22 +123,29 @@ export function ConversationReport({
     return () => {
       cancelled = true;
     };
-  }, [focus.conversationId]);
+  }, [focus.conversationId, focus.messageId, focus.artifactId]);
 
-  const primary = useMemo(() => {
-    if (focus.artifactId) {
-      const hit = groups.find((g) => g.artifacts.some((a) => a.id === focus.artifactId));
-      if (hit) return hit;
-    }
-    if (focus.messageId) {
-      const hit = groups.find((g) => g.message.id === focus.messageId);
-      if (hit) return hit;
-    }
-    return groups.length ? groups[groups.length - 1] : null;
-  }, [groups, focus.messageId, focus.artifactId]);
-
+  const primary = useMemo(
+    () => groups.find((g) => g.message.id === selectedId) ?? groups[groups.length - 1] ?? null,
+    [groups, selectedId],
+  );
   const relatedCode = useMemo(() => findRelatedCode(groups, primary), [groups, primary]);
-  const otherGroups = groups.filter((g) => g !== primary && g !== null);
+  const artifacts = useMemo(() => {
+    if (!primary) return [];
+    const list = [...primary.artifacts];
+    if (relatedCode && !list.some((a) => a.id === relatedCode.id)) list.push(relatedCode);
+    return list;
+  }, [primary, relatedCode]);
+
+  const allTabs: Array<{ id: ReportTab; label: string }> = [
+    { id: 'all', label: t('report.tabAll') },
+    { id: 'series', label: t('report.tabMetrics') },
+    { id: 'molecule', label: t('report.tabMolecule') },
+    { id: 'code', label: t('report.tabCode') },
+  ];
+  const tabs = allTabs.filter((item) => item.id === 'all' || artifacts.some((a) => a.type === item.id || (item.id === 'series' && a.type === 'result')));
+
+  const visible = tab === 'all' ? artifacts : artifacts.filter((a) => a.type === tab || (tab === 'series' && a.type === 'result'));
 
   const renderCard = (artifact: Artifact, messageId: string): JSX.Element => (
     <ArtifactCard
@@ -133,6 +159,13 @@ export function ConversationReport({
       }}
     />
   );
+
+  const blockTitle = (artifact: Artifact): string =>
+    artifact.type === 'series' || artifact.type === 'result'
+      ? t('report.tabMetrics')
+      : artifact.type === 'molecule'
+        ? t('report.tabMolecule')
+        : t('report.tabCode');
 
   return (
     <section className="conversation-report" data-testid="conversation-report">
@@ -161,40 +194,70 @@ export function ConversationReport({
           </div>
         ) : null
       ) : (
-        <div className="conversation-report__body">
-          {primary ? (
-            <div className="conversation-report__section" data-testid="report-primary">
-              <h3 className="conversation-report__section-title">{t('report.currentResult')}</h3>
-              <div className="message__artifacts conversation-report__cards">
-                {primary.artifacts.map((a) => renderCard(a, primary.message.id))}
-              </div>
-            </div>
-          ) : null}
-          {relatedCode && !primary?.artifacts.some((a) => a.id === relatedCode.id) ? (
-            <div className="conversation-report__section">
-              <h3 className="conversation-report__section-title">{t('artifact.type.code')}</h3>
-              <div className="message__artifacts conversation-report__cards">
-                {renderCard(relatedCode, groups.find((g) => g.artifacts.some((a) => a.id === relatedCode.id))?.message.id ?? '')}
-              </div>
-            </div>
-          ) : null}
-          {otherGroups.length > 0 ? (
-            <details className="conversation-report__others">
-              <summary>{t('report.otherResults')} ({otherGroups.length})</summary>
-              <div className="conversation-report__other-list">
-                {otherGroups.map((g) => (
-                  <div key={g.message.id} className="conversation-report__section">
-                    <h4 className="conversation-report__section-title">
-                      {g.artifacts.map((a) => a.title).filter(Boolean).join(' · ') || t('report.noArtifact')}
-                    </h4>
-                    <div className="message__artifacts conversation-report__cards">
-                      {g.artifacts.map((a) => renderCard(a, g.message.id))}
-                    </div>
-                  </div>
+        <div className="trajectory-page__body conversation-report__body">
+          <aside className="trajectory-nav">
+            <div className="trajectory-nav__group">
+              <span className="trajectory-nav__label">{t('report.resultList')}</span>
+              <ul className="trajectory-nav__list" data-testid="report-list">
+                {groups.map((g) => (
+                  <li key={g.message.id} className="trajectory-nav__mol">
+                    <button
+                      type="button"
+                      className={`trajectory-nav__btn${g === primary ? ' is-active' : ''}`}
+                      onClick={() => { setSelectedId(g.message.id); setTab('all'); }}
+                    >
+                      <span className="trajectory-nav__formula truncate">{shortTitle(g)}</span>
+                      <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
+                    </button>
+                  </li>
                 ))}
-              </div>
-            </details>
-          ) : null}
+              </ul>
+            </div>
+          </aside>
+
+          <div className="trajectory-detail" data-testid="report-primary">
+            {primary ? (
+              <>
+                <div className="trajectory-detail__summary">
+                  <div className="trajectory-detail__facts">
+                    <span className="trajectory-detail__formula">{shortTitle(primary)}</span>
+                    <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
+                    <span className="mono">{t('report.currentResult')}</span>
+                  </div>
+                </div>
+
+                <div className="detail-tabs" role="tablist" data-testid="report-tabs">
+                  {tabs.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === item.id}
+                      className={`detail-tab${tab === item.id ? ' is-active' : ''}`}
+                      data-testid={`report-tab-${item.id}`}
+                      onClick={() => setTab(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="detail-tab__panel">
+                  {visible.map((a) => {
+                    const isMetricsBlock = a.type === 'series' && seriesModeOf(a.payload) === 'metrics';
+                    return isMetricsBlock ? (
+                      renderCard(a, primary.message.id)
+                    ) : (
+                      <div className="trajectory-detail__block" key={a.id || `${a.type}-${a.title}`}>
+                        <h3 className="trajectory-detail__block-title">{blockTitle(a)}</h3>
+                        {renderCard(a, primary.message.id)}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+          </div>
         </div>
       )}
     </section>

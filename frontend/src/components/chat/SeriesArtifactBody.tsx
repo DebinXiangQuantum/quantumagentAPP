@@ -118,36 +118,41 @@ function plotRange(values: number[]): { min: number; max: number; at: (v: number
   return { min, max, at: (v) => (span === 0 ? 0.5 : (v / mag - low) / span) };
 }
 
-/** 结构化结果表：把正文里的 Markdown 数值表收进卡片。 */
+/** 结构化结果表：与「分子轨迹」能量结果一致的区块 + 四列表格。 */
 function ResultsTable({ series, t }: { series: Series; t: (key: string, params?: Record<string, string | number>) => string }): JSX.Element {
   const hartree = /^(ha|hartree)$/i.test(series.yLabel.trim()) || series.points.some((p) => isEnergyLabel(p.label ?? ''));
   return (
-    <table className="series-card__table" data-testid="series-results-table">
-      <thead>
-        <tr>
-          <th>{t('series.card.colName')}</th>
-          <th>{t('series.card.colValue')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {series.points.map((p, i) => {
-          const label = p.label ?? t('series.card.point', { index: i + 1 });
-          const isEv = typeof p.unit === 'string' && /^ev$/i.test(p.unit.trim());
-          const showHa = hartree && !isEv;
-          const showEv = showHa && isEnergyLabel(label);
-          return (
-            <tr key={`${label}-${i}`}>
-              <td>{labelText(label)}</td>
-              <td className="mono">
-                {formatValue(p.y)}
-                {isEv ? ' eV' : showHa ? ' Ha' : ''}
-                {showEv ? <span className="series-card__ev">{t('series.card.ev', { value: formatValue(p.y * HARTREE_TO_EV, 2) })}</span> : null}
-              </td>
+    <div className="trajectory-detail__block series-card__block">
+      <h3 className="trajectory-detail__block-title">{t('series.card.metrics')}</h3>
+      <div className="energy-table-wrap">
+        <table className="energy-table" data-testid="series-results-table">
+          <thead>
+            <tr>
+              <th>{t('series.card.colName')}</th>
+              <th>{t('series.card.colValue')}</th>
+              <th>{t('series.card.colConverted')}</th>
+              <th>{t('series.card.colUnit')}</th>
             </tr>
-          );
-        })}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            {series.points.map((p, i) => {
+              const label = p.label ?? t('series.card.point', { index: i + 1 });
+              const isEv = typeof p.unit === 'string' && /^ev$/i.test(p.unit.trim());
+              const showHa = hartree && !isEv;
+              const showEv = showHa && isEnergyLabel(label);
+              return (
+                <tr key={`${label}-${i}`}>
+                  <td>{labelText(label)}</td>
+                  <td className="mono">{formatValue(p.y)}{showHa ? ' Ha' : isEv ? ' eV' : ''}</td>
+                  <td className="mono">{showEv ? `≈ ${formatValue(p.y * HARTREE_TO_EV, 2)} eV` : '—'}</td>
+                  <td className="mono">{isEv ? 'eV' : showHa ? 'Ha' : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
