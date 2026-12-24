@@ -9,14 +9,11 @@
  */
 import { useMemo } from 'react';
 import { useTranslate } from '../../i18n';
-import { useUiStore } from '../../store/uiStore';
-import { useAppStore as useStudioStore, type StudioInjection } from '../molecule-studio/store/appStore';
 import { parseStructureFile } from '../molecule-studio/chem/parsers';
 import { buildMolecule } from '../molecule-studio/chem/build';
 import { moleculeFormula, type MoleculeData } from '../molecule-studio/chem/model';
 import { Molecule3DViewer } from '../molecule-studio/components/viewer/Molecule3DViewer';
 import { Protein3DViewer } from '../molecule-studio/components/viewer/Protein3DViewer';
-import type { ArtifactContext } from './renderers';
 
 interface MoleculePayload {
   format?: unknown;
@@ -96,14 +93,10 @@ function parseMolecule(format: string, content: string): MoleculeData | null {
 
 export function MoleculeArtifactBody({
   payload,
-  context,
   compact = false,
-  hideReportButton = false,
 }: {
   payload: unknown;
-  context?: ArtifactContext;
   compact?: boolean;
-  hideReportButton?: boolean;
 }): JSX.Element {
   const t = useTranslate();
   const p = (payload && typeof payload === 'object' ? payload : {}) as MoleculePayload;
@@ -122,20 +115,6 @@ export function MoleculeArtifactBody({
     [protein, format, content],
   );
   const formula = molecule ? moleculeFormula(molecule) : '';
-
-  const openReport = (): void => {
-    const cid = context?.conversationId;
-    if (cid && typeof window !== 'undefined') {
-      useUiStore.getState().openConversationReport(cid, context?.artifactId, context?.messageId);
-      return;
-    }
-    useStudioStore.getState().injectFromAgent({
-      format: format as StudioInjection['format'],
-      content,
-      label,
-    });
-    if (typeof window !== 'undefined') window.location.hash = '#/molecule-studio';
-  };
 
   return (
     <div
@@ -201,18 +180,6 @@ export function MoleculeArtifactBody({
           {t('molecule.card.proteinSource', { id: protein.pdb_id })}
         </p>
       ) : null}
-      {protein || compact || hideReportButton ? null : (
-        <div className="molecule-card__actions">
-          <button
-            type="button"
-            className="btn btn--sm btn--primary molecule-card__btn"
-            data-testid="molecule-card-report"
-            onClick={openReport}
-          >
-            {t('molecule.card.report')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

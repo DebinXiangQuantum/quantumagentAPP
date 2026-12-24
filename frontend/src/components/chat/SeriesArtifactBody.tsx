@@ -9,7 +9,9 @@
  */
 import { useMemo, useState, type JSX } from 'react';
 import { useTranslate } from '../../i18n';
+import { useUiStore } from '../../store/uiStore';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
+import type { ArtifactContext } from './renderers';
 import './SeriesArtifactBody.css';
 
 const HARTREE_TO_EV = 27.211386245988;
@@ -220,16 +222,42 @@ function SeriesCurve({ series, t }: { series: Series; t: (key: string, params?: 
   );
 }
 
-export function SeriesArtifactBody({ payload }: { payload: unknown }): JSX.Element {
+export function SeriesArtifactBody({
+  payload,
+  context,
+}: {
+  payload: unknown;
+  context?: ArtifactContext;
+}): JSX.Element {
   const t = useTranslate();
   const series = useMemo(() => parseSeries(payload), [payload]);
   if (!series) {
     return <div className="series-card series-card--empty">{t('series.card.noPoints')}</div>;
   }
   const mode = seriesModeOf(payload);
+  const openReport = (): void => {
+    if (!context?.conversationId || typeof window === 'undefined') return;
+    useUiStore.getState().openConversationReport(
+      context.conversationId,
+      context.artifactId,
+      context.messageId,
+    );
+  };
   return (
     <div className="series-card" data-testid="series-card" data-mode={mode ?? 'curve'}>
       {mode === 'metrics' ? <ResultsTable series={series} t={t} /> : <SeriesCurve series={series} t={t} />}
+      {!context?.hideReportButton && context?.conversationId ? (
+        <div className="series-card__actions">
+          <button
+            type="button"
+            className="btn btn--sm btn--primary molecule-card__btn"
+            data-testid="series-card-report"
+            onClick={openReport}
+          >
+            {t('artifact.viewReport')}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -344,6 +344,7 @@ export const zh: Record<string, string> = {
   'artifact.type.result': '计算结果',
   'artifact.type.code': '代码',
   'artifact.type.series': '结果曲线',
+  'artifact.viewReport': '查看计算报告 →',
   'artifact.type.energyLevel': '能级图',
   'series.card.energyAxis': '相对能级',
   'series.card.gap': '能隙 ≈ {value} eV',

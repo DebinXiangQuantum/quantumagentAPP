@@ -7,6 +7,8 @@
  */
 import type { JSX } from 'react';
 import { useTranslate } from '../../i18n';
+import { useUiStore } from '../../store/uiStore';
+import type { ArtifactContext } from './renderers';
 
 interface ResultPayload {
   label?: unknown;
@@ -48,7 +50,13 @@ function readStrings(raw: unknown): string[] {
   return raw.filter((x): x is string => typeof x === 'string' && x.length > 0);
 }
 
-export function ResultArtifactBody({ payload }: { payload: unknown }): JSX.Element {
+export function ResultArtifactBody({
+  payload,
+  context,
+}: {
+  payload: unknown;
+  context?: ArtifactContext;
+}): JSX.Element {
   const t = useTranslate();
   const p = (payload && typeof payload === 'object' ? payload : {}) as ResultPayload;
   const energy =
@@ -60,6 +68,14 @@ export function ResultArtifactBody({ payload }: { payload: unknown }): JSX.Eleme
   const lines = readStrings(p.lines);
   const status = typeof p.status === 'string' ? p.status : '';
 
+  const openReport = (): void => {
+    if (!context?.conversationId || typeof window === 'undefined') return;
+    useUiStore.getState().openConversationReport(
+      context.conversationId,
+      context.artifactId,
+      context.messageId,
+    );
+  };
   return (
     <div className="result-card" data-testid="result-card" data-status={status || undefined}>
       {energy !== null ? (
@@ -91,6 +107,18 @@ export function ResultArtifactBody({ payload }: { payload: unknown }): JSX.Eleme
         <pre className="result-card__lines mono" data-testid="result-card-lines">
           {lines.join('\n')}
         </pre>
+      ) : null}
+      {!context?.hideReportButton && context?.conversationId ? (
+        <div className="series-card__actions">
+          <button
+            type="button"
+            className="btn btn--sm btn--primary molecule-card__btn"
+            data-testid="result-card-report"
+            onClick={openReport}
+          >
+            {t('artifact.viewReport')}
+          </button>
+        </div>
       ) : null}
     </div>
   );

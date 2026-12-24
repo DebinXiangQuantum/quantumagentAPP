@@ -342,6 +342,7 @@ export const en: Record<string, string> = {
   'artifact.type.result': 'Result',
   'artifact.type.code': 'Code',
   'artifact.type.series': 'Result curve',
+  'artifact.viewReport': 'View report →',
   'artifact.type.energyLevel': 'Energy levels',
   'series.card.energyAxis': 'Relative level',
   'series.card.gap': 'Gap ≈ {value} eV',

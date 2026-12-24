@@ -1,6 +1,6 @@
 /** MoleculeArtifactBody：对话内分子结果卡片（3D 渲染 + 能量 + 查看详细报告按钮）。 */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MoleculeArtifactBody } from './MoleculeArtifactBody';
 import { useAppStore as useStudioStore } from '../molecule-studio/store/appStore';
 import { useUiStore } from '../../store/uiStore';
@@ -20,7 +20,7 @@ vi.mock('../molecule-studio/components/viewer/Protein3DViewer', () => ({
 const H2_XYZ = '2\nH2\nH 0 0 0\nH 0 0 0.74';
 
 describe('MoleculeArtifactBody', () => {
-  it('渲染 3D 预览、分子式与能量；点击按钮进入分子画板', () => {
+  it('渲染 3D 预览、分子式与能量；报告按钮不在分子卡片上', () => {
     useStudioStore.getState().clearInjection();
     render(
       <MoleculeArtifactBody
@@ -36,11 +36,7 @@ describe('MoleculeArtifactBody', () => {
     expect(screen.getByTestId('molecule-card').textContent).toContain('H2');
     expect(screen.getByTestId('molecule-card-energy').textContent).toContain('-1.1372');
 
-    fireEvent.click(screen.getByTestId('molecule-card-report'));
-    expect(window.location.hash).toBe('#/molecule-studio');
-    expect(useStudioStore.getState().injection?.content).toBe(H2_XYZ);
-    useStudioStore.getState().clearInjection();
-    window.location.hash = '';
+    expect(screen.queryByTestId('molecule-card-report')).toBeNull();
   });
 
   it('没有能量时显示占位；解析失败降级为代码预览但不崩溃', () => {
@@ -50,7 +46,7 @@ describe('MoleculeArtifactBody', () => {
       />,
     );
     expect(screen.getByTestId('molecule-card-energy').textContent).toContain('—');
-    expect(screen.getByTestId('molecule-card-report')).toBeInTheDocument();
+    expect(screen.queryByTestId('molecule-card-report')).toBeNull();
   });
 });
 
@@ -110,22 +106,13 @@ describe('MoleculeArtifactBody Agent XYZ 与报告跳转', () => {
     expect(card.textContent).not.toContain('C 0.0 0.0 0.0');
   });
 
-  it('带会话上下文时点击按钮跳转计算报告页', () => {
-    window.location.hash = '';
+  it('即使带会话上下文，分子卡片也不渲染报告按钮', () => {
     render(
       <MoleculeArtifactBody
         payload={{ format: 'xyz', content: H2_XYZ, label: 'H₂', energy_hartree: -1.1372 }}
-        context={{ conversationId: 'c-32', messageId: 'm-242', artifactId: 'a-103' }}
       />,
     );
-    fireEvent.click(screen.getByTestId('molecule-card-report'));
-    expect(useUiStore.getState().reportsOpen).toBe(true);
-    expect(useUiStore.getState().trajectoriesOpen).toBe(false);
-    expect(useUiStore.getState().focusReport).toEqual({
-      conversationId: 'c-32',
-      artifactId: 'a-103',
-      messageId: 'm-242',
-    });
-    useUiStore.getState().resetForTest();
+    expect(screen.queryByTestId('molecule-card-report')).toBeNull();
+    expect(useUiStore.getState().focusReport).toBeNull();
   });
 });

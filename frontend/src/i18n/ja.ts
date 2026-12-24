@@ -342,6 +342,7 @@ export const ja: Record<string, string> = {
   'artifact.type.result': '計算結果',
   'artifact.type.code': 'コード',
   'artifact.type.series': '結果曲線',
+  'artifact.viewReport': '計算レポートを見る →',
   'artifact.type.energyLevel': 'エネルギー準位',
   'series.card.energyAxis': '相対準位',
   'series.card.gap': 'ギャップ ≈ {value} eV',

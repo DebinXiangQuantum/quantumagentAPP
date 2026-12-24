@@ -82,5 +82,6 @@ describe('ConversationReport', () => {
     expect(screen.getByTestId('mock-3d-viewer')).toBeInTheDocument();
     expect(screen.getAllByTestId('code-card').length).toBeGreaterThan(0);
     expect(screen.queryByText('原始数据（未注册的渲染器）')).toBeNull();
+    expect(screen.queryByTestId('series-card-report')).toBeNull();
   });
 });

@@ -106,6 +106,12 @@
 .series-card__point-molecule {
   max-width: 320px;
 }
+.series-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8, 8px);
+  align-items: center;
+}
 .series-card--empty {
   padding: var(--space-12, 12px);
   color: var(--text-secondary);

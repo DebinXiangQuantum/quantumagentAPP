@@ -53,11 +53,11 @@ export function renderArtifactBody(
     case 'waveform':
       return <WaveformCanvas payload={payload} />;
     case 'molecule':
-      return <MoleculeArtifactBody payload={payload} context={context} hideReportButton={context?.hideReportButton} />;
+      return <MoleculeArtifactBody payload={payload} />;
     case 'series':
-      return <SeriesArtifactBody payload={payload} />;
+      return <SeriesArtifactBody payload={payload} context={context} />;
     case 'result':
-      return <ResultArtifactBody payload={payload} />;
+      return <ResultArtifactBody payload={payload} context={context} />;
     case 'code':
       return <CodeArtifactBody payload={payload} />;
     default:

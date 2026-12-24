@@ -1,6 +1,7 @@
 /** SeriesArtifactBody：数值表进卡片、扫描点渲染曲线，不展示原始数据。 */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useUiStore } from '../../store/uiStore';
 import { SeriesArtifactBody } from './SeriesArtifactBody';
 
 vi.mock('../molecule-studio/components/viewer/Molecule3DViewer', () => ({
@@ -30,6 +31,24 @@ describe('SeriesArtifactBody', () => {
     expect(screen.getByText('-185.064696 Ha')).toBeInTheDocument();
     expect(screen.getByText('HOMO')).toBeInTheDocument();
     expect(screen.getByText('LUMO')).toBeInTheDocument();
+  });
+
+  it('带会话上下文时显示「查看计算报告」按钮并跳转到报告页', () => {
+    useUiStore.getState().resetForTest();
+    render(
+      <SeriesArtifactBody
+        payload={CO2_SERIES}
+        context={{ conversationId: 'c-32', messageId: 'm-242', artifactId: 'a-102' }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('series-card-report'));
+    expect(useUiStore.getState().reportsOpen).toBe(true);
+    expect(useUiStore.getState().focusReport).toEqual({
+      conversationId: 'c-32',
+      artifactId: 'a-102',
+      messageId: 'm-242',
+    });
+    useUiStore.getState().resetForTest();
   });
 
   it('连续扫描点渲染 SVG 曲线而不是原始 JSON', () => {
