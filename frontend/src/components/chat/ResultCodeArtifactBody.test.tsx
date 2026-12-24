@@ -66,12 +66,11 @@ describe('CodeArtifactBody', () => {
 });
 
 describe('v1.49 卡片布局（chat.css 源文本）', () => {
-  it('单卡按内容自适应高度，只有同排 ≥2 张卡时才锁 460 高', () => {
+  it('并排卡片按内容自适应高度，不强制 460px 留白', () => {
     expect(chatCss).toContain('.message__artifacts > .artifact-card {');
     expect(chatCss).toMatch(/\.message__artifacts > \.artifact-card \{[^}]*height: auto;/);
-    expect(chatCss).toMatch(
-      /\.message__artifacts:has\(> \.artifact-card \+ \.artifact-card\)\s*> \.artifact-card:has\(\.artifact-card__body\):not\(:last-child:nth-child\(odd\)\) \{[^}]*min-height: 460px;/,
-    );
+    expect(chatCss).toMatch(/\.message__artifacts \{[^}]*align-items: start;/);
+    expect(chatCss).not.toContain('min-height: 460px;');
   });
 
   it('代码卡片 caption 与语言徽标同排（不强制独占一行）', () => {

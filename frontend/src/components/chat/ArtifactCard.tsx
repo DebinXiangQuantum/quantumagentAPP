@@ -72,6 +72,11 @@ export function ArtifactCard(props: {
     return type === 'molecule' || type === 'result' || type === 'code' || type === 'series';
   });
   const a = normalizeArtifact(props.artifact);
+  // 指标型 series 展示表格，标题同步为「计算结果」，避免标题写「结果曲线」却显示表格
+  const title =
+    a.type === 'series' && seriesModeOf(a.payload) === 'metrics'
+      ? a.title.replace(/结果曲线/, t('artifact.type.result'))
+      : a.title;
   const labelKey =
     a.type === 'series'
       ? seriesModeOf(a.payload) === 'metrics'
@@ -116,7 +121,7 @@ export function ArtifactCard(props: {
           {label}
         </span>
         <span className="artifact-card__title truncate">
-          {a.title.length > 0 ? a.title : t('artifact.unnamed')}
+          {title.length > 0 ? title : t('artifact.unnamed')}
         </span>
         <span
           className={`artifact-card__chevron${expanded ? ' artifact-card__chevron--open' : ''}`}

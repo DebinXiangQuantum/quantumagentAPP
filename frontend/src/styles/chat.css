@@ -151,52 +151,29 @@
   }
 }
 .message__artifacts {
-  /* v1.45：一行放两张卡（分子结构 / 计算结果 / 代码 并排），整体限宽 640px */
+  /* 一行两张卡（分子结构 / 计算结果 / 代码 并排），按各自内容自适应高度 */
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
-  align-items: stretch;
-  /* v1.47：铺满阅读列（不再限宽 640，右边不再空一块） */
+  align-items: start;
   max-width: none;
 }
-/* v1.46：同一行的卡片等高（拉伸到该行最高）；卡片限高，超出部分卡片内滚动 */
 .message__artifacts > .artifact-card {
   display: flex;
   flex-direction: column;
-  /* v1.49：单卡按内容自适应高度（不再被锁 460，下方不留大片空白） */
   height: auto;
 }
-/* v1.48/v1.49/v1.50：同排 ≥2 张卡时才锁 460 高——兄弟卡片收起/展开时本卡大小不再跟着变。
-   落单占满整行的那张（:last-child:nth-child(odd)，如 3 张卡里的第 3 张）不算同排，保持自适应 */
-.message__artifacts:has(> .artifact-card + .artifact-card)
-  > .artifact-card:has(.artifact-card__body):not(:last-child:nth-child(odd)) {
-  height: 100%;
-  min-height: 460px;
-  max-height: 460px;
-}
 .message__artifacts > .artifact-card .artifact-card__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  /* v1.47：拉高后的空白留给 3D 预览（viewer 撑满卡片剩余高度），不留白 */
+  overflow-x: auto;
+  overflow-y: hidden;
   display: flex;
   flex-direction: column;
 }
 .message__artifacts > .artifact-card .artifact-card__body > * {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
 }
 .message__artifacts .molecule-card__viewer {
-  flex: 1 1 auto;
-  height: auto;
-  min-height: 180px;
-}
-/* 收起态（无 body）不参与等高拉伸 */
-.message__artifacts > .artifact-card:not(:has(.artifact-card__body)) {
-  align-self: start;
-  height: auto;
-  min-height: 0;
-  max-height: none;
+  height: 180px;
 }
 /* 只有一张卡、或最后一张落单时占满整行 */
 .message__artifacts > :only-child,
