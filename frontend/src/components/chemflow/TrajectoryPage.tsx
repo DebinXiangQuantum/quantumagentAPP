@@ -18,6 +18,8 @@ import { useUiStore } from '../../store/uiStore';
 import { useTranslate } from '../../i18n';
 import { moleculeFormula } from '../../utils/molecule';
 import { MarkdownContent } from '../chat/MarkdownContent';
+import { ReportDetail, type ReportGroup } from './ConversationReport';
+import type { Artifact } from '../../types/domain';
 import { EnergyCurveChart } from './EnergyCurveChart';
 import { QpuPanel } from './QpuPanel';
 import { interpretViaAgent } from './askAgent';
@@ -164,6 +166,7 @@ function VariantChips({
 export function TrajectoryPage(): JSX.Element {
   const t = useTranslate();
   const focusRunId = useUiStore((s) => s.focusRunId);
+  const focusReport = useUiStore((s) => s.focusReport);
   const trajRefreshNonce = useUiStore((s) => s.trajRefreshNonce);
   const setTrajOps = useUiStore((s) => s.setTrajOps);
   const [runs, setRuns] = useState<ChemflowMoleculeSummary[]>([]);
@@ -173,6 +176,8 @@ export function TrajectoryPage(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>('pipeline');
   const [interpBusy, setInterpBusy] = useState(false);
+  const [reportGroups, setReportGroups] = useState<ReportGroup[]>([]);
+  const [selectedReportKey, setSelectedReportKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -193,15 +198,54 @@ export function TrajectoryPage(): JSX.Element {
     }
   }, []);
 
+  /** 会话里的计算结果（messages.artifacts）与分子轨迹合并展示。 */
+  const loadReports = useCallback(async () => {
+    try {
+      const conversations = await getApi().listConversations(100);
+      const details = await Promise.allSettled(
+        conversations.map((c) => getApi().getConversation(c.id)),
+      );
+      const groups: ReportGroup[] = [];
+      for (const item of details) {
+        if (item.status !== 'fulfilled') continue;
+        const conv = item.value;
+        const messages = conv.messages ?? [];
+        const allArts = messages.flatMap((m) => (Array.isArray(m.artifacts) ? m.artifacts : []));
+        const relatedCode = allArts.find((a) => a?.type === 'code') ?? null;
+        for (const m of messages) {
+          const arts = (Array.isArray(m.artifacts) ? m.artifacts : []).filter(
+            (a): a is Artifact => Boolean(a) && typeof a === 'object'
+              && ['molecule', 'series', 'result', 'code'].includes(a.type),
+          );
+          if (arts.length === 0) continue;
+          const named = arts.find((a) => a.title && a.title.trim())?.title
+            ?? arts.find((a) => a.type === 'series')?.title ?? '';
+          groups.push({
+            conversationId: conv.id,
+            messageId: m.id,
+            title: named.replace(/(计算结果|结果曲线)$/, '').trim() || '计算结果',
+            artifacts: arts,
+            relatedCode,
+          });
+        }
+      }
+      setReportGroups(groups);
+    } catch {
+      // 报告加载失败不阻断轨迹浏览
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadReports();
+  }, [load, loadReports]);
 
   // v1.69：顶栏刷新图标 → bumpTrajRefresh() 自增 nonce，触发重新加载
   useEffect(() => {
     if (trajRefreshNonce === 0) return;
     void load();
-  }, [trajRefreshNonce, load]);
+    void loadReports();
+  }, [trajRefreshNonce, load, loadReports]);
 
   /**
    * 删除单条轨迹：确认后调 DELETE → 清空选中并刷新列表。
@@ -240,6 +284,21 @@ export function TrajectoryPage(): JSX.Element {
     if (!focusRunId) return;
     if (runs.some((r) => r.run_id === focusRunId)) setSelected(focusRunId);
   }, [focusRunId, runs]);
+  useEffect(() => {
+    if (!focusReport?.conversationId || reportGroups.length === 0) return;
+    const hit = (focusReport.artifactId
+      ? reportGroups.find((g) => g.conversationId === focusReport.conversationId
+          && g.artifacts.some((a) => a.id === focusReport.artifactId))
+      : null)
+      ?? reportGroups.find((g) => g.conversationId === focusReport.conversationId
+          && (!focusReport.messageId || g.messageId === focusReport.messageId))
+      ?? reportGroups.find((g) => g.conversationId === focusReport.conversationId);
+    if (hit) {
+      setSelectedReportKey(`${hit.conversationId}:${hit.messageId}`);
+      setSelected(null);
+    }
+  }, [focusReport, reportGroups]);
+
 
   useEffect(() => {
     if (!selected) return;
@@ -262,6 +321,10 @@ export function TrajectoryPage(): JSX.Element {
     };
   }, [selected]);
 
+  const activeReport = useMemo(
+    () => reportGroups.find((g) => `${g.conversationId}:${g.messageId}` === selectedReportKey) ?? null,
+    [reportGroups, selectedReportKey],
+  );
   const groups = useMemo(() => groupRuns(runs), [runs]);
   const summary: ChemflowMoleculeSummary | null =
     detail ?? runs.find((r) => r.run_id === selected) ?? null;
@@ -273,6 +336,10 @@ export function TrajectoryPage(): JSX.Element {
 
   // v1.70：把「清空旧记录 / 让 Agent 解读结果 / 删除此记录」注册给顶栏图标组
   useEffect(() => {
+    if (activeReport) {
+      setTrajOps(null);
+      return;
+    }
     setTrajOps({
       canClear: runs.length > 0,
       canInterpret: Boolean(summary) && !interpBusy,
@@ -291,7 +358,7 @@ export function TrajectoryPage(): JSX.Element {
       },
     });
     return () => setTrajOps(null);
-  }, [runs.length, summary, detail, interpBusy, clearAll, removeRun, setTrajOps]);
+  }, [runs.length, summary, detail, interpBusy, clearAll, removeRun, setTrajOps, activeReport]);
 
   const tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'pipeline', label: t('trajectory.tabPipeline') },
@@ -309,7 +376,7 @@ export function TrajectoryPage(): JSX.Element {
           <div>
             <h2 className="trajectory-page__title">{t('trajectory.title')}</h2>
             <p className="trajectory-page__subtitle">
-              {t('trajectory.subtitle', { count: runs.length })}
+              {t('trajectory.subtitle', { count: runs.length })} · {t('trajectory.reportCount', { count: reportGroups.length })}
             </p>
           </div>
           {/* v1.70：清空旧记录 / 解读 / 删除 三个动作已移到顶栏图标组（见 TopBar） */}
@@ -321,7 +388,7 @@ export function TrajectoryPage(): JSX.Element {
           </div>
         ) : null}
 
-        {runs.length === 0 && !loading ? (
+        {runs.length === 0 && reportGroups.length === 0 && !loading ? (
           <div className="trajectory-page__empty" data-testid="trajectory-empty">
             {t('trajectory.empty')}
           </div>
@@ -338,7 +405,7 @@ export function TrajectoryPage(): JSX.Element {
                         <button
                           type="button"
                           className={`trajectory-nav__btn${group.runs[0].run_id === selected ? ' is-active' : ''}`}
-                          onClick={() => setSelected(group.runs[0].run_id)}
+                          onClick={() => { setSelectedReportKey(null); setSelected(group.runs[0].run_id); }}
                           title={group.runs[0].molecule}
                         >
                           <span className="trajectory-nav__formula">{group.formula}</span>
@@ -356,7 +423,7 @@ export function TrajectoryPage(): JSX.Element {
                               key={r.run_id}
                               type="button"
                               className={`trajectory-nav__btn trajectory-nav__btn--variant${r.run_id === selected ? ' is-active' : ''}`}
-                              onClick={() => setSelected(r.run_id)}
+                              onClick={() => { setSelectedReportKey(null); setSelected(r.run_id); }}
                               title={`${group.formula} · ${variantLabel(r)}`}
                             >
                               <span className="trajectory-nav__formula">{variantLabel(r)}</span>
@@ -371,11 +438,36 @@ export function TrajectoryPage(): JSX.Element {
                   ))}
                 </ul>
               </div>
+              {reportGroups.length > 0 ? (
+                <div className="trajectory-nav__group">
+                  <span className="trajectory-nav__label">{t('report.resultList')}</span>
+                  <ul className="trajectory-nav__list" data-testid="merged-report-list">
+                    {reportGroups.map((g) => {
+                      const key = `${g.conversationId}:${g.messageId}`;
+                      return (
+                        <li key={key} className="trajectory-nav__mol">
+                          <button
+                            type="button"
+                            className={`trajectory-nav__btn${key === selectedReportKey ? ' is-active' : ''}`}
+                            onClick={() => { setSelectedReportKey(key); setSelected(null); setDetail(null); }}
+                            title={g.title}
+                          >
+                            <span className="trajectory-nav__formula truncate">{g.title}</span>
+                            <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
             </aside>
 
-            {/* 右：整条流水线（按标签拆分） */}
+            {/* 右：整条流水线或选中的计算报告（按标签拆分） */}
             <div className="trajectory-detail" data-testid="trajectory-detail">
-              {summary ? (
+              {activeReport ? (
+                <ReportDetail group={activeReport} />
+              ) : summary ? (
                 <>
                   <div className="trajectory-detail__summary">
                     <div className="trajectory-detail__facts">

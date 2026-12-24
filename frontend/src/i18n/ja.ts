@@ -508,6 +508,7 @@ export const ja: Record<string, string> = {
   'trajectory.title': 'ChemFlow 分子パイプラインのトレース',
   'trajectory.backToChat': '会話に戻る',
   'trajectory.subtitle': '{count} 分子 · 各分子がネイティブパイプライン全体を実行',
+  'trajectory.reportCount': '計算レポート {count} 件',
   'trajectory.refresh': '更新',
   'trajectory.empty': 'まだ分子の実行記録がありません。chemflow Agent にネイティブパイプラインを実行させてください。',
   'trajectory.selectPrompt': '左の一覧から分子を選ぶとパイプライン全体を表示します',

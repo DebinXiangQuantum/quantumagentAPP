@@ -146,7 +146,6 @@ export function SessionSidebar(): JSX.Element {
   const openCredits = useUiStore((s) => s.openCredits);
   const closeCredits = useUiStore((s) => s.closeCredits);
   const openTrajectories = useUiStore((s) => s.openTrajectories);
-  const openConversationReport = useUiStore((s) => s.openConversationReport);
   const closeReports = useUiStore((s) => s.closeReports);
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const creditsOpen = useUiStore((s) => s.creditsOpen);
@@ -281,18 +280,6 @@ export function SessionSidebar(): JSX.Element {
         >
           <StudioNavIcon />
           <span className="truncate">{t('nav.studio')}</span>
-        </button>
-        <button
-          type="button"
-          className={`sidebar-nav__item${reportsOpen ? ' sidebar-nav__item--active' : ''}`}
-          data-testid="nav-reports"
-          onClick={() => {
-            leaveStudio();
-            openConversationReport('');
-          }}
-        >
-          <TrajNavIcon />
-          <span className="truncate">{t('nav.reports')}</span>
         </button>
         <button
           type="button"

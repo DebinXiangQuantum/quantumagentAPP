@@ -67,6 +67,93 @@ function findRelatedCode(groups: MessageArtifacts[], primary: MessageArtifacts |
 
 type ReportTab = 'all' | 'series' | 'molecule' | 'code';
 
+export interface ReportGroup {
+  conversationId: string;
+  messageId: string;
+  title: string;
+  artifacts: Artifact[];
+  relatedCode?: Artifact | null;
+}
+
+/** 报告详情区（与分子轨迹详情共用同一套区块/标签样式）。 */
+export function ReportDetail({ group }: { group: ReportGroup }): JSX.Element {
+  const t = useTranslate();
+  const [tab, setTab] = useState<ReportTab>('all');
+  const artifacts = useMemo(() => {
+    const list = [...group.artifacts];
+    if (group.relatedCode && !list.some((a) => a.id === group.relatedCode?.id)) {
+      list.push(group.relatedCode);
+    }
+    return list;
+  }, [group.artifacts, group.relatedCode]);
+  const allTabs: Array<{ id: ReportTab; label: string }> = [
+    { id: 'all', label: t('report.tabAll') },
+    { id: 'series', label: t('report.tabMetrics') },
+    { id: 'molecule', label: t('report.tabMolecule') },
+    { id: 'code', label: t('report.tabCode') },
+  ];
+  const tabs = allTabs.filter((item) => item.id === 'all' || artifacts.some((a) => a.type === item.id || (item.id === 'series' && a.type === 'result')));
+  const visible = tab === 'all' ? artifacts : artifacts.filter((a) => a.type === tab || (tab === 'series' && a.type === 'result'));
+  const renderCard = (artifact: Artifact): JSX.Element => (
+    <ArtifactCard
+      key={artifact.id || `${artifact.type}-${artifact.title}`}
+      artifact={artifact}
+      context={{
+        conversationId: group.conversationId,
+        messageId: group.messageId,
+        artifactId: artifact.id,
+        hideReportButton: true,
+      }}
+    />
+  );
+  const blockTitle = (artifact: Artifact): string =>
+    artifact.type === 'series' || artifact.type === 'result'
+      ? t('report.tabMetrics')
+      : artifact.type === 'molecule'
+        ? t('report.tabMolecule')
+        : t('report.tabCode');
+
+  return (
+    <>
+      <div className="trajectory-detail__summary">
+        <div className="trajectory-detail__facts">
+          <span className="trajectory-detail__formula">{group.title}</span>
+          <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
+          <span className="mono">{t('report.currentResult')}</span>
+        </div>
+      </div>
+      <div className="detail-tabs" role="tablist" data-testid="report-tabs">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            className={`detail-tab${tab === item.id ? ' is-active' : ''}`}
+            data-testid={`report-tab-${item.id}`}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="detail-tab__panel">
+        {visible.map((a) => {
+          const isMetricsBlock = a.type === 'series' && seriesModeOf(a.payload) === 'metrics';
+          return isMetricsBlock ? (
+            renderCard(a)
+          ) : (
+            <div className="trajectory-detail__block" key={a.id || `${a.type}-${a.title}`}>
+              <h3 className="trajectory-detail__block-title">{blockTitle(a)}</h3>
+              {renderCard(a)}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function shortTitle(group: MessageArtifacts): string {
   const named = group.artifacts.find((a) => a.title && a.title.trim())?.title
     ?? group.artifacts.find((a) => a.type === 'series')?.title
@@ -87,7 +174,6 @@ export function ConversationReport({
   const [title, setTitle] = useState('');
   const [groups, setGroups] = useState<MessageArtifacts[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<ReportTab>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,42 +216,6 @@ export function ConversationReport({
     [groups, selectedId],
   );
   const relatedCode = useMemo(() => findRelatedCode(groups, primary), [groups, primary]);
-  const artifacts = useMemo(() => {
-    if (!primary) return [];
-    const list = [...primary.artifacts];
-    if (relatedCode && !list.some((a) => a.id === relatedCode.id)) list.push(relatedCode);
-    return list;
-  }, [primary, relatedCode]);
-
-  const allTabs: Array<{ id: ReportTab; label: string }> = [
-    { id: 'all', label: t('report.tabAll') },
-    { id: 'series', label: t('report.tabMetrics') },
-    { id: 'molecule', label: t('report.tabMolecule') },
-    { id: 'code', label: t('report.tabCode') },
-  ];
-  const tabs = allTabs.filter((item) => item.id === 'all' || artifacts.some((a) => a.type === item.id || (item.id === 'series' && a.type === 'result')));
-
-  const visible = tab === 'all' ? artifacts : artifacts.filter((a) => a.type === tab || (tab === 'series' && a.type === 'result'));
-
-  const renderCard = (artifact: Artifact, messageId: string): JSX.Element => (
-    <ArtifactCard
-      key={artifact.id || `${artifact.type}-${artifact.title}`}
-      artifact={artifact}
-      context={{
-        conversationId: focus.conversationId,
-        messageId,
-        artifactId: artifact.id,
-        hideReportButton: true,
-      }}
-    />
-  );
-
-  const blockTitle = (artifact: Artifact): string =>
-    artifact.type === 'series' || artifact.type === 'result'
-      ? t('report.tabMetrics')
-      : artifact.type === 'molecule'
-        ? t('report.tabMolecule')
-        : t('report.tabCode');
 
   return (
     <section className="conversation-report" data-testid="conversation-report">
@@ -181,9 +231,7 @@ export function ConversationReport({
         ) : null}
       </header>
 
-      {error ? (
-        <div className="trajectory-page__error" role="alert">{error}</div>
-      ) : null}
+      {error ? <div className="trajectory-page__error" role="alert">{error}</div> : null}
       {loading ? (
         <div className="conversation-report__empty">{t('report.loading')}</div>
       ) : groups.length === 0 ? (
@@ -204,7 +252,7 @@ export function ConversationReport({
                     <button
                       type="button"
                       className={`trajectory-nav__btn${g === primary ? ' is-active' : ''}`}
-                      onClick={() => { setSelectedId(g.message.id); setTab('all'); }}
+                      onClick={() => setSelectedId(g.message.id)}
                     >
                       <span className="trajectory-nav__formula truncate">{shortTitle(g)}</span>
                       <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
@@ -217,45 +265,15 @@ export function ConversationReport({
 
           <div className="trajectory-detail" data-testid="report-primary">
             {primary ? (
-              <>
-                <div className="trajectory-detail__summary">
-                  <div className="trajectory-detail__facts">
-                    <span className="trajectory-detail__formula">{shortTitle(primary)}</span>
-                    <span className="decision-badge is-accept">{t('artifact.type.result')}</span>
-                    <span className="mono">{t('report.currentResult')}</span>
-                  </div>
-                </div>
-
-                <div className="detail-tabs" role="tablist" data-testid="report-tabs">
-                  {tabs.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === item.id}
-                      className={`detail-tab${tab === item.id ? ' is-active' : ''}`}
-                      data-testid={`report-tab-${item.id}`}
-                      onClick={() => setTab(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="detail-tab__panel">
-                  {visible.map((a) => {
-                    const isMetricsBlock = a.type === 'series' && seriesModeOf(a.payload) === 'metrics';
-                    return isMetricsBlock ? (
-                      renderCard(a, primary.message.id)
-                    ) : (
-                      <div className="trajectory-detail__block" key={a.id || `${a.type}-${a.title}`}>
-                        <h3 className="trajectory-detail__block-title">{blockTitle(a)}</h3>
-                        {renderCard(a, primary.message.id)}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
+              <ReportDetail
+                group={{
+                  conversationId: focus.conversationId,
+                  messageId: primary.message.id,
+                  title: shortTitle(primary),
+                  artifacts: primary.artifacts,
+                  relatedCode,
+                }}
+              />
             ) : null}
           </div>
         </div>

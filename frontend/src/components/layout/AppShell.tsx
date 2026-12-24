@@ -23,7 +23,6 @@ import { CreditsPage } from '../settings/CreditsPage';
 import { UsageLogPage } from '../settings/UsageLogPage';
 import { HomePage } from '../home/HomePage';
 import { TrajectoryPage } from '../chemflow/TrajectoryPage';
-import { ConversationReportPage } from '../chemflow/ConversationReportPage';
 import { useUiStore } from '../../store/uiStore';
 import { useAppStore } from '../../store/appStore';
 import { useTranslate } from '../../i18n';
@@ -192,9 +191,7 @@ export function AppShell(): JSX.Element {
               <UsageLogPage />
             ) : settingsOpen ? (
               <SettingsPage />
-            ) : reportsOpen ? (
-              <ConversationReportPage />
-            ) : trajectoriesOpen ? (
+            ) : reportsOpen || trajectoriesOpen ? (
               <TrajectoryPage />
             ) : inspectorPageOpen ? (
               <InspectorPage />

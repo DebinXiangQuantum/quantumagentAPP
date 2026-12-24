@@ -508,6 +508,7 @@ export const en: Record<string, string> = {
   'trajectory.title': 'ChemFlow molecule pipeline traces',
   'trajectory.backToChat': 'Back to chat',
   'trajectory.subtitle': '{count} molecules · each runs the full native pipeline',
+  'trajectory.reportCount': '{count} computation reports',
   'trajectory.refresh': 'Refresh',
   'trajectory.empty': 'No molecule runs yet. Only your own runs are shown here — ask the chemflow Agent to run the native pipeline first.',
   'trajectory.selectPrompt': 'Select a molecule on the left to view its full pipeline',

@@ -483,3 +483,39 @@ describe('TrajectoryPage', () => {
     confirmSpy.mockRestore();
   });
 });
+
+describe('TrajectoryPage 合并计算报告', () => {
+  let client: FakeApiClient;
+  beforeEach(() => useUiStore.getState().resetForTest());
+  afterEach(() => client?.dispose());
+
+  it('同一页面列出分子轨迹与计算报告，点击报告展示指标表', async () => {
+    client = createFakeApi({ chemflowMolecules: [H2], chemflowMolecule: H2_DETAIL });
+    client.listConversations = async () => [
+      { id: 'c-99', title: 'HCl 计算', agent_id: 'orchestrator', tenant_id: 'demo', created_at: '2026-12-24T00:00:00Z' },
+    ];
+    client.getConversation = async () => ({
+      id: 'c-99', title: 'HCl 计算', agent_id: 'orchestrator', tenant_id: 'demo', created_at: '2026-12-24T00:00:00Z',
+      messages: [{
+        id: 'm-99', conversation_id: 'c-99', role: 'assistant', content: '', agent_id: 'orchestrator',
+        created_at: '2026-12-24T00:00:00Z',
+        artifacts: [{
+          id: 'a-99', type: 'series', title: 'HCl RHF/STO-3G 计算结果',
+          payload: {
+            title: 'HCl RHF/STO-3G', xLabel: 'system', yLabel: 'Ha',
+            points: [{ label: 'total energy', x: 1, y: -455.134809702157 }, { label: 'HOMO', x: 2, y: -0.423180436 }],
+          },
+        }],
+      }],
+    });
+    setApi(client);
+    render(<><TopBar /><TrajectoryPage /></>);
+
+    expect(await screen.findByTestId('molecule-list')).toHaveTextContent('H₂');
+    const reportList = await screen.findByTestId('merged-report-list');
+    expect(reportList).toHaveTextContent('HCl RHF/STO-3G');
+    fireEvent.click(screen.getByText('HCl RHF/STO-3G'));
+    expect(await screen.findByTestId('series-results-table')).toHaveTextContent('总能量');
+    expect(screen.getByTestId('series-results-table')).toHaveTextContent('-455.134810');
+  });
+});

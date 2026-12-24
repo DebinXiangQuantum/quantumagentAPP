@@ -135,10 +135,8 @@ export function TopBar(): JSX.Element {
                 ? t('nav.credits')
                 : usageLogOpen
                   ? t('nav.usageLog')
-                  : reportsOpen
-                    ? t('nav.reports')
-                    : trajectoriesOpen
-                      ? t('nav.trajectories')
+                  : reportsOpen || trajectoriesOpen
+                    ? t('nav.trajectories')
                     : inspectorPageOpen
                       ? t(inspectorTab === 'hardware' ? 'inspector.tab.hardware' : 'inspector.tab.dag')
                       : financePageOpen
@@ -238,7 +236,7 @@ export function TopBar(): JSX.Element {
           </>
         ) : null}
         {/* v1.69：轨迹页把「刷新」做成顶栏图标（页面头部按钮已删） */}
-        {trajectoriesOpen ? (
+        {trajectoriesOpen || reportsOpen ? (
           <button
             type="button"
             className="topbar__icon"
